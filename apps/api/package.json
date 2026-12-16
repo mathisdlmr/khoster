@@ -9,7 +9,8 @@
     "start:worker": "node dist/worker.js",
     "typecheck": "prisma generate && tsc --noEmit",
     "test": "prisma generate && vitest run",
-    "prisma": "prisma"
+    "prisma": "prisma",
+    "cli": "node --env-file-if-exists=../../.env dist/cli.js"
   },
   "dependencies": {
     "@khoster/contracts": "workspace:*",
