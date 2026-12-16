@@ -13,3 +13,11 @@ it('renders the invitation as html and plain text', async () => {
   expect(email.text).toContain('https://khoster.mdlmr.fr/invite/abc123');
   expect(email.text).toContain('23 décembre 2026');
 });
+
+it('renders the password reset email', async () => {
+  const email = await renderEmail('passwordReset', {
+    resetUrl: 'https://khoster.mdlmr.fr/reset-password/xyz',
+  });
+  expect(email.subject).toBe('Réinitialise ton mot de passe Khoster');
+  expect(email.text).toContain('https://khoster.mdlmr.fr/reset-password/xyz');
+});
