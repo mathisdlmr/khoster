@@ -19,7 +19,7 @@ Fini quand : l'admin invite une adresse, le mail arrive dans Mailpit, le compte 
 
 - [x] 1. `feat(api): config, errors, logging` : variables d'env validées par Zod au démarrage (échec explicite si une manque), filtre global `{ error: { code, message, details? } }`, pipe de validation basé sur les schémas de `contracts`, nestjs-pino.
   Vérif : tests unitaires du filtre et du pipe ; `pnpm dev` sans `DATABASE_URL` s'arrête avec un message clair.
-- [ ] 2. `feat(api): prisma` : schéma `users`, `invitations`, `refresh_tokens`, `password_resets`, `audit_logs`, première migration, `PrismaService`, helper Testcontainers pour les tests d'intégration.
+- [x] 2. `feat(api): prisma` : schéma `users`, `invitations`, `refresh_tokens`, `password_resets`, `audit_logs`, première migration, `PrismaService`, helper Testcontainers pour les tests d'intégration.
   Vérif : `pnpm --filter api prisma migrate dev` ; un test d'intégration écrit puis relit un utilisateur dans un Postgres jetable.
 - [ ] 3. `feat(worker): queue and email` : module BullMQ (file `notifications`), processor `send-email`, transport nodemailer SMTP, paquet `packages/emails` avec un premier template (invitation).
   Vérif : test unitaire avec un faux transport ; un job mis en file à la main arrive dans Mailpit (`:8025`).
