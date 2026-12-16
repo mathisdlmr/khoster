@@ -8,6 +8,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { toSessionUser } from '../users/users.service';
 import { hashPassword, verifyPassword } from './password';
 import { RateLimiter } from './rate-limiter';
+import { revokeUserSessions } from './sessions';
 import { REFRESH_TTL_MS } from './refresh-cookie';
 import { randomToken, sha256 } from './tokens';
 
@@ -57,6 +58,11 @@ export class AuthService {
       targetId: user.id,
       ip: ctx.ip,
     });
+    return this.startSession(user, ctx);
+  }
+
+  /** New session (new refresh token family): after login or registration. */
+  startSession(user: User, ctx: RequestContext): Promise<Session> {
     return this.issueSession(user, randomUUID(), ctx);
   }
 
@@ -112,10 +118,7 @@ export class AuthService {
   }
 
   async logoutAll(userId: string, ctx: RequestContext): Promise<void> {
-    await this.prisma.refreshToken.updateMany({
-      where: { userId, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
+    await revokeUserSessions(this.prisma, userId);
     await this.audit.log({
       actorId: userId,
       action: 'auth.logout_all',
