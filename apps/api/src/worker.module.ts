@@ -1,8 +1,11 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from './config';
 import { loggingModule } from './logging';
+import { NotificationsWorkerModule } from './notifications/notifications.module';
 import { PrismaModule } from './prisma/prisma.service';
+import { queueModule } from './queue';
 
-// BullMQ processors are registered here.
-@Module({ imports: [ConfigModule, loggingModule, PrismaModule] })
+@Module({
+  imports: [ConfigModule, loggingModule, PrismaModule, queueModule, NotificationsWorkerModule],
+})
 export class WorkerModule {}
