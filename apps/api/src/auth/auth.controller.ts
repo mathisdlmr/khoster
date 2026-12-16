@@ -17,8 +17,10 @@ import {
   Req,
   Res,
   UnauthorizedException,
+  UseGuards,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { SameOriginGuard } from './same-origin.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { toSessionUser, UsersService } from '../users/users.service';
 import { AuthService, type RequestContext } from './auth.service';
@@ -31,6 +33,7 @@ export const context = (req: Request): RequestContext => ({
   userAgent: req.headers['user-agent'],
 });
 
+@UseGuards(SameOriginGuard)
 @Controller('auth')
 export class AuthController {
   constructor(

@@ -20,8 +20,12 @@ Statut : accepté (2026-12-16). Précise [ADR 0007](0007-auth-jwt.md) et `05-sec
 `SameSite=Strict` ne protège que du cross-site. Or un site `portfolio-alice.mdlmr.fr` est same-site avec `khoster.mdlmr.fr` (même domaine enregistrable) : une requête qu'il déclenche vers `/api/auth/*` emporte le cookie.
 
 - Ce qui protège l'access token : l'API n'envoie aucun en-tête CORS, donc un site de tenant ne peut pas lire la réponse d'un refresh ou d'un login. **Ne jamais activer CORS sur l'API.**
-- Ce qui reste possible depuis un site de tenant : forcer une rotation, une déconnexion ou une connexion (formulaire auto-soumis), sans en lire le résultat. Une rotation forcée en parallèle d'un refresh légitime peut déclencher la révocation de famille et déconnecter l'utilisateur.
-- Parade envisagée, non retenue pour l'instant : refuser sur ces routes toute requête dont `Sec-Fetch-Site` n'est pas `same-origin`. Le risque est jugé faible tant que le code des tenants est relu (`00-prd.md`).
+- Sans autre parade, un site de tenant pourrait forcer une rotation, une déconnexion ou une connexion (formulaire auto-soumis), sans en lire le résultat. Une rotation forcée en parallèle d'un refresh légitime déclencherait la révocation de famille et déconnecterait l'utilisateur.
+- Parade retenue (2026-12-16) : les routes `/api/auth/*` refusent (403 `CROSS_SITE_REQUEST`) toute requête dont l'en-tête `Sec-Fetch-Site` n'est pas `same-origin`. Les navigateurs posent cet en-tête et une page ne peut pas le falsifier. Une requête sans l'en-tête (curl, scripts) passe : elle ne porte le cookie d'aucune victime.
+
+## Refresh concurrents
+
+La détection de réutilisation reste stricte : pas de fenêtre de grâce côté serveur (décision du 2026-12-16), car elle laisserait un voleur qui tourne le token en premier garder la famille en vie. Les refresh concurrents d'un même navigateur (onglets, double effet de React StrictMode) sont sérialisés côté client : une promesse de refresh au niveau du module et `navigator.locks` entre onglets. À reconsidérer seulement si des déconnexions intempestives sont constatées.
 
 ## Conséquences
 

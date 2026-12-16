@@ -53,6 +53,7 @@ test/app.ts          l'app complète sur Postgres + Redis jetables (startTestApp
 - Toute route exige un access token (`JwtAuthGuard` global). Une route publique porte `@Public()` et doit figurer dans `05-security.md` ; aujourd'hui : health, login, refresh, logout, forgot-password, reset-password, invitation (détails), register.
 - `@Roles('ADMIN')` pour l'admin (`RolesGuard` global). La propriété d'une ressource (`ownerId === user.id`, sauf admin) se vérifie dans le service, avec `@CurrentUser()`.
 - **Jamais de CORS sur l'API** : les sites des tenants sont same-site, l'absence d'en-têtes CORS est ce qui les empêche de lire une réponse d'auth (ADR 0014).
+- Les contrôleurs `@Controller('auth')` portent `@UseGuards(SameOriginGuard)` : `Sec-Fetch-Site` doit valoir `same-origin` (ou être absent). Toute nouvelle route qui lit le cookie de refresh ou ouvre une session doit l'avoir.
 - Refresh token : `__Host-khoster_rt`, `Path=/` (ADR 0014). Rotation à chaque refresh ; un token déjà tourné révoque toute la famille (`auth.service.ts`).
 - Rate limiting : `RateLimiter.consume(keys, limite, fenêtre)` lève un 429. Login : 5/min par IP et par email.
 - Journaliser chaque action sensible avec `AuditService.log()` (`<domaine>.<verbe>`, jamais de secret dans `metadata`).
