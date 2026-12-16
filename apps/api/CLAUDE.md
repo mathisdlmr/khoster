@@ -18,9 +18,17 @@ src/
   main.ts            point d'entrée API
   worker.ts          point d'entrée worker
   app.module.ts      modules HTTP
-  worker.module.ts   processors BullMQ (à partir de M1)
+  worker.module.ts   processors BullMQ
+  config.ts          variables d'env validées par Zod, injectées via le token CONFIG
+  logging.ts         nestjs-pino (JSON, en-têtes d'auth masqués)
+  common/            filtre d'erreurs global, ZodValidationPipe
   <domaine>/         un dossier par module : controller, service, *.test.ts à côté
 ```
+
+## Erreurs et validation
+
+- Lever les exceptions Nest (`NotFoundException`, ...). Pour un code métier : `new ConflictException({ code: 'SLUG_TAKEN', message: '...' })`. Le filtre global (`common/http-exception.filter.ts`) produit `{ error: { code, message, details? } }` et masque tout 5xx.
+- Valider chaque entrée avec `new ZodValidationPipe(schema)` et un schéma de `@khoster/contracts` (`400 VALIDATION_FAILED`, `details` = une entrée par champ).
 
 ## Pièges
 
@@ -29,4 +37,7 @@ src/
 - Les tests qui montent l'app doivent rappeler `app.setGlobalPrefix('api')` : il est posé dans `main.ts`, pas dans le module.
 - `tsconfig.build.json` exclut les `*.test.ts` du build ; `tsconfig.json` les inclut pour le typecheck.
 - `node --watch` plante si le fichier passé à `--env-file` n'existe pas : d'où le `cp -n` du script `dev`.
+- Nouvelle variable d'env : l'ajouter au schéma de `src/config.ts`, à `.env.example` et, si elle est requise, à `test.env` dans `vitest.config.ts`. Lire la config par `@Inject(CONFIG)`, jamais `process.env` directement.
+- Les points d'entrée appellent `assertConfig()` avant Nest : sans ça, une variable manquante se perd dans une pile d'appels de l'injecteur.
+- Toute nouvelle donnée sensible dans les requêtes (en-tête, champ) doit être ajoutée au `redact` de `logging.ts`.
 - Le worker partage le code de l'API mais ne doit jamais ouvrir de port HTTP (hors `/metrics` plus tard).
