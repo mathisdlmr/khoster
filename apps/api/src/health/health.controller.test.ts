@@ -1,16 +1,17 @@
 import { errorResponseSchema, healthResponseSchema } from '@khoster/contracts';
-import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { AppModule } from '../app.module';
+import { configureApp } from '../app.setup';
 
-let app: INestApplication;
+let app: NestExpressApplication;
 
 beforeAll(async () => {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-  app = moduleRef.createNestApplication();
-  app.setGlobalPrefix('api');
+  app = moduleRef.createNestApplication<NestExpressApplication>();
+  configureApp(app);
   await app.init();
 });
 
