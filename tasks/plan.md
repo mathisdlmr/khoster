@@ -21,7 +21,7 @@ Fini quand : l'admin invite une adresse, le mail arrive dans Mailpit, le compte 
   Vérif : tests unitaires du filtre et du pipe ; `pnpm dev` sans `DATABASE_URL` s'arrête avec un message clair.
 - [x] 2. `feat(api): prisma` : schéma `users`, `invitations`, `refresh_tokens`, `password_resets`, `audit_logs`, première migration, `PrismaService`, helper Testcontainers pour les tests d'intégration.
   Vérif : `pnpm --filter api prisma migrate dev` ; un test d'intégration écrit puis relit un utilisateur dans un Postgres jetable.
-- [ ] 3. `feat(worker): queue and email` : module BullMQ (file `notifications`), processor `send-email`, transport nodemailer SMTP, paquet `packages/emails` avec un premier template (invitation).
+- [x] 3. `feat(worker): queue and email` : module BullMQ (file `notifications`), processor `send-email`, transport nodemailer SMTP, paquet `packages/emails` avec un premier template (invitation).
   Vérif : test unitaire avec un faux transport ; un job mis en file à la main arrive dans Mailpit (`:8025`).
 - [ ] 4. `feat(api): auth` : login, refresh avec rotation et révocation de famille, logout, logout-all, guards, cookie `__Host-khoster_rt`, rate limiting, CLI `create-admin`, audit de ces actions.
   Vérif : tests d'intégration. Un refresh token déjà tourné révoque la famille ; 6 logins ratés d'affilée donnent un 429 ; matrice anonyme / utilisateur / admin sur une route protégée.
