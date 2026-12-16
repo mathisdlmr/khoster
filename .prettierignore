@@ -1,0 +1,7 @@
+docs/
+apps/operator/
+pnpm-lock.yaml
+.next/
+dist/
+*.md
+dev/
