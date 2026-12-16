@@ -25,11 +25,11 @@ Fini quand : l'admin invite une adresse, le mail arrive dans Mailpit, le compte 
   Vérif : test unitaire avec un faux transport ; un job mis en file à la main arrive dans Mailpit (`:8025`).
 - [x] 4. `feat(api): auth` : login, refresh avec rotation et révocation de famille, logout, logout-all, guards, cookie `__Host-khoster_rt`, rate limiting, CLI `create-admin`, audit de ces actions.
   Vérif : tests d'intégration. Un refresh token déjà tourné révoque la famille ; 6 logins ratés d'affilée donnent un 429 ; matrice anonyme / utilisateur / admin sur une route protégée.
-- [ ] 5. `feat(api): invitations and registration` : l'admin crée, liste et révoque des invitations, inscription avec token, mot de passe oublié et réinitialisation, liste des utilisateurs, désactivation (qui révoque les refresh tokens), emails en file, audit.
+- [x] 5. `feat(api): invitations and registration` : l'admin crée, liste et révoque des invitations, inscription avec token, mot de passe oublié et réinitialisation, liste des utilisateurs, désactivation (qui révoque les refresh tokens), emails en file, audit.
   Vérif : tests d'intégration. Un token expiré, déjà utilisé ou révoqué est refusé, un slug réservé ou déjà pris aussi, et la réponse du mot de passe oublié est identique que l'email existe ou non.
 
 ### Checkpoint : après 5
-- [ ] Le parcours complet marche en `curl` : `create-admin`, login admin, invitation, lien lu dans Mailpit, inscription, login du nouvel utilisateur.
+- [x] Le parcours complet marche en `curl` : `create-admin`, login admin, invitation, lien lu dans Mailpit, inscription, login du nouvel utilisateur.
 
 - [ ] 6. `feat(web): design system shell` : Tailwind + shadcn/ui, tokens de `07-design-system.md` dans `globals.css`, Bricolage Grotesque et Geist Mono via `next/font`, Phosphor, bascule de thème, layout avec la nav en pilule.
   Vérif : comparaison à l'œil avec `docs/design/reference.html`, dans les deux thèmes.
