@@ -12,6 +12,7 @@ Deux objectifs de même poids : un produit utilisé pour de vrai, et une vitrine
 | `apps/api/` | NestJS : API (`src/main.ts`) et worker BullMQ (`src/worker.ts`). Voir son `CLAUDE.md` |
 | `apps/operator/` | Opérateur Go (kubebuilder). Voir son `CLAUDE.md` |
 | `packages/contracts/` | Schémas Zod partagés web/api, source unique des formes de requête et de réponse |
+| `packages/emails/` | Templates d'email React Email, compilés vers `dist/`, rendus par le worker |
 | `deploy/chart/` | Chart Helm de la plateforme (à partir de M2) |
 | `docs/README.md` | Index du cahier des charges : specs, ADR, questions ouvertes |
 | `docs/specs/` | `00-prd` produit, `01-architecture`, `02-operator`, `03-build-pipeline`, `04-data-model`, `05-security`, `06-engineering` (conventions), `07-design-system`, `08-roadmap` |

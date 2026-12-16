@@ -5,7 +5,8 @@ packages:
 
 # Dependency install scripts, decided one by one (CI fails on any undecided script).
 # false = not needed: everything works without them (Prisma fetches its engines on first use;
-# cpu-features and ssh2 are optional native speed-ups pulled in by Testcontainers).
+# cpu-features and ssh2 are optional native speed-ups pulled in by Testcontainers;
+# esbuild only serves the react-email preview CLI).
 allowBuilds:
   '@swc/core': true
   '@prisma/engines': false
@@ -13,3 +14,4 @@ allowBuilds:
   cpu-features: false
   ssh2: false
   protobufjs: false
+  esbuild: false

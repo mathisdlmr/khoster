@@ -7,11 +7,11 @@
   },
   "scripts": {
     "build": "pnpm -r build",
-    "dev": "pnpm --filter @khoster/contracts build && pnpm -r --parallel --filter !@khoster/contracts dev",
+    "dev": "pnpm --filter './packages/*' build && pnpm --parallel --filter './apps/*' dev",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
-    "typecheck": "pnpm --filter @khoster/contracts build && pnpm -r typecheck",
-    "test": "pnpm --filter @khoster/contracts build && pnpm -r test"
+    "typecheck": "pnpm --filter './packages/*' build && pnpm -r typecheck",
+    "test": "pnpm --filter './packages/*' build && pnpm -r test"
   },
   "devDependencies": {
     "eslint": "^10.17.0",
