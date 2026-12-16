@@ -24,6 +24,7 @@ Accepté explicitement : les sites des tenants partagent le domaine `mdlmr.fr` a
 
 - Mot de passe : 12 caractères minimum, haché en argon2id.
 - Access token : JWT signé (HS256, secret dans Infisical), durée de vie 15 min, contient `sub`, `role` et `slug`. Le front le garde en mémoire et l'envoie en `Authorization: Bearer`.
+- Les routes `/api/auth/*` exigent `Sec-Fetch-Site: same-origin` quand l'en-tête est présent : les sites des tenants sont same-site avec la plateforme ([ADR 0014](../adr/0014-cookie-refresh-path.md)).
 - Refresh token : 32 octets aléatoires, haché en base, cookie `__Host-khoster_rt` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/` : voir [ADR 0014](../adr/0014-cookie-refresh-path.md)), durée de vie 7 jours. Une rotation a lieu à chaque refresh ; si un token déjà tourné est présenté, toute la famille est révoquée.
 - Logout : révocation de la famille courante. « Déconnecter toutes les sessions » révoque toutes les familles de l'utilisateur.
 - Désactiver un compte révoque ses refresh tokens ; l'access token expire dans les 15 min.
