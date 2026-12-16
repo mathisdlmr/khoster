@@ -29,7 +29,8 @@ src/
   prisma/            PrismaService (module global)
   redis.ts           client Redis (rate limiting), token REDIS
   auth/              login, refresh, logout, guards globaux, rate limiter, cookie de refresh
-  users/             UsersService (toSessionUser, createAdmin)
+  users/             UsersService (toSessionUser, createAdmin), admin : liste, désactivation
+  invitations/       invitations (admin) et inscription par token (public)
   audit/             AuditService.log() (module global)
   queue.ts           connexion BullMQ (REDIS_URL)
   notifications/     file `notifications` : NotificationsService (producteur, api) et processor send-email (worker)
@@ -49,7 +50,7 @@ test/app.ts          l'app complète sur Postgres + Redis jetables (startTestApp
 
 ## Auth
 
-- Toute route exige un access token (`JwtAuthGuard` global). Une route publique porte `@Public()` et doit figurer dans `05-security.md` ; aujourd'hui : health, login, refresh, logout.
+- Toute route exige un access token (`JwtAuthGuard` global). Une route publique porte `@Public()` et doit figurer dans `05-security.md` ; aujourd'hui : health, login, refresh, logout, forgot-password, reset-password, invitation (détails), register.
 - `@Roles('ADMIN')` pour l'admin (`RolesGuard` global). La propriété d'une ressource (`ownerId === user.id`, sauf admin) se vérifie dans le service, avec `@CurrentUser()`.
 - **Jamais de CORS sur l'API** : les sites des tenants sont same-site, l'absence d'en-têtes CORS est ce qui les empêche de lire une réponse d'auth (ADR 0014).
 - Refresh token : `__Host-khoster_rt`, `Path=/` (ADR 0014). Rotation à chaque refresh ; un token déjà tourné révoque toute la famille (`auth.service.ts`).
@@ -78,6 +79,8 @@ test/app.ts          l'app complète sur Postgres + Redis jetables (startTestApp
 - Les tests qui montent l'app passent par `configureApp(app)` (préfixe, trust proxy), ou mieux par `startTestApp()`.
 - `tsconfig.build.json` ne compile que `src/` sans les `*.test.ts` ; `tsconfig.json` inclut aussi les tests et `test/` pour le typecheck.
 - Le client Prisma n'est pas généré au `pnpm install` (le `postinstall` ne tourne pas quand l'install n'a rien à faire) : `build`, `typecheck` et `test` lancent `prisma generate`.
+- Au lancement de `pnpm dev`, la première compilation du mode watch réécrit `dist/` et redémarre api et worker une fois, environ 8 s après le démarrage : attendre `Found 0 errors` avant de tester.
+- Les tokens (invitation, reset) passent dans le corps des requêtes, jamais dans l'URL d'une route de l'API : pino-http journalise les URLs.
 - `node --watch` plante si le fichier passé à `--env-file` n'existe pas : d'où le `cp -n` du script `dev`.
 - Nouvelle variable d'env : l'ajouter au schéma de `src/config.ts`, à `.env.example` et, si elle est requise, à `test.env` dans `vitest.config.ts`. Lire la config par `@Inject(CONFIG)`, jamais `process.env` directement.
 - Les points d'entrée appellent `assertConfig()` avant Nest : sans ça, une variable manquante se perd dans une pile d'appels de l'injecteur.
