@@ -60,7 +60,8 @@ export class AuthController {
       setRefreshCookie(res, session.refreshToken);
       return session.response;
     } catch (error) {
-      clearRefreshCookie(res);
+      // Only a dead session clears the cookie: a transient 5xx must not log the user out.
+      if (error instanceof UnauthorizedException) clearRefreshCookie(res);
       throw error;
     }
   }
