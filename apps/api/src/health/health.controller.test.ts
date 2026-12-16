@@ -1,15 +1,21 @@
 import { errorResponseSchema, healthResponseSchema } from '@khoster/contracts';
+import { APP_FILTER } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { AppModule } from '../app.module';
 import { configureApp } from '../app.setup';
+import { HttpExceptionFilter } from '../common/http-exception.filter';
+import { HealthController } from './health.controller';
 
+// Unit-level: no database or Redis. The full app is covered by the *.int.test.ts files.
 let app: NestExpressApplication;
 
 beforeAll(async () => {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  const moduleRef = await Test.createTestingModule({
+    controllers: [HealthController],
+    providers: [{ provide: APP_FILTER, useClass: HttpExceptionFilter }],
+  }).compile();
   app = moduleRef.createNestApplication<NestExpressApplication>();
   configureApp(app);
   await app.init();

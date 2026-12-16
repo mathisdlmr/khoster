@@ -4,20 +4,13 @@ import { parseArgs } from 'node:util';
 import { AuditModule } from './audit/audit.service';
 import { assertConfig, ConfigModule } from './config';
 import { PrismaModule } from './prisma/prisma.service';
-import { UsersModule, UsersService } from './users/users.service';
+import { UsersModule } from './users/users.module';
+import { slugFromEmail, UsersService } from './users/users.service';
 
 const usage = 'Usage: cli create-admin --email <email> [--name <display name>] [--slug <slug>]';
 
 @Module({ imports: [ConfigModule, PrismaModule, AuditModule, UsersModule] })
 class CliModule {}
-
-/** "Jean.Dupont-2@x.fr" → "jeandupont2". The slug schema rejects what is still invalid. */
-const slugFromEmail = (email: string) =>
-  email
-    .split('@')[0]!
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '')
-    .slice(0, 20);
 
 async function main() {
   const { positionals, values } = parseArgs({

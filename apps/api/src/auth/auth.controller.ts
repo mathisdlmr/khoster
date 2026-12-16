@@ -1,7 +1,11 @@
 import {
   type AuthResponse,
+  type ForgotPasswordRequest,
+  forgotPasswordRequestSchema,
   type LoginRequest,
   loginRequestSchema,
+  type ResetPasswordRequest,
+  resetPasswordRequestSchema,
   type SessionUser,
 } from '@khoster/contracts';
 import {
@@ -19,9 +23,10 @@ import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { toSessionUser, UsersService } from '../users/users.service';
 import { AuthService, type RequestContext } from './auth.service';
 import { type AuthUser, CurrentUser, Public } from './decorators';
+import { PasswordResetService } from './password-reset.service';
 import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from './refresh-cookie';
 
-const context = (req: Request): RequestContext => ({
+export const context = (req: Request): RequestContext => ({
   ip: req.ip,
   userAgent: req.headers['user-agent'],
 });
@@ -31,7 +36,28 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly users: UsersService,
+    private readonly passwordReset: PasswordResetService,
   ) {}
+
+  @Public()
+  @Post('forgot-password')
+  @HttpCode(204)
+  async forgotPassword(
+    @Body(new ZodValidationPipe(forgotPasswordRequestSchema)) body: ForgotPasswordRequest,
+    @Req() req: Request,
+  ): Promise<void> {
+    await this.passwordReset.request(body, context(req));
+  }
+
+  @Public()
+  @Post('reset-password')
+  @HttpCode(204)
+  async resetPassword(
+    @Body(new ZodValidationPipe(resetPasswordRequestSchema)) body: ResetPasswordRequest,
+    @Req() req: Request,
+  ): Promise<void> {
+    await this.passwordReset.reset(body, context(req));
+  }
 
   @Public()
   @Post('login')
