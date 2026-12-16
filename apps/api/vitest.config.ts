@@ -9,6 +9,9 @@ export default defineConfig({
       NODE_ENV: 'test',
       LOG_LEVEL: 'warn',
       DATABASE_URL: 'postgresql://test:test@localhost:5432/test',
+      REDIS_URL: 'redis://localhost:6379',
+      SMTP_HOST: 'localhost',
+      SMTP_PORT: '1025',
     },
   },
 });
