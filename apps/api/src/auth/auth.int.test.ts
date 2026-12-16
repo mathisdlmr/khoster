@@ -190,3 +190,38 @@ describe('create-admin (CLI)', () => {
     ).rejects.toThrow(/Invalid slug/);
   });
 });
+
+describe('same-origin guard (Sec-Fetch-Site)', () => {
+  it('lets same-origin requests and non-browser clients (no header) through', async () => {
+    const user = await newUser();
+    await login(user.email).set('Sec-Fetch-Site', 'same-origin').expect(200);
+    await login(user.email).expect(200);
+  });
+
+  it.each(['same-site', 'cross-site', 'none'])('refuses a %s login', async (site) => {
+    const user = await newUser();
+    const res = await login(user.email).set('Sec-Fetch-Site', site).expect(403);
+    expect(res.body.error.code).toBe('CROSS_SITE_REQUEST');
+  });
+
+  it('a tenant site cannot force a rotation or a logout: the session survives', async () => {
+    const user = await newUser();
+    const cookie = cookieValue(await login(user.email).expect(200));
+
+    await refresh(cookie).set('Sec-Fetch-Site', 'same-site').expect(403);
+    await request(t.http)
+      .post('/api/auth/logout')
+      .set('Cookie', cookie!)
+      .set('Sec-Fetch-Site', 'same-site')
+      .expect(403);
+    await refresh(cookie).set('Sec-Fetch-Site', 'same-origin').expect(200);
+  });
+
+  it('also covers registration routes', async () => {
+    await request(t.http)
+      .post('/api/auth/register')
+      .set('Sec-Fetch-Site', 'same-site')
+      .send({ token: 'x', displayName: 'x', slug: 'xx', password: 'x'.repeat(12) })
+      .expect(403);
+  });
+});
