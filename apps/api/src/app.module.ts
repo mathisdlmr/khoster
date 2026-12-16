@@ -7,10 +7,21 @@ import { ConfigModule } from './config';
 import { HealthController } from './health/health.controller';
 import { loggingModule } from './logging';
 import { PrismaModule } from './prisma/prisma.service';
+import { queueModule } from './queue';
 import { RedisModule } from './redis';
+import { UsersModule } from './users/users.module';
 
 @Module({
-  imports: [ConfigModule, loggingModule, PrismaModule, RedisModule, AuditModule, AuthModule],
+  imports: [
+    ConfigModule,
+    loggingModule,
+    PrismaModule,
+    RedisModule,
+    queueModule,
+    AuditModule,
+    AuthModule,
+    UsersModule,
+  ],
   controllers: [HealthController],
   providers: [{ provide: APP_FILTER, useClass: HttpExceptionFilter }],
 })
