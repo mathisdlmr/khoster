@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Khoster · Kiosque · C · Quotidien</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+<style>
+/* Violet adouci, tuiles pastel, densité quotidienne. Tokens au format shadcn. */
+:root, [data-theme="light"] {
+  --background: #f7f7f9;
+  --card: #ffffff;
+  --muted: #f0eff4;
+  --border: #e4e2eb;
+  --foreground: #1d1b26;
+  --muted-foreground: #5c596a;
+  --primary: #5446c2;
+  --primary-foreground: #ffffff;
+  --ring: #5446c2;
+  --ok: #0b6b3a; --ok-bg: #d4f4e2;
+  --info: #1f55c7; --info-bg: #dce7ff;
+  --warn: #8a4b00; --warn-bg: #ffe9c7;
+  --err: #b3261e; --err-bg: #ffdcd8;
+  --c1: #ffe0cc; --c2: #cdeee3; --c3: #ffd9e8; --c4: #d3e7ff;
+  --radius: 12px;
+  --tile-fg: #3a3550;
+}
+[data-theme="dark"] {
+  --background: #17161d;
+  --card: #1f1e27;
+  --muted: #282632;
+  --border: #34313f;
+  --foreground: #ecebf2;
+  --muted-foreground: #a7a3b6;
+  --primary: #b3a8f2;
+  --primary-foreground: #17161d;
+  --ring: #b3a8f2;
+  --ok: #7be0a8; --ok-bg: #173527;
+  --info: #94b6ff; --info-bg: #1c2a4d;
+  --warn: #ffc46b; --warn-bg: #3d2a0e;
+  --err: #ff9a90; --err-bg: #43201d;
+  --c1: #4a3528; --c2: #22433a; --c3: #4a2a3a; --c4: #253a55; --tile-fg: #ecebf2;
+}
+* { box-sizing: border-box; margin: 0; }
+[data-theme="dark"] { color-scheme: dark; }
+body { background: var(--background); color: var(--foreground); font: 15px/1.5 "Bricolage Grotesque", system-ui, sans-serif; font-optical-sizing: auto; }
+.mono { font-family: "Geist Mono", ui-monospace, monospace; }
+a { color: var(--primary); font-weight: 500; text-decoration: none; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; border-radius: 10px; }
+.ph-fill { font-size: 18px; vertical-align: -3px; }
+
+/* Barre flottante */
+.nav { position: sticky; top: 16px; z-index: 5; width: min(1100px, calc(100% - 32px)); margin: 16px auto 0; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; background: var(--card); border: 1px solid var(--border); border-radius: 999px; }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 20px; letter-spacing: -0.03em; color: var(--foreground); }
+.brand:hover { text-decoration: none; }
+.links { display: flex; gap: 2px; margin-left: 12px; }
+.links a { padding: 7px 14px; border-radius: 999px; color: var(--muted-foreground); }
+.links a:hover { background: var(--muted); text-decoration: none; }
+.links a[aria-current] { background: var(--foreground); color: var(--background); }
+.grow { flex: 1; }
+.k { display: flex; align-items: center; gap: 8px; padding: 7px 10px 7px 14px; border-radius: 999px; background: var(--muted); border: 0; color: var(--muted-foreground); font: inherit; cursor: pointer; }
+.k kbd { font: 12px "Geist Mono", monospace; background: var(--card); border-radius: 6px; padding: 1px 6px; }
+.round { width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--muted); color: var(--foreground); cursor: pointer; display: grid; place-items: center; }
+.me { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: var(--c3); color: #2a0b1a; }
+
+main { width: min(1100px, calc(100% - 32px)); margin: 0 auto; padding: 48px 0 80px; display: grid; gap: 56px; }
+h1 { font-size: clamp(36px, 6vw, 60px); line-height: 1; font-weight: 800; letter-spacing: -0.045em; }
+h2 { font-size: 26px; font-weight: 700; letter-spacing: -0.03em; }
+.summary { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.head { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 999px; border: 0; background: var(--muted); color: var(--foreground); font: 700 14px "Bricolage Grotesque", sans-serif; cursor: pointer; }
+.btn.primary { background: var(--primary); color: var(--primary-foreground); }
+.btn.no { background: var(--err-bg); color: var(--err); }
+
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 8px; border-radius: 999px; font-weight: 700; font-size: 13px; }
+.live { background: var(--ok-bg); color: var(--ok); }
+.build { background: var(--info-bg); color: var(--info); }
+.fail { background: var(--err-bg); color: var(--err); }
+.wait { background: var(--warn-bg); color: var(--warn); }
+.pulse { animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+
+/* Cartes d'apps : tuile de couleur par app */
+.apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+.app { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; display: grid; gap: 14px; }
+.tile { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; font-size: 24px; color: #1b1830; }
+.app .top { display: flex; justify-content: space-between; align-items: start; }
+.app h3 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+.app .url { font: 12px "Geist Mono", monospace; overflow-wrap: anywhere; }
+.facts { display: flex; gap: 8px; font-size: 13px; color: var(--muted-foreground); }
+.facts span { background: var(--muted); padding: 2px 10px; border-radius: 999px; }
+.facts b { color: var(--foreground); }
+
+/* Détail */
+.detail { display: grid; grid-template-columns: 320px 1fr; gap: 16px; }
+.box { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; }
+.tl { list-style: none; padding: 0; display: grid; }
+.tl li { display: grid; grid-template-columns: 36px 1fr; gap: 12px; padding-bottom: 16px; position: relative; }
+.tl li::before { content: ""; position: absolute; left: 17px; top: 38px; bottom: 2px; width: 3px; border-radius: 3px; background: var(--muted); }
+.tl li.done::before { background: var(--ok-bg); }
+.tl li:last-child::before { display: none; }
+.tl .ic { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--muted); color: var(--muted-foreground); }
+.tl .done .ic { background: var(--ok-bg); color: var(--ok); }
+.tl .now .ic { background: var(--info); color: #fff; }
+[data-theme="dark"] .tl .now .ic { color: #14121d; }
+.tl b { display: block; font-weight: 700; }
+.tl small { color: var(--muted-foreground); font-size: 13px; }
+.term { background: #1b1830; color: #d9d5f0; border-radius: var(--radius); overflow: hidden; }
+[data-theme="dark"] .term { background: #0e0c16; border: 1px solid var(--border); }
+.term header { display: flex; align-items: center; gap: 10px; padding: 12px 18px; font-weight: 700; color: #fff; }
+.term header a { color: #c4b5ff; font-weight: 500; margin-left: auto; }
+.term pre { margin: 0; padding: 4px 18px 20px; font: 12.5px/1.8 "Geist Mono", monospace; overflow-x: auto; }
+.term .g { color: #7be0a8; } .term .v { color: #c4b5ff; } .term .d { color: #9a94b8; }
+
+.duo { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; align-items: stretch; }
+.req { display: grid; grid-template-columns: 48px 1fr; gap: 14px; padding: 18px 0; border-top: 1px solid var(--border); }
+.req:first-of-type { border-top: 0; padding-top: 4px; }
+.req h3 { font-size: 18px; font-weight: 700; }
+.req .by { color: var(--muted-foreground); font-size: 13.5px; }
+.req .lk { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0; font-size: 14px; }
+.req code { display: inline-block; font: 12px "Geist Mono", monospace; background: var(--muted); padding: 3px 8px; border-radius: 8px; margin-bottom: 12px; }
+.req .acts { display: flex; gap: 8px; }
+
+.drop { display: grid; justify-items: center; align-content: center; gap: 10px; text-align: center; padding: 32px; border-radius: var(--radius); background: var(--card); border: 3px dashed color-mix(in srgb, var(--primary) 45%, var(--border)); cursor: pointer; }
+.drop:hover, .drop:focus-within { background: color-mix(in srgb, var(--primary) 7%, var(--card)); }
+.drop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.drop .blob { width: 72px; height: 72px; border-radius: 24px; display: grid; place-items: center; background: var(--primary); color: var(--primary-foreground); font-size: 34px; transform: rotate(-6deg); }
+.drop strong { font-size: 20px; letter-spacing: -0.02em; }
+.drop span { color: var(--muted-foreground); font-size: 14px; }
+
+/* Charte */
+.charte { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 16px; }
+.charte .box h3 { font-size: 16px; margin-bottom: 14px; }
+.swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.swatch i { display: block; height: 44px; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 4px; }
+.swatch span { font: 11px "Geist Mono", monospace; color: var(--muted-foreground); }
+.charte p { font-size: 14px; color: var(--muted-foreground); margin-bottom: 8px; }
+.charte p b { color: var(--foreground); }
+
+@media (max-width: 880px) {
+  .links, .k span { display: none; }
+  .detail, .duo, .charte { grid-template-columns: 1fr; }
+}
+/* Variante C : plus dense, moins saturé, mêmes formes */
+body { font-size: 14px; }
+.nav { top: 12px; padding: 6px 6px 6px 14px; }
+.brand { font-size: 18px; font-weight: 600; }
+.links a { padding: 6px 12px; }
+.links a[aria-current] { background: var(--muted); color: var(--foreground); font-weight: 600; }
+.round, .me { width: 34px; height: 34px; }
+main { padding-top: 32px; gap: 36px; }
+h1 { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; }
+h2 { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; }
+.summary { margin-top: 12px; }
+.head { margin-bottom: 12px; }
+.btn { padding: 8px 14px; font-size: 13px; font-weight: 600; }
+.chip { font-size: 12.5px; font-weight: 600; padding: 3px 10px 3px 7px; }
+.apps { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.app { padding: 14px; gap: 10px; }
+.tile { width: 36px; height: 36px; border-radius: 10px; font-size: 18px; color: var(--tile-fg); }
+.app h3 { font-size: 16px; font-weight: 600; }
+.facts { font-size: 12.5px; }
+.detail { grid-template-columns: 280px 1fr; gap: 12px; }
+.box { padding: 16px; }
+.tl li { grid-template-columns: 28px 1fr; padding-bottom: 12px; }
+.tl li::before { left: 13px; top: 30px; width: 2px; }
+.tl .ic { width: 28px; height: 28px; border-radius: 9px; font-size: 15px; }
+.tl .now .ic { background: var(--info-bg); color: var(--info); }
+[data-theme="dark"] .tl .now .ic { color: var(--info); }
+.term pre { font-size: 12px; line-height: 1.65; }
+.duo { gap: 12px; }
+.req { padding: 12px 0; grid-template-columns: 36px 1fr; }
+.req h3 { font-size: 15px; font-weight: 600; }
+.drop { border-width: 2px; padding: 24px; }
+.drop .blob { width: 52px; height: 52px; border-radius: 16px; font-size: 26px; transform: none; background: var(--muted); color: var(--primary); }
+.drop strong { font-size: 16px; }
+.charte { gap: 12px; }
+.me { color: var(--tile-fg); }
+</style>
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="#" aria-label="Khoster, accueil">
+    <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="9" fill="var(--primary)"/><circle cx="10" cy="10" r="3.2" fill="var(--c1)"/><circle cx="18" cy="10" r="3.2" fill="var(--c2)"/><circle cx="10" cy="18" r="3.2" fill="var(--c4)"/><circle cx="18" cy="18" r="3.2" fill="var(--c3)"/></svg>
+    khoster
+  </a>
+  <nav class="links" aria-label="Navigation principale">
+    <a href="#" aria-current="page">Mes apps</a>
+    <a href="#">Releases</a>
+    <a href="#">À approuver</a>
+    <a href="#">Amis</a>
+  </nav>
+  <span class="grow"></span>
+  <button class="k" type="button"><i class="ph-fill ph-magnifying-glass"></i><span>Chercher</span><kbd>⌘K</kbd></button>
+  <button class="round" id="theme" type="button" aria-label="Basculer clair / sombre"><i class="ph-fill ph-moon"></i></button>
+  <span class="me" role="img" aria-label="Alice">A</span>
+</header>
+
+<main>
+  <section>
+    <h1>Salut Alice. Deux sites tournent, un a besoin de toi.</h1>
+    <div class="summary">
+      <span class="chip live"><i class="ph-fill ph-check-circle"></i>2 en ligne</span>
+      <span class="chip build"><i class="ph-fill ph-hammer"></i>1 build en cours</span>
+      <span class="chip fail"><i class="ph-fill ph-x-circle"></i>1 échec à corriger</span>
+    </div>
+  </section>
+
+  <section>
+    <div class="head"><h2>Mes apps</h2><span class="grow"></span><button class="btn primary" type="button"><i class="ph-fill ph-plus-circle"></i>Nouvelle app</button></div>
+    <div class="apps">
+      <article class="app">
+        <div class="top"><span class="tile" style="background:var(--c1)"><i class="ph-fill ph-paint-brush"></i></span><span class="chip live"><i class="ph-fill ph-check-circle"></i>En ligne</span></div>
+        <div><h3>Portfolio</h3><a class="url" href="#">portfolio-alice.mdlmr.fr</a></div>
+        <div class="facts"><span><b>v14</b></span><span>il y a 2 h</span></div>
+      </article>
+      <article class="app">
+        <div class="top"><span class="tile" style="background:var(--c2)"><i class="ph-fill ph-cooking-pot"></i></span><span class="chip build"><i class="ph-fill ph-hammer pulse"></i>Build en cours</span></div>
+        <div><h3>Recettes</h3><a class="url" href="#">recettes-alice.mdlmr.fr</a></div>
+        <div class="facts"><span><b>v6</b> → v7</span><span>il y a 3 j</span></div>
+      </article>
+      <article class="app">
+        <div class="top"><span class="tile" style="background:var(--c3)"><i class="ph-fill ph-notebook"></i></span><span class="chip fail"><i class="ph-fill ph-x-circle"></i>Échec du build</span></div>
+        <div><h3>Blog</h3><a class="url" href="#">blog-alice.mdlmr.fr</a></div>
+        <div class="facts"><span><b>v2</b></span><span>il y a 9 j</span></div>
+      </article>
+      <article class="app">
+        <div class="top"><span class="tile" style="background:var(--c4)"><i class="ph-fill ph-identification-card"></i></span><span class="chip live"><i class="ph-fill ph-check-circle"></i>En ligne</span></div>
+        <div><h3>CV</h3><a class="url" href="#">cv-alice.mdlmr.fr</a></div>
+        <div class="facts"><span><b>v3</b></span><span>12 nov.</span></div>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <div class="head"><span class="tile" style="background:var(--c2)"><i class="ph-fill ph-cooking-pot"></i></span><h2>Recettes, release v7</h2><span class="chip build"><i class="ph-fill ph-hammer pulse"></i>Build en cours</span></div>
+    <div class="detail">
+      <div class="box">
+        <ol class="tl">
+          <li class="done"><span class="ic"><i class="ph-fill ph-file-zip"></i></span><div><b>Zip reçu</b><small>recettes-v7.zip, 3,1 Mo · 15:10</small></div></li>
+          <li class="done"><span class="ic"><i class="ph-fill ph-check-circle"></i></span><div><b>Archive vérifiée</b><small>App React détectée · 15:10</small></div></li>
+          <li class="now"><span class="ic"><i class="ph-fill ph-hammer pulse"></i></span><div><b>Construction de l'image</b><small>Depuis 1 min 40 s, run CI #323</small></div></li>
+          <li><span class="ic"><i class="ph-fill ph-shield-check"></i></span><div><b>Relecture par l'admin</b><small>À venir</small></div></li>
+          <li><span class="ic"><i class="ph-fill ph-rocket-launch"></i></span><div><b>Déploiement</b><small>À venir</small></div></li>
+          <li><span class="ic"><i class="ph-fill ph-globe"></i></span><div><b>En ligne</b><small>La v6 reste en ligne d'ici là</small></div></li>
+        </ol>
+      </div>
+      <div class="term">
+        <header><i class="ph-fill ph-terminal-window"></i>Logs en direct<a href="#">Ouvrir le run CI #323</a></header>
+<pre><span class="d">#7</span> [build 3/5] COPY package*.json ./
+<span class="d">#8</span> [build 4/5] RUN npm ci
+<span class="d">#8</span> added 214 packages in 11s
+<span class="d">#9</span> [build 5/5] RUN npm run build
+<span class="d">#9</span> <span class="v">vite v6.0.5</span> building for production...
+<span class="d">#9</span> ✓ 87 modules transformed.
+<span class="d">#9</span> dist/index.html            0.46 kB
+<span class="d">#9</span> dist/assets/index-Dq3f.js  148.20 kB │ gzip: 47.91 kB
+<span class="d">#9</span> <span class="g">✓ built in 2.84s</span>
+<span class="d">#10</span> [runtime 2/2] COPY --from=build /app/dist /usr/share/nginx/html
+<span class="d">#11</span> exporting to image <span class="pulse">▍</span></pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="duo">
+    <div class="box">
+      <div class="head"><h2>À approuver</h2><span class="chip wait"><i class="ph-fill ph-hourglass-medium"></i>2 en attente</span></div>
+      <div class="req">
+        <span class="tile" style="background:var(--c4)"><i class="ph-fill ph-images"></i></span>
+        <div>
+          <h3>Galerie, v1</h3><div class="by">Alice, il y a 40 min</div>
+          <div class="lk"><a href="#"><i class="ph-fill ph-git-pull-request"></i> PR #42</a><a href="#"><i class="ph-fill ph-play-circle"></i> Run CI #321</a></div>
+          <code>sha256:9f2c7d1e…b4e41a</code>
+          <div class="acts"><button class="btn primary" type="button"><i class="ph-fill ph-check-circle"></i>Approuver</button><button class="btn no" type="button"><i class="ph-fill ph-x-circle"></i>Refuser</button></div>
+        </div>
+      </div>
+      <div class="req">
+        <span class="tile" style="background:var(--c1)"><i class="ph-fill ph-gift"></i></span>
+        <div>
+          <h3>Quiz de Noël, v4</h3><div class="by">Bastien, il y a 12 min</div>
+          <div class="lk"><a href="#"><i class="ph-fill ph-git-pull-request"></i> PR #43</a><a href="#"><i class="ph-fill ph-play-circle"></i> Run CI #322</a></div>
+          <code>sha256:03ab88f0…7c19d2</code>
+          <div class="acts"><button class="btn primary" type="button"><i class="ph-fill ph-check-circle"></i>Approuver</button><button class="btn no" type="button"><i class="ph-fill ph-x-circle"></i>Refuser</button></div>
+        </div>
+      </div>
+    </div>
+    <label class="drop">
+      <input type="file" accept=".zip">
+      <span class="blob"><i class="ph-fill ph-cloud-arrow-up"></i></span>
+      <strong>Lâche ton zip ici</strong>
+      <span>Ou clique pour le choisir. On s'occupe du build, l'admin relit, et c'est en ligne.</span>
+    </label>
+  </section>
+
+  <section class="charte" aria-label="Charte">
+    <div class="box">
+      <h3>Palette</h3>
+      <div class="swatches">
+        <div class="swatch"><i style="background:#5446c2"></i><span>#5446C2</span></div>
+        <div class="swatch"><i style="background:#1d1b26"></i><span>#1D1B26</span></div>
+        <div class="swatch"><i style="background:#f7f7f9"></i><span>#F7F7F9</span></div>
+        <div class="swatch"><i style="background:#e4e2eb"></i><span>#E4E2EB</span></div>
+        <div class="swatch"><i style="background:#ffe0cc"></i><span>#FFE0CC</span></div>
+        <div class="swatch"><i style="background:#cdeee3"></i><span>#CDEEE3</span></div>
+        <div class="swatch"><i style="background:#ffd9e8"></i><span>#FFD9E8</span></div>
+        <div class="swatch"><i style="background:#d3e7ff"></i><span>#D3E7FF</span></div>
+      </div>
+    </div>
+    <div class="box">
+      <h3>Typographie</h3>
+      <p><b style="font-size:20px;font-weight:600">Bricolage Grotesque</b><br>400 à 600, sans les graisses 800</p>
+      <p><b class="mono">Geist Mono</b><br>URL, digests, logs</p>
+    </div>
+    <div class="box">
+      <h3>Icônes et statuts</h3>
+      <p><b>Phosphor Fill</b>, 15 à 18 px</p>
+      <p>Statuts en pastilles teintées, icône et libellé.</p>
+      <p>Tuiles pastel, icône foncée. Le violet ne sert qu’aux actions.</p>
+    </div>
+    <div class="box">
+      <h3>Formes</h3>
+      <p>Rayons <b>9 / 12 / 16</b>, pilule pour boutons</p>
+      <p>Espacement <b>4 · 8 · 12 · 14 · 16 · 24 · 36</b></p>
+    </div>
+  </section>
+</main>
+
+<script>
+  const root = document.documentElement, btn = document.getElementById('theme');
+  btn.addEventListener('click', () => {
+    const dark = root.dataset.theme !== 'dark';
+    root.dataset.theme = dark ? 'dark' : 'light';
+    btn.firstElementChild.className = 'ph-fill ' + (dark ? 'ph-sun' : 'ph-moon');
+  });
+</script>
+</body>
+</html>
