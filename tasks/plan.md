@@ -33,7 +33,7 @@ Fini quand : l'admin invite une adresse, le mail arrive dans Mailpit, le compte 
 
 - [ ] 6. `feat(web): design system shell` : Tailwind + shadcn/ui, tokens de `07-design-system.md` dans `globals.css`, Bricolage Grotesque et Geist Mono via `next/font`, Phosphor, bascule de thème, layout avec la nav en pilule.
   Vérif : comparaison à l'œil avec `docs/design/reference.html`, dans les deux thèmes.
-- [ ] 7. `feat(web): auth pages` : client API (token en mémoire, refresh silencieux), TanStack Query, pages login, `/invite/[token]`, mot de passe oublié et réinitialisation, layout protégé qui redirige vers le login, logout.
+- [ ] 7. `feat(web): auth pages` : client API (fait en avance : `apps/web/lib/api.ts`, avec ses tests), TanStack Query, pages login, `/invite/[token]`, mot de passe oublié et réinitialisation, layout protégé qui redirige vers le login, logout.
   Vérif : tests Testing Library sur le wrapper `fetch` (rejeu après 401, un seul refresh à la fois quand plusieurs requêtes échouent ensemble).
   La promesse de refresh en cours vit au niveau du module (pas dans un `useRef` ni un state) : sinon le double effet de React StrictMode lance deux refresh, le second présente un token déjà tourné et la famille est révoquée. Entre onglets, sérialiser avec `navigator.locks.request('khoster-refresh', ...)`.
 - [ ] 8. `feat(web): admin users` : page admin avec le formulaire d'invitation, les invitations en attente (révocation) et les utilisateurs (désactivation).
