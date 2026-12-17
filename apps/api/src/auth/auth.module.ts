@@ -2,15 +2,18 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { CONFIG, type Config } from '../config';
-import { UsersModule } from '../users/users.service';
+import { NotificationsModule } from '../notifications/notifications.module';
+import { UsersModule } from '../users/users.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard, RolesGuard } from './guards';
+import { PasswordResetService } from './password-reset.service';
 import { RateLimiter } from './rate-limiter';
 
 @Module({
   imports: [
     UsersModule,
+    NotificationsModule,
     JwtModule.registerAsync({
       inject: [CONFIG],
       useFactory: (config: Config) => ({
@@ -23,11 +26,12 @@ import { RateLimiter } from './rate-limiter';
   controllers: [AuthController],
   providers: [
     AuthService,
+    PasswordResetService,
     RateLimiter,
     // Order matters: authenticate, then check roles.
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
-  exports: [RateLimiter],
+  exports: [AuthService, RateLimiter],
 })
 export class AuthModule {}

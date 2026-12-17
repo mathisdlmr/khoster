@@ -27,3 +27,12 @@ export const authResponseSchema = z.object({
   user: sessionUserSchema,
 });
 export type AuthResponse = z.infer<typeof authResponseSchema>;
+
+export const forgotPasswordRequestSchema = z.object({ email: z.email() });
+export type ForgotPasswordRequest = z.infer<typeof forgotPasswordRequestSchema>;
+
+export const resetPasswordRequestSchema = z.object({
+  token: z.string().min(1).max(100),
+  password: passwordSchema,
+});
+export type ResetPasswordRequest = z.infer<typeof resetPasswordRequestSchema>;
