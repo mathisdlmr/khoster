@@ -20,8 +20,10 @@ import {
   Post,
   Req,
   Res,
+  UseGuards,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { SameOriginGuard } from '../auth/same-origin.guard';
 import { context } from '../auth/auth.controller';
 import { type AuthUser, CurrentUser, Public, Roles } from '../auth/decorators';
 import { setRefreshCookie } from '../auth/refresh-cookie';
@@ -59,6 +61,7 @@ export class InvitationsController {
 }
 
 /** Public: the invitation token is the credential. */
+@UseGuards(SameOriginGuard)
 @Public()
 @Controller('auth')
 export class RegistrationController {
