@@ -12,6 +12,7 @@ export default defineConfig({
       REDIS_URL: 'redis://localhost:6379',
       SMTP_HOST: 'localhost',
       SMTP_PORT: '1025',
+      JWT_SECRET: 'test-secret-test-secret-test-secret',
     },
   },
 });

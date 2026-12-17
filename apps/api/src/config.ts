@@ -14,6 +14,9 @@ const envSchema = z.object({
   SMTP_PASSWORD: z.string().optional(),
   SMTP_FROM: z.string().default('Khoster <noreply@mail.mdlmr.fr>'),
   WEB_URL: z.url().default('http://localhost:3000'),
+  JWT_SECRET: z.string().min(32),
+  /** Access token lifetime in seconds (15 min; shortened in end-to-end tests). */
+  JWT_ACCESS_TTL: z.coerce.number().int().positive().default(900),
 });
 
 export type Config = z.infer<typeof envSchema>;

@@ -39,6 +39,7 @@ Avant une tâche, lire la spec qui la concerne (pas toutes). Les specs font foi 
 docker compose up -d     # Postgres, Redis, Mailpit (:8025), Garage S3 (:3900)
 ./dev/garage-init.sh     # une fois, après le premier démarrage
 pnpm install
+pnpm --filter api prisma migrate deploy   # applique les migrations
 pnpm dev                 # web :3000, api :3001, worker
 pnpm lint && pnpm typecheck && pnpm test
 make -C apps/operator test
