@@ -11,3 +11,15 @@ export const slugSchema = z
     'Lowercase letters and digits, starting with a letter, 2 to 20 characters',
   )
   .refine((slug) => !RESERVED_SLUGS.includes(slug), 'This name is reserved');
+
+/** A user as listed to the admin. */
+export const adminUserSchema = z.object({
+  id: z.uuid(),
+  email: z.email(),
+  displayName: z.string(),
+  slug: z.string(),
+  role: z.enum(['ADMIN', 'USER']),
+  status: z.enum(['ACTIVE', 'DISABLED']),
+  createdAt: z.string(),
+});
+export type AdminUser = z.infer<typeof adminUserSchema>;

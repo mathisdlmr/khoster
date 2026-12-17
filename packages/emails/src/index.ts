@@ -1,9 +1,15 @@
 import { createElement, type FunctionComponent } from 'react';
 import { render } from 'react-email';
 import { InvitationEmail, invitationSubject, type InvitationProps } from './invitation';
+import {
+  PasswordResetEmail,
+  passwordResetSubject,
+  type PasswordResetProps,
+} from './password-reset';
 
 export interface EmailTemplates {
   invitation: InvitationProps;
+  passwordReset: PasswordResetProps;
 }
 export type EmailName = keyof EmailTemplates;
 
@@ -14,6 +20,7 @@ const templates: {
   };
 } = {
   invitation: { component: InvitationEmail, subject: invitationSubject },
+  passwordReset: { component: PasswordResetEmail, subject: passwordResetSubject },
 };
 
 export interface RenderedEmail {
