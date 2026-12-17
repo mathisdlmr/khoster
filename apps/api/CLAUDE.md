@@ -9,6 +9,7 @@ pnpm --filter api dev        # build watch + api + worker (crée ../../.env depu
 pnpm --filter api test       # Vitest, unitaires + intégration (*.int.test.ts, Docker requis)
 pnpm --filter api typecheck
 pnpm --filter api build      # prisma generate + nest build → dist/
+pnpm --filter api cli create-admin --email <email> [--slug <slug>] [--name <nom>]   # premier admin, mot de passe affiché une fois
 pnpm --filter api prisma migrate dev --name <nom>   # nouvelle migration (Postgres du compose démarré)
 ```
 
@@ -17,6 +18,8 @@ pnpm --filter api prisma migrate dev --name <nom>   # nouvelle migration (Postgr
 ```
 src/
   main.ts            point d'entrée API
+  app.setup.ts       préfixe /api et trust proxy, partagés par main.ts et les tests
+  cli.ts             commandes d'admin (create-admin)
   worker.ts          point d'entrée worker
   app.module.ts      modules HTTP
   worker.module.ts   processors BullMQ
@@ -24,6 +27,10 @@ src/
   logging.ts         nestjs-pino (JSON, en-têtes d'auth masqués)
   common/            filtre d'erreurs global, ZodValidationPipe
   prisma/            PrismaService (module global)
+  redis.ts           client Redis (rate limiting), token REDIS
+  auth/              login, refresh, logout, guards globaux, rate limiter, cookie de refresh
+  users/             UsersService (toSessionUser, createAdmin)
+  audit/             AuditService.log() (module global)
   queue.ts           connexion BullMQ (REDIS_URL)
   notifications/     file `notifications` : NotificationsService (producteur, api) et processor send-email (worker)
   generated/prisma/  client Prisma généré (gitignoré)
@@ -31,6 +38,7 @@ prisma/
   schema.prisma      modèle (docs/specs/04-data-model.md)
   migrations/        migrations SQL versionnées
 test/postgres.ts     Postgres 18 jetable (Testcontainers) avec les migrations appliquées
+test/app.ts          l'app complète sur Postgres + Redis jetables (startTestApp)
   <domaine>/         un dossier par module : controller, service, *.test.ts à côté
 ```
 
@@ -38,6 +46,16 @@ test/postgres.ts     Postgres 18 jetable (Testcontainers) avec les migrations ap
 
 - Lever les exceptions Nest (`NotFoundException`, ...). Pour un code métier : `new ConflictException({ code: 'SLUG_TAKEN', message: '...' })`. Le filtre global (`common/http-exception.filter.ts`) produit `{ error: { code, message, details? } }` et masque tout 5xx.
 - Valider chaque entrée avec `new ZodValidationPipe(schema)` et un schéma de `@khoster/contracts` (`400 VALIDATION_FAILED`, `details` = une entrée par champ).
+
+## Auth
+
+- Toute route exige un access token (`JwtAuthGuard` global). Une route publique porte `@Public()` et doit figurer dans `05-security.md` ; aujourd'hui : health, login, refresh, logout.
+- `@Roles('ADMIN')` pour l'admin (`RolesGuard` global). La propriété d'une ressource (`ownerId === user.id`, sauf admin) se vérifie dans le service, avec `@CurrentUser()`.
+- **Jamais de CORS sur l'API** : les sites des tenants sont same-site, l'absence d'en-têtes CORS est ce qui les empêche de lire une réponse d'auth (ADR 0014).
+- Refresh token : `__Host-khoster_rt`, `Path=/` (ADR 0014). Rotation à chaque refresh ; un token déjà tourné révoque toute la famille (`auth.service.ts`).
+- Rate limiting : `RateLimiter.consume(keys, limite, fenêtre)` lève un 429. Login : 5/min par IP et par email.
+- Journaliser chaque action sensible avec `AuditService.log()` (`<domaine>.<verbe>`, jamais de secret dans `metadata`).
+- Tests d'autorisation : `startTestApp({ controllers: [...] })` accepte des routes de test ; un utilisateur neuf par test (`newUser()` dans `auth.int.test.ts`) pour que la limite par email ne déborde pas d'un test à l'autre.
 
 ## Base de données
 
@@ -57,7 +75,7 @@ test/postgres.ts     Postgres 18 jetable (Testcontainers) avec les migrations ap
 
 - Vitest passe par `unplugin-swc` (`vitest.config.ts`) : esbuild n'émet pas les métadonnées de décorateurs, sans quoi l'injection de dépendances Nest reçoit `undefined`.
 - `@khoster/contracts` est consommé compilé (`dist/`). Après un changement de schéma : `pnpm --filter @khoster/contracts build`, puis relancer `pnpm dev`.
-- Les tests qui montent l'app doivent rappeler `app.setGlobalPrefix('api')` : il est posé dans `main.ts`, pas dans le module.
+- Les tests qui montent l'app passent par `configureApp(app)` (préfixe, trust proxy), ou mieux par `startTestApp()`.
 - `tsconfig.build.json` ne compile que `src/` sans les `*.test.ts` ; `tsconfig.json` inclut aussi les tests et `test/` pour le typecheck.
 - Le client Prisma n'est pas généré au `pnpm install` (le `postinstall` ne tourne pas quand l'install n'a rien à faire) : `build`, `typecheck` et `test` lancent `prisma generate`.
 - `node --watch` plante si le fichier passé à `--env-file` n'existe pas : d'où le `cp -n` du script `dev`.

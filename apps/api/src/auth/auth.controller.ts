@@ -1,0 +1,94 @@
+import {
+  type AuthResponse,
+  type LoginRequest,
+  loginRequestSchema,
+  type SessionUser,
+} from '@khoster/contracts';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Post,
+  Req,
+  Res,
+  UnauthorizedException,
+} from '@nestjs/common';
+import type { Request, Response } from 'express';
+import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import { toSessionUser, UsersService } from '../users/users.service';
+import { AuthService, type RequestContext } from './auth.service';
+import { type AuthUser, CurrentUser, Public } from './decorators';
+import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from './refresh-cookie';
+
+const context = (req: Request): RequestContext => ({
+  ip: req.ip,
+  userAgent: req.headers['user-agent'],
+});
+
+@Controller('auth')
+export class AuthController {
+  constructor(
+    private readonly auth: AuthService,
+    private readonly users: UsersService,
+  ) {}
+
+  @Public()
+  @Post('login')
+  @HttpCode(200)
+  async login(
+    @Body(new ZodValidationPipe(loginRequestSchema)) body: LoginRequest,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthResponse> {
+    const session = await this.auth.login(body, context(req));
+    setRefreshCookie(res, session.refreshToken);
+    return session.response;
+  }
+
+  @Public()
+  @Post('refresh')
+  @HttpCode(200)
+  async refresh(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthResponse> {
+    const token = readRefreshCookie(req);
+    if (!token) throw new UnauthorizedException({ code: 'INVALID_SESSION', message: 'No session' });
+    try {
+      const session = await this.auth.refresh(token, context(req));
+      setRefreshCookie(res, session.refreshToken);
+      return session.response;
+    } catch (error) {
+      // Only a dead session clears the cookie: a transient 5xx must not log the user out.
+      if (error instanceof UnauthorizedException) clearRefreshCookie(res);
+      throw error;
+    }
+  }
+
+  @Public()
+  @Post('logout')
+  @HttpCode(204)
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
+    await this.auth.logout(readRefreshCookie(req), context(req));
+    clearRefreshCookie(res);
+  }
+
+  @Post('logout-all')
+  @HttpCode(204)
+  async logoutAll(
+    @CurrentUser() user: AuthUser,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<void> {
+    await this.auth.logoutAll(user.id, context(req));
+    clearRefreshCookie(res);
+  }
+
+  @Get('me')
+  async me(@CurrentUser() user: AuthUser): Promise<SessionUser> {
+    const found = await this.users.findById(user.id);
+    if (!found) throw new UnauthorizedException();
+    return toSessionUser(found);
+  }
+}

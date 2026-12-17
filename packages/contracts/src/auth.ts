@@ -1,0 +1,29 @@
+import { z } from 'zod';
+
+/** New passwords. The upper bound caps argon2 work on hostile input. */
+export const passwordSchema = z.string().min(12).max(256);
+
+export const loginRequestSchema = z.object({
+  email: z.email(),
+  password: z.string().min(1).max(256),
+});
+export type LoginRequest = z.infer<typeof loginRequestSchema>;
+
+export const roleSchema = z.enum(['ADMIN', 'USER']);
+export type Role = z.infer<typeof roleSchema>;
+
+export const sessionUserSchema = z.object({
+  id: z.uuid(),
+  email: z.email(),
+  displayName: z.string(),
+  slug: z.string(),
+  role: roleSchema,
+});
+export type SessionUser = z.infer<typeof sessionUserSchema>;
+
+/** Returned by login and refresh. The refresh token travels only in its HttpOnly cookie. */
+export const authResponseSchema = z.object({
+  accessToken: z.string(),
+  user: sessionUserSchema,
+});
+export type AuthResponse = z.infer<typeof authResponseSchema>;

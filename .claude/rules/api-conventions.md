@@ -13,5 +13,6 @@ paths:
 - Autorisation : `JwtAuthGuard` global, `@Roles('ADMIN')` pour l'admin, contrôle de propriété (`owner_id == user.id`, sauf admin) dans chaque service. Chaque route a son test d'autorisation : anonyme, autre utilisateur, propriétaire, admin.
 - Logs nestjs-pino en JSON avec `traceId`, `userId`, `releaseId` quand ils existent. Jamais de token, mot de passe ou valeur secrète.
 - Le webhook GitHub vérifie `X-Hub-Signature-256` sur le corps brut, à temps constant, avant tout parsing.
+- Jamais de CORS (`enableCors`, en-têtes `Access-Control-*`) : front et API partagent l'origine, et les sites des tenants sont same-site (ADR 0014).
 - L'API n'écrit jamais dans le cluster : état désiré dans `khoster-gitops`, lecture du `.status` des CRs.
 - Les tests n'appellent jamais GitHub : faux Octokit en mémoire.

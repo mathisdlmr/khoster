@@ -9,7 +9,8 @@
     "start:worker": "node dist/worker.js",
     "typecheck": "prisma generate && tsc --noEmit",
     "test": "prisma generate && vitest run",
-    "prisma": "prisma"
+    "prisma": "prisma",
+    "cli": "node --env-file-if-exists=../../.env dist/cli.js"
   },
   "dependencies": {
     "@khoster/contracts": "workspace:*",
@@ -17,7 +18,9 @@
     "@nestjs/bullmq": "^12.0.2",
     "@nestjs/common": "^12.7.0",
     "@nestjs/core": "^12.7.0",
+    "@nestjs/jwt": "^12.0.5",
     "@nestjs/platform-express": "^12.7.0",
+    "@node-rs/argon2": "^2.2.2",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "bullmq": "^6.7.14",
@@ -36,6 +39,8 @@
     "@nestjs/testing": "^12.7.0",
     "@swc/core": "^1.16.31",
     "@testcontainers/postgresql": "^12.2.3",
+    "@testcontainers/redis": "^12.2.3",
+    "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
     "@types/nodemailer": "^8.0.2",
     "@types/supertest": "^7.2.1",
