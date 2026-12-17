@@ -7,3 +7,4 @@ coverage/
 .env
 CLAUDE.local.md
 .claude/settings.local.json
+apps/api/src/generated/
