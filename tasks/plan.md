@@ -48,5 +48,5 @@ Fini quand : l'admin invite une adresse, le mail arrive dans Mailpit, le compte 
 | React Email en JSX dans une API compilée par `nest build` | Paquet séparé `packages/emails`, compilé à part ; l'API ne voit que du JS |
 | Testcontainers en CI : il faut Docker sur le runner | Les runners `ubuntu-latest` l'ont ; prévoir un job d'intégration séparé si c'est lent |
 | En prod, si Traefik ne fait pas confiance aux en-têtes transmis par cloudflared, il écrase `X-Forwarded-For` : tous les visiteurs ont l'IP de cloudflared (une seule limite de login pour tous, IP inutiles dans l'audit) | M3 : vérifier `forwardedHeaders` sur l'entrypoint Traefik, ou lire `CF-Connecting-IP` |
-| Refresh concurrents (deux onglets) : la détection de réutilisation stricte déconnecte l'utilisateur | Sérialisation côté front (tâche 7). Une fenêtre de grâce côté serveur affaiblirait la détection de vol : décision à prendre si le problème persiste |
+| Refresh concurrents (deux onglets) : la détection de réutilisation stricte déconnecte l'utilisateur | Sérialisation côté client (`apps/web/lib/api.ts`, `navigator.locks`). Pas de fenêtre de grâce côté serveur (décision du 2026-12-16, ADR 0014) |
 | Le TTL de 15 min de l'access token rend le test e2e lent | `JWT_ACCESS_TTL` configurable, 5 s en e2e |
