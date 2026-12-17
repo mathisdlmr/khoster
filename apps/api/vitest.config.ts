@@ -1,5 +1,14 @@
 import swc from 'unplugin-swc';
 import { defineConfig } from 'vitest/config';
 
-// esbuild drops decorator metadata, which Nest dependency injection needs: compile with SWC.
-export default defineConfig({ plugins: [swc.vite()] });
+export default defineConfig({
+  // esbuild drops decorator metadata, which Nest dependency injection needs: compile with SWC.
+  plugins: [swc.vite()],
+  test: {
+    env: {
+      NODE_ENV: 'test',
+      LOG_LEVEL: 'warn',
+      DATABASE_URL: 'postgresql://test:test@localhost:5432/test',
+    },
+  },
+});
