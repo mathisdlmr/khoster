@@ -6,6 +6,14 @@ const envSchema = z.object({
   API_PORT: z.coerce.number().int().positive().default(3001),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   DATABASE_URL: z.url(),
+  REDIS_URL: z.url(),
+  SMTP_HOST: z.string().min(1),
+  SMTP_PORT: z.coerce.number().int().positive(),
+  // Secrets: only the worker gets them in production.
+  SMTP_USER: z.string().optional(),
+  SMTP_PASSWORD: z.string().optional(),
+  SMTP_FROM: z.string().default('Khoster <noreply@mail.mdlmr.fr>'),
+  WEB_URL: z.url().default('http://localhost:3000'),
 });
 
 export type Config = z.infer<typeof envSchema>;
