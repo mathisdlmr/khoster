@@ -19,6 +19,8 @@ limitations under the License.
 package resources
 
 import (
+	"strconv"
+
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -85,7 +87,11 @@ func LimitRange(t *khosterv1alpha1.Tenant) *corev1.LimitRange {
 	}
 }
 
-// NetworkPolicy isolates the tenant: ingress only from Traefik and the kubelet,
+func cnpPort(port, protocol string) map[string]any {
+	return map[string]any{"port": port, "protocol": protocol}
+}
+
+// NetworkPolicy isolates the tenant: ingress only from Traefik (on the http port) and the kubelet,
 // egress only to DNS and the Internet. Other tenants, khoster, monitoring and the API server are denied.
 // The LAN, tailnet and NAS are already denied cluster-wide by the homelab.
 func NetworkPolicy(t *khosterv1alpha1.Tenant) *unstructured.Unstructured {
@@ -98,9 +104,15 @@ func NetworkPolicy(t *khosterv1alpha1.Tenant) *unstructured.Unstructured {
 			"endpointSelector": map[string]any{},
 			"ingress": []any{
 				map[string]any{"fromEntities": []any{"host", "remote-node"}},
-				map[string]any{"fromEndpoints": []any{map[string]any{
-					"matchLabels": map[string]any{"k8s:io.kubernetes.pod.namespace": "traefik"},
-				}}},
+				// Traefik reaches the sites on their container port only (Service 80 → http 8080).
+				map[string]any{
+					"fromEndpoints": []any{map[string]any{
+						"matchLabels": map[string]any{"k8s:io.kubernetes.pod.namespace": "traefik"},
+					}},
+					"toPorts": []any{map[string]any{"ports": []any{
+						cnpPort(strconv.Itoa(ContainerPort), "TCP"),
+					}}},
+				},
 			},
 			"egress": []any{
 				map[string]any{
@@ -109,8 +121,8 @@ func NetworkPolicy(t *khosterv1alpha1.Tenant) *unstructured.Unstructured {
 						"k8s:k8s-app":                     "kube-dns",
 					}}},
 					"toPorts": []any{map[string]any{"ports": []any{
-						map[string]any{"port": "53", "protocol": "UDP"},
-						map[string]any{"port": "53", "protocol": "TCP"},
+						cnpPort("53", "UDP"),
+						cnpPort("53", "TCP"),
 					}}},
 				},
 				map[string]any{"toEntities": []any{"world"}},
