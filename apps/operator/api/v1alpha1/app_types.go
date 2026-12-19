@@ -38,8 +38,9 @@ type AppSpec struct {
 	// +required
 	Type AppType `json:"type"`
 
-	// Image pinned by digest, as built by khoster-builds.
-	// +kubebuilder:validation:MinLength=1
+	// Image pinned by digest, as built by khoster-builds. A tag could be moved under a running site.
+	// +kubebuilder:validation:MaxLength=512
+	// +kubebuilder:validation:Pattern=`^[^@\s]+@sha256:[a-f0-9]{64}$`
 	// +required
 	Image string `json:"image"`
 

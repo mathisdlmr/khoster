@@ -19,6 +19,7 @@ package controller
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"strings"
 	"time"
@@ -63,10 +64,8 @@ func (r *AppReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 	}
 
 	var deploy *appsv1.Deployment
-	var err error
-	if !strings.HasPrefix(app.Namespace, resources.NamespacePrefix) {
-		err = errInvalidNamespace
-	} else {
+	err := validateApp(app)
+	if err == nil {
 		deploy, err = r.reconcileChildren(ctx, app)
 	}
 
@@ -77,14 +76,33 @@ func (r *AppReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 		}
 		return ctrl.Result{}, statusErr
 	}
-	if err != nil && !errors.Is(err, errNotManaged) && !errors.Is(err, errInvalidNamespace) {
+	if err != nil && !errors.Is(err, errNotManaged) && !errors.Is(err, errInvalidApp) {
 		log.Error(err, "reconcile failed")
 		return ctrl.Result{}, err
 	}
 	return ctrl.Result{}, nil
 }
 
-var errInvalidNamespace = errors.New("an App must live in a tenant-* namespace")
+// errInvalidApp wraps spec errors that only a new commit can fix: no retry.
+var (
+	errInvalidApp       = errors.New("invalid App")
+	errInvalidNamespace = fmt.Errorf("%w: an App must live in a tenant-* namespace", errInvalidApp)
+	errInvalidHostname  = fmt.Errorf("%w: hostname must be <app>-<tenant>.mdlmr.fr", errInvalidApp)
+)
+
+// validateApp checks what the CRD schema cannot see (the namespace). The hostname is derived from the
+// App and its tenant, so a tenant can neither take another tenant's address nor a homelab service's
+// (argocd.mdlmr.fr...): defence in depth behind the API, which writes khoster-gitops.
+func validateApp(app *khosterv1alpha1.App) error {
+	tenant, ok := strings.CutPrefix(app.Namespace, resources.NamespacePrefix)
+	if !ok || tenant == "" {
+		return errInvalidNamespace
+	}
+	if app.Spec.Hostname != app.Name+"-"+tenant+".mdlmr.fr" {
+		return errInvalidHostname
+	}
+	return nil
+}
 
 func (r *AppReconciler) reconcileChildren(ctx context.Context, app *khosterv1alpha1.App) (*appsv1.Deployment, error) {
 	want := resources.Deployment(app)
@@ -148,6 +166,8 @@ func computeAppStatus(app *khosterv1alpha1.App, deploy *appsv1.Deployment, recon
 			reason = "Conflict"
 		case errors.Is(reconcileErr, errInvalidNamespace):
 			reason = "InvalidNamespace"
+		case errors.Is(reconcileErr, errInvalidHostname):
+			reason = "InvalidHostname"
 		}
 		set(ConditionReady, metav1.ConditionFalse, reason, reconcileErr.Error())
 		set(ConditionProgressing, metav1.ConditionFalse, reason, reconcileErr.Error())
