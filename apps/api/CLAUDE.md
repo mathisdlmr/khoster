@@ -11,6 +11,7 @@ pnpm --filter api typecheck
 pnpm --filter api build      # prisma generate + nest build → dist/
 pnpm --filter api cli create-admin --email <email> [--slug <slug>] [--name <nom>]   # premier admin, mot de passe affiché une fois
 pnpm --filter api prisma migrate dev --name <nom>   # nouvelle migration (Postgres du compose démarré)
+docker build -f apps/api/Dockerfile -t khoster-api:dev .   # image (depuis la racine) : api, worker, CLI et migrations
 ```
 
 ## Structure
@@ -72,6 +73,13 @@ test/app.ts          l'app complète sur Postgres + Redis jetables (startTestApp
 - Nouveau template : un composant dans `packages/emails/src/`, ajouté à `EmailTemplates` et `templates` de son `index.ts`. Les props passent par JSON (dates en ISO 8601).
 - Les données d'un job peuvent contenir un lien à usage unique : pas de destinataire ni de lien dans les logs, et les options de `notifications.queue.ts` purgent les jobs terminés.
 - SMTP : Mailpit en dev (UI `:8025`), Resend en prod (port 465 = TLS implicite). `SMTP_USER`/`SMTP_PASSWORD` ne vont qu'au worker.
+
+## Image
+
+Une image pour tout, seule la commande change : `node dist/main.js` (api), `node dist/worker.js`, `node dist/cli.js`, `node_modules/.bin/prisma migrate deploy`. Elle tourne en uid 1000 avec un système de fichiers en lecture seule (seul `/tmp` est inscriptible).
+- `pnpm deploy --prod` ne copie que les champs `files` des paquets : `dist/` est gitignoré, sans `files` il disparaîtrait de l'image (`api`, `contracts`, `emails`).
+- `prisma` est en dépendance de prod : les migrations tournent depuis l'image. Son moteur de schéma est téléchargé au build et désigné par `PRISMA_SCHEMA_ENGINE_BINARY`.
+- Tester une modification de l'image comme en prod : `docker run --network host --read-only --cap-drop ALL --user 1000:1000 --tmpfs /tmp --env-file .env.example khoster-api:dev`.
 
 ## Pièges
 

@@ -1,0 +1,21 @@
+# Build context of the app images (apps/*/Dockerfile, built from the repo root).
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/coverage
+**/test-results
+**/playwright-report
+**/*.tsbuildinfo
+apps/api/src/generated
+apps/operator
+deploy
+docs
+dev
+.git
+.github
+# Never in an image.
+**/.env
+**/.env.*
+!**/.env.example
+CLAUDE.local.md
