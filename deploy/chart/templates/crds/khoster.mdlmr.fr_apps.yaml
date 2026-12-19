@@ -83,8 +83,10 @@ spec:
                 pattern: ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.mdlmr\.fr$
                 type: string
               image:
-                description: Image pinned by digest, as built by khoster-builds.
-                minLength: 1
+                description: Image pinned by digest, as built by khoster-builds. A
+                  tag could be moved under a running site.
+                maxLength: 512
+                pattern: ^[^@\s]+@sha256:[a-f0-9]{64}$
                 type: string
               release:
                 description: Release number on the Khoster side, for display and correlation.

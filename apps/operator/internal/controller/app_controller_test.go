@@ -32,6 +32,12 @@ import (
 	khosterv1alpha1 "github.com/mathisdlmr/khoster/apps/operator/api/v1alpha1"
 )
 
+// Valid digests: the CRD rejects anything else.
+const (
+	imageV1 = "nginxinc/nginx-unprivileged@sha256:" + "1111111111111111111111111111111111111111111111111111111111111111"
+	imageV2 = "nginxinc/nginx-unprivileged@sha256:" + "2222222222222222222222222222222222222222222222222222222222222222"
+)
+
 var _ = Describe("App controller", func() {
 	ctx := context.Background()
 	const ns = "tenant-carol"
@@ -51,7 +57,7 @@ var _ = Describe("App controller", func() {
 		app := &khosterv1alpha1.App{
 			ObjectMeta: metav1.ObjectMeta{Name: "hello", Namespace: ns},
 			Spec: khosterv1alpha1.AppSpec{
-				Type: khosterv1alpha1.AppTypeStatic, Image: "nginxinc/nginx-unprivileged@sha256:abc",
+				Type: khosterv1alpha1.AppTypeStatic, Image: imageV1,
 				Release: 1, Hostname: "hello-carol.mdlmr.fr",
 			},
 		}
@@ -60,7 +66,7 @@ var _ = Describe("App controller", func() {
 
 		deploy := &appsv1.Deployment{}
 		Expect(k8sClient.Get(ctx, key, deploy)).To(Succeed())
-		Expect(deploy.Spec.Template.Spec.Containers[0].Image).To(Equal("nginxinc/nginx-unprivileged@sha256:abc"))
+		Expect(deploy.Spec.Template.Spec.Containers[0].Image).To(Equal(imageV1))
 		Expect(metav1.IsControlledBy(deploy, app)).To(BeTrue())
 
 		svc := &corev1.Service{}
@@ -85,7 +91,7 @@ var _ = Describe("App controller", func() {
 
 		app := &khosterv1alpha1.App{}
 		Expect(k8sClient.Get(ctx, key, app)).To(Succeed())
-		app.Spec.Image = "nginxinc/nginx-unprivileged@sha256:def"
+		app.Spec.Image = imageV2
 		app.Spec.Release = 2
 		Expect(k8sClient.Update(ctx, app)).To(Succeed())
 		reconcileApp(key)
@@ -93,7 +99,7 @@ var _ = Describe("App controller", func() {
 
 		deploy := &appsv1.Deployment{}
 		Expect(k8sClient.Get(ctx, key, deploy)).To(Succeed())
-		Expect(deploy.Spec.Template.Spec.Containers[0].Image).To(Equal("nginxinc/nginx-unprivileged@sha256:def"))
+		Expect(deploy.Spec.Template.Spec.Containers[0].Image).To(Equal(imageV2))
 		Expect(k8sClient.Get(ctx, key, svc)).To(Succeed())
 		Expect(svc.Spec.ClusterIP).To(Equal(ip))
 	})
@@ -103,7 +109,7 @@ var _ = Describe("App controller", func() {
 		app := &khosterv1alpha1.App{
 			ObjectMeta: metav1.ObjectMeta{Name: "stray", Namespace: "elsewhere"},
 			Spec: khosterv1alpha1.AppSpec{
-				Type: khosterv1alpha1.AppTypeStatic, Image: "img@sha256:abc", Hostname: "stray-x.mdlmr.fr",
+				Type: khosterv1alpha1.AppTypeStatic, Image: imageV1, Hostname: "stray-x.mdlmr.fr",
 			},
 		}
 		Expect(k8sClient.Create(ctx, app)).To(Succeed())
@@ -119,9 +125,37 @@ var _ = Describe("App controller", func() {
 		app := &khosterv1alpha1.App{
 			ObjectMeta: metav1.ObjectMeta{Name: "deep", Namespace: ns},
 			Spec: khosterv1alpha1.AppSpec{
-				Type: khosterv1alpha1.AppTypeStatic, Image: "img@sha256:abc", Hostname: "a.b.mdlmr.fr",
+				Type: khosterv1alpha1.AppTypeStatic, Image: imageV1, Hostname: "a.b.mdlmr.fr",
 			},
 		}
 		Expect(k8sClient.Create(ctx, app)).NotTo(Succeed())
+	})
+
+	It("rejects an image that is not pinned by digest", func() {
+		for _, image := range []string{"nginxinc/nginx-unprivileged:stable", "img@sha256:abc", imageV1 + " "} {
+			app := &khosterv1alpha1.App{
+				ObjectMeta: metav1.ObjectMeta{Name: "tagged", Namespace: ns},
+				Spec: khosterv1alpha1.AppSpec{
+					Type: khosterv1alpha1.AppTypeStatic, Image: image, Hostname: "tagged-carol.mdlmr.fr",
+				},
+			}
+			Expect(k8sClient.Create(ctx, app)).NotTo(Succeed(), image)
+		}
+	})
+
+	It("refuses a hostname that does not belong to the app and its tenant", func() {
+		for name, host := range map[string]string{"other": "portfolio-bob.mdlmr.fr", "argo": "argocd.mdlmr.fr"} {
+			app := &khosterv1alpha1.App{
+				ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns},
+				Spec:       khosterv1alpha1.AppSpec{Type: khosterv1alpha1.AppTypeStatic, Image: imageV1, Hostname: host},
+			}
+			Expect(k8sClient.Create(ctx, app)).To(Succeed())
+			k := types.NamespacedName{Name: name, Namespace: ns}
+			reconcileApp(k)
+
+			Expect(k8sClient.Get(ctx, k, app)).To(Succeed())
+			Expect(meta.FindStatusCondition(app.Status.Conditions, ConditionReady).Reason).To(Equal("InvalidHostname"))
+			Expect(k8sClient.Get(ctx, k, &networkingv1.Ingress{})).NotTo(Succeed())
+		}
 	})
 })
