@@ -17,6 +17,7 @@ limitations under the License.
 package resources
 
 import (
+	"fmt"
 	"testing"
 
 	corev1 "k8s.io/api/core/v1"
@@ -93,6 +94,10 @@ func TestNetworkPolicy(t *testing.T) {
 	ns, _, _ := unstructured.NestedString(traefik[0].(map[string]any), "matchLabels", "k8s:io.kubernetes.pod.namespace")
 	if ns != "traefik" {
 		t.Errorf("second ingress rule allows %q, want traefik", ns)
+	}
+	ports, _, _ := unstructured.NestedSlice(ingress[1].(map[string]any), "toPorts")
+	if len(ports) != 1 || fmt.Sprint(ports[0]) != "map[ports:[map[port:8080 protocol:TCP]]]" {
+		t.Errorf("traefik may reach %v, want only TCP 8080", ports)
 	}
 	egress, _, _ := unstructured.NestedSlice(np.Object, "spec", "egress")
 	if len(egress) != 2 {
