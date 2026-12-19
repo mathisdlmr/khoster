@@ -1,24 +1,22 @@
-'use client';
+import { CubeIcon } from '@phosphor-icons/react/ssr';
+import { Chip } from '@/components/chip';
+import { Nav } from '@/components/nav';
 
-import { healthResponseSchema, type HealthResponse } from '@khoster/contracts';
-import { useEffect, useState } from 'react';
-
+// Placeholder home until the session (task 7) and apps (M4) exist.
 export default function HomePage() {
-  const [health, setHealth] = useState<HealthResponse | 'error' | null>(null);
-
-  useEffect(() => {
-    fetch('/api/health')
-      .then((res) => res.json())
-      .then((body) => setHealth(healthResponseSchema.parse(body)))
-      .catch(() => setHealth('error'));
-  }, []);
-
   return (
-    <main>
-      <h1>Khoster</h1>
-      <p>
-        API : {health === null ? 'chargement…' : health === 'error' ? 'injoignable' : health.status}
-      </p>
-    </main>
+    <>
+      <Nav />
+      <main className="mx-auto grid w-[min(1100px,calc(100%-32px))] gap-9 pt-8 pb-20">
+        <section>
+          <h1>Salut. Ton premier site arrive bientôt.</h1>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Chip tone="muted" icon={CubeIcon}>
+              Aucune app pour l&apos;instant
+            </Chip>
+          </div>
+        </section>
+      </main>
+    </>
   );
 }
