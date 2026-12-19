@@ -10,5 +10,57 @@ operator:
     limits:
       memory: 128Mi # no CPU limit (homelab convention)
 
+# Public address of the dashboard. Not behind Cloudflare Access: the platform has its own auth.
+hostname: khoster.mdlmr.fr
+logLevel: info
+
+smtp:
+  # Resend, implicit TLS. Host, user and password come from Infisical (/khoster/smtp).
+  port: 465
+  from: Khoster <noreply@mail.mdlmr.fr>
+
+# api, worker, CLI and migrations share this image (apps/api/Dockerfile).
+api:
+  image:
+    repository: ghcr.io/mathisdlmr/khoster-api
+    tag: "" # sha-<commit>, set by the homelab repo
+  resources:
+    requests:
+      cpu: 50m
+      memory: 192Mi
+    limits:
+      memory: 512Mi
+
+worker:
+  resources:
+    requests:
+      cpu: 25m
+      memory: 160Mi
+    limits:
+      memory: 512Mi
+
+web:
+  image:
+    repository: ghcr.io/mathisdlmr/khoster-web
+    tag: "" # sha-<commit>, set by the homelab repo
+  resources:
+    requests:
+      cpu: 25m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+
+redis:
+  # Official image, pinned. BullMQ requires maxmemory-policy noeviction.
+  image: redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+  maxmemory: 200mb
+  storage: 1Gi
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+
 serviceMonitor:
   enabled: true
