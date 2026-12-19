@@ -29,6 +29,7 @@ Accepté explicitement : les sites des tenants partagent le domaine `mdlmr.fr` a
 - Logout : révocation de la famille courante. « Déconnecter toutes les sessions » révoque toutes les familles de l'utilisateur.
 - Désactiver un compte révoque ses refresh tokens ; l'access token expire dans les 15 min.
 - Rate limiting (Redis) : 5 tentatives de login par minute par IP et par email, 3 demandes de reset par heure par email. La réponse est identique, que l'email existe ou non.
+- IP client (clé du rate limiting, journal d'audit) : la requête passe par Cloudflare, cloudflared (pod) puis Traefik (pod). Traefik fait confiance au `X-Forwarded-For` venant du CIDR des pods (`forwardedHeaders.trustedIPs`, réglé côté homelab) et y ajoute l'IP de cloudflared ; l'API (`trust proxy` = `loopback, linklocal, uniquelocal`) retient le premier saut non privé en partant de la droite, donc l'IP ajoutée par Cloudflare. Une valeur forgée par le client reste à gauche et n'est pas lue. Seuls des pods peuvent écrire ces en-têtes, et ceux des tenants ne joignent pas Traefik directement (leur CiliumNetworkPolicy n'autorise que le monde et le DNS). Le cas est testé dans `health.controller.test.ts`.
 - Premier admin : commande CLI `pnpm --filter api cli create-admin --email ...`, lancée une fois à la main. Pas d'auto-inscription.
 
 ## Autorisation
