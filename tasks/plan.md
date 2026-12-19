@@ -13,7 +13,7 @@ Fini quand : le parcours de M1 (invitation, inscription, connexion qui survit à
 
 - Une seule image `khoster-api` pour l'API, le worker, la CLI et les migrations (commande différente). Images `khoster-api` et `khoster-web` publiques sur GHCR, poussées par la CI sur `main` en `sha-<commit>`, comme l'opérateur.
 - Web en `output: 'standalone'`. En prod, l'Ingress route `/api` vers l'API : le rewrite de `next.config.ts` ne sert qu'en dev (attention, les rewrites sont figés au build : ne pas définir `API_URL` au build de l'image).
-- Migrations : Job Helm `pre-install,pre-upgrade` (ArgoCD le traduit en hook `PreSync`) qui lance `prisma migrate deploy`.
+- Migrations : initContainer du Deployment api qui lance `prisma migrate deploy` (Prisma prend un verrou consultatif, deux pods en parallèle ne se gênent pas). Pas de hook Helm : ArgoCD traduit `pre-install` en `PreSync`, qui passe avant le `Cluster` CNPG et ses Secrets, donc le premier déploiement resterait bloqué.
 - Postgres : CloudNativePG, 1 instance, PVC Longhorn. Backups par le plugin Barman Cloud (l'option `barmanObjectStore` intégrée est dépréciée) vers le bucket Garage `khoster-pg`, `ScheduledBackup` quotidien, rétention 14 jours. L'API lit `DATABASE_URL` dans le Secret `khoster-db-app` généré par CNPG (clé `uri`).
 - Redis : StatefulSet avec l'image officielle, AOF, `maxmemory-policy noeviction` (exigé par BullMQ), PVC Longhorn 1 Gi, sans mot de passe : la CiliumNetworkPolicy du namespace est la barrière (seuls les pods de `khoster` y accèdent).
 - Secrets : un `ExternalSecret` `khoster-secrets` (Infisical `/khoster/JWT_SECRET`, `/khoster/smtp/*`, `/khoster/garage/*`).
@@ -28,7 +28,7 @@ Fini quand : le parcours de M1 (invitation, inscription, connexion qui survit à
   Vérif : même `docker run` verrouillé, la page de login s'affiche.
 - [ ] 3. `feat(api): production readiness` : `CF-Connecting-IP` derrière un flag (rate limiting et audit), `/metrics` (prom-client) sur l'API et le worker, readiness qui vérifie Postgres et Redis.
   Vérif : tests unitaires de la résolution d'IP (avec et sans flag, en-tête absent).
-- [ ] 4. `feat(chart): platform workloads` : Deployments web, api, worker ; Redis ; Job de migration ; Services ; Ingress `khoster.mdlmr.fr` (`/` → web, `/api` → api) ; `ExternalSecret` ; ServiceMonitors ; CiliumNetworkPolicy du namespace élargie (entrée depuis `traefik` pour web et api, depuis `cnpg-system` pour Postgres, trafic interne au namespace).
+- [ ] 4. `feat(chart): platform workloads` : Deployments web, api (avec l'initContainer de migration), worker ; Redis ; Services ; Ingress `khoster.mdlmr.fr` (`/` → web, `/api` → api) ; `ExternalSecret` ; ServiceMonitors ; CiliumNetworkPolicy du namespace élargie (entrée depuis `traefik` pour web et api, depuis `cnpg-system` pour Postgres, trafic interne au namespace).
   Vérif : `helm template` validé en dry-run serveur sur le homelab, sans avertissement PSS.
 - [ ] 5. `feat(chart): database` : `Cluster` CNPG, `ObjectStore` Barman vers Garage, `ScheduledBackup`. Runbook de restauration dans `docs/runbooks/postgres-restore.md`.
 - [ ] 6. Homelab (branche, l'utilisateur merge) : opérateur CloudNativePG et plugin Barman Cloud dans le groupe `infra` ; exemption de `private-egress-deny` pour le namespace `khoster` vers Garage (NAS, port 3900 uniquement, sur le modèle de `longhorn-system`) ; tags des images dans `valueFiles/khoster.yaml`.
