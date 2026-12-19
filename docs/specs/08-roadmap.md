@@ -5,7 +5,7 @@ Chaque milestone livre quelque chose qui fonctionne de bout en bout. Les milesto
 ## M0 : fondations
 
 - Monorepo : pnpm workspaces, `apps/web`, `apps/api`, `apps/operator` (kubebuilder init), `packages/contracts`.
-- `docker-compose.yaml` (Postgres, Redis, Mailpit, Garage : voir ADR 0013), `.env.example`.
+- `docker-compose.yaml` (Postgres, Redis, Mailpit, MinIO), `.env.example`.
 - CI : lint, typecheck, tests, gitleaks.
 - `CLAUDE.md` racine et par app, `docs/` copié depuis le cadrage.
 
@@ -22,10 +22,10 @@ Fini quand : l'admin invite une adresse, le mail arrive dans Mailpit, le compte 
 
 ## M2 : opérateur
 
-- CRDs `Tenant` et `App`, contrôleurs, conditions (les Events passent en M5).
+- CRDs `Tenant` et `App`, contrôleurs, conditions, Events.
 - Tests unitaires et envtest.
 - Repo `khoster-gitops` créé à la main. Dans le homelab : AppProject `khoster-tenants`, ApplicationSet, health checks Lua.
-- Déploiement de l'opérateur seul sur le homelab (chart minimal), avec build et push de son image sur GHCR en CI (avancé depuis M3 : il faut une image pour déployer).
+- Déploiement de l'opérateur seul sur le homelab (chart minimal).
 
 Fini quand : un `tenant.yaml` et un `apps/hello.yaml` (image nginx-unprivileged) committés à la main donnent `hello-test.mdlmr.fr` en ligne, et un pod d'un autre tenant ne peut pas le joindre en direct.
 
@@ -34,6 +34,7 @@ Fini quand : un `tenant.yaml` et un `apps/hello.yaml` (image nginx-unprivileged)
 - Opérateur CloudNativePG dans le groupe `infra` du homelab, Cluster `khoster-db` avec backups Garage.
 - Chart complet : web, api, worker, redis, ExternalSecrets, NetworkPolicies, ServiceMonitors.
 - Application `khoster` dans le homelab, Ingress `khoster.mdlmr.fr`.
+- Traefik doit trust les `forwarding headers` de Cloudflared pour que mon backend dans kube puisse bien voir les IPs client... et pas juste l'IP de Cloudflare
 - Build et push des images sur GHCR en CI.
 
 Fini quand : M1 fonctionne sur `khoster.mdlmr.fr` avec de vrais emails Resend, et une restauration de Postgres depuis Garage a été testée.
@@ -44,7 +45,6 @@ Fini quand : M1 fonctionne sur `khoster.mdlmr.fr` avec de vrais emails Resend, e
 - Création d'app, upload, validation du zip, push PR via la GitHub App.
 - Repo `khoster-builds` : templates des trois types, workflow `build.yaml`.
 - Webhook `workflow_run`, statuts jusqu'à `AWAITING_APPROVAL`, timeline dans l'UI.
-
 - Job `create-tenant` : commit de `tenant.yaml` à la création du compte (rattrapage pour les comptes créés en M1).
 
 Fini quand : la création d'un compte fait apparaître son namespace `tenant-<slug>`, un zip React passe de l'upload à `AWAITING_APPROVAL` avec une image dans GHCR, et un zip piégé (zip-slip) est rejeté.
@@ -67,10 +67,11 @@ Fini quand : le parcours principal du PRD fonctionne de bout en bout sans `kubec
 
 ## M7 : observabilité et durcissement
 
-- Traces bout en bout (API → worker → GitHub), dashboards Grafana, alertes.
+- Traces bout en bout (API → worker → GitHub), dashboards Grafana, alertes, à la fois pour la supervision en tant qu'admin (comment va l'API ? La postgres ? Les jobs) que pour les apps des Clients (dans l'idée de à terme, pouvoir fournir des métriques à chaque client sur chacun de ses services dans l'UI).
 - Test automatisé d'isolation réseau.
 - Revue de sécurité complète (agent `security-auditor`), scan Trivy bloquant.
 - Schéma d'architecture final et README du projet.
+  - Avec notamment un focus sur chaque app (web, api (notamment les différents workers déployés et leurs tâches), operator), mais aussi sur l'intégration avec d'autres outils (GitHub d'une part, les outils déployés dans Kubernetes d'autre part)
 
 ## Backlog v2
 
