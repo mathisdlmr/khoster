@@ -1,0 +1,104 @@
+# Postgres: CloudNativePG Cluster khoster-db, backups by the Barman Cloud plugin to Garage
+# (the in-tree barmanObjectStore is gone since CNPG 1.32). CNPG writes the Secret khoster-db-app
+# (key uri) that the api reads. Restore procedure: docs/runbooks/postgres-restore.md.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: khoster-garage
+  labels:
+    app.kubernetes.io/part-of: khoster
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: infisical
+  target:
+    name: khoster-garage
+    creationPolicy: Owner
+    template:
+      data:
+        ACCESS_KEY_ID: "{{ `{{ .access_key_id }}` }}"
+        SECRET_ACCESS_KEY: "{{ `{{ .secret_access_key }}` }}"
+        REGION: garage
+  data:
+    - secretKey: access_key_id
+      remoteRef:
+        key: /khoster/garage/ACCESS_KEY_ID
+    - secretKey: secret_access_key
+      remoteRef:
+        key: /khoster/garage/SECRET_ACCESS_KEY
+---
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: khoster-pg
+  labels:
+    app.kubernetes.io/part-of: khoster
+spec:
+  retentionPolicy: {{ .Values.postgres.backup.retention | quote }}
+  configuration:
+    destinationPath: s3://{{ .Values.postgres.backup.bucket }}/
+    endpointURL: {{ .Values.postgres.backup.endpoint }}
+    s3AddressingStyle: path
+    s3Credentials:
+      accessKeyId:
+        name: khoster-garage
+        key: ACCESS_KEY_ID
+      secretAccessKey:
+        name: khoster-garage
+        key: SECRET_ACCESS_KEY
+      region:
+        name: khoster-garage
+        key: REGION
+    wal:
+      compression: gzip
+    data:
+      compression: gzip
+  instanceSidecarConfiguration:
+    # Recent boto3 sends checksums that third-party S3 stores reject (plugin docs, issue #393).
+    env:
+      - name: AWS_REQUEST_CHECKSUM_CALCULATION
+        value: when_required
+      - name: AWS_RESPONSE_CHECKSUM_VALIDATION
+        value: when_required
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: khoster-db
+  labels:
+    app.kubernetes.io/part-of: khoster
+spec:
+  # One instance in v1: Longhorn already replicates the volume (two instances later, see 01-architecture).
+  instances: 1
+  imageName: {{ .Values.postgres.image }}
+  storage:
+    size: {{ .Values.postgres.storage }}
+    storageClass: longhorn
+  resources:
+    {{- toYaml .Values.postgres.resources | nindent 4 }}
+  bootstrap:
+    initdb:
+      database: app
+      owner: app
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: khoster-pg
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: khoster-db-daily
+  labels:
+    app.kubernetes.io/part-of: khoster
+spec:
+  schedule: {{ .Values.postgres.backup.schedule | quote }}
+  immediate: true # a first base backup as soon as the cluster exists
+  backupOwnerReference: self
+  cluster:
+    name: khoster-db
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io
