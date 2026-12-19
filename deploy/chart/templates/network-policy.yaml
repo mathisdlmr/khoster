@@ -38,3 +38,25 @@ spec:
               protocol: TCP
             - port: "3001"
               protocol: TCP
+---
+# CloudNativePG operator → Postgres instances: status (8000) and Postgres (5432) (CNPG networking docs).
+# Every CNPG cluster of the namespace, including a restore test cluster (docs/runbooks/postgres-restore.md).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cnpg-operator-ingress
+spec:
+  endpointSelector:
+    matchExpressions:
+      - key: cnpg.io/cluster
+        operator: Exists
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: cnpg-system
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP
+            - port: "5432"
+              protocol: TCP
