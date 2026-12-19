@@ -72,8 +72,8 @@ jobs:
       - name: Lint the chart
         working-directory: deploy/chart
         run: |
-          helm lint . --set operator.image.tag=ci
-          helm template khoster . --namespace khoster --set operator.image.tag=ci > /dev/null
+          helm lint . --set operator.image.tag=ci --set api.image.tag=ci --set web.image.tag=ci
+          helm template khoster . --namespace khoster --set operator.image.tag=ci --set api.image.tag=ci --set web.image.tag=ci > /dev/null
 
   operator-image:
     name: Operator image

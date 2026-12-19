@@ -1,0 +1,89 @@
+{{- $labels := include "khoster.labels" (dict "name" "khoster-worker" "version" .Values.api.image.tag) }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: khoster-worker
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: khoster-worker
+  template:
+    metadata:
+      labels:
+        {{- $labels | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        {{- include "khoster.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: worker
+          image: {{ include "khoster.apiImage" . }}
+          command: ["node", "dist/worker.js"]
+          env:
+            {{- include "khoster.backendEnv" . | nindent 12 }}
+            - name: METRICS_PORT
+              value: "9464"
+            - name: SMTP_USER
+              valueFrom:
+                secretKeyRef:
+                  name: khoster-secrets
+                  key: SMTP_USER
+            - name: SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: khoster-secrets
+                  key: SMTP_PASSWORD
+          ports:
+            - name: metrics # the worker's only port
+              containerPort: 9464
+          livenessProbe:
+            httpGet:
+              path: /metrics
+              port: metrics
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          resources:
+            {{- toYaml .Values.worker.resources | nindent 12 }}
+          securityContext:
+            {{- include "khoster.containerSecurityContext" . | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: khoster-worker-metrics
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  selector:
+    app.kubernetes.io/name: khoster-worker
+  ports:
+    - name: metrics
+      port: 9464
+      targetPort: metrics
+{{- if .Values.serviceMonitor.enabled }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: khoster-worker
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: khoster-worker
+  endpoints:
+    - port: metrics
+      interval: 30s
+{{- end }}

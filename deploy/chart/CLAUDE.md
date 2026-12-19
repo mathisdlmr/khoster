@@ -1,13 +1,14 @@
 # deploy/chart : chart Helm de la plateforme
 
-Déployé par l'Application `khoster` du repo homelab (namespace `khoster`, PSS `restricted` posé par ArgoCD), avec les values de `valueFiles/khoster.yaml` côté homelab. En M2 il ne contient que l'opérateur ; web, api, worker, Postgres (CNPG) et Redis arrivent en M3.
+Déployé par l'Application `khoster` du repo homelab (namespace `khoster`, PSS `restricted` posé par ArgoCD), avec les values de `valueFiles/khoster.yaml` côté homelab. Il contient l'opérateur, web, api (et son initContainer de migration), worker, Redis, l'Ingress `khoster.mdlmr.fr`, les secrets (ExternalSecret depuis Infisical `/khoster`) et les politiques réseau. Postgres (Cluster CNPG `khoster-db`) arrive avec la tâche 5 de M3 : l'api attend son Secret `khoster-db-app`.
 
 ## Commandes
 
 ```sh
 make -C apps/operator chart-sync                             # après toute modif des types ou des marqueurs RBAC
-helm lint deploy/chart --set operator.image.tag=dev
-helm template khoster deploy/chart -n khoster --set operator.image.tag=dev
+TAGS="--set operator.image.tag=dev --set api.image.tag=dev --set web.image.tag=dev"
+helm lint deploy/chart $TAGS
+helm template khoster deploy/chart -n khoster $TAGS
 ```
 
 ## Règles
@@ -17,4 +18,7 @@ helm template khoster deploy/chart -n khoster --set operator.image.tag=dev
 - Noms fixes (`khoster-operator`), pas de `{{ .Release.Name }}` : le chart n'est installé qu'une fois.
 - Tout workload suit les conventions de sécurité du homelab : non-root, `readOnlyRootFilesystem`, `drop: [ALL]`, seccomp `RuntimeDefault`, requests + limit mémoire, pas de limit CPU.
 - Le tag d'image n'a pas de valeur par défaut (`required`) : il vient du repo homelab (`sha-<commit>` publié par la CI sur `main`).
-- Chaque flux réseau nouveau vers le namespace `khoster` s'ajoute dans `templates/network-policy.yaml`.
+- Chaque flux réseau nouveau vers le namespace `khoster` s'ajoute dans `templates/network-policy.yaml`. Les pods du namespace se parlent entre eux ; Traefik n'atteint que web (3000) et api (3001).
+- `/metrics` (api et worker : 9464, opérateur : 8080) n'est jamais routé par l'Ingress, seul `monitoring` le scrape.
+- Secrets : `khoster-secrets` (ExternalSecret, `ClusterSecretStore` `infisical`). Les identifiants SMTP ne vont qu'au worker ; `DATABASE_URL` vient du Secret `khoster-db-app` écrit par CNPG.
+- Vérifier un changement : `helm template ... > /tmp/out.yaml`, puis `kubectl apply --dry-run=server -n khoster -f /tmp/out.yaml` sur le homelab (rien n'est persisté, les avertissements PSS s'affichent).
