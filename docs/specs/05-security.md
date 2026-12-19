@@ -11,7 +11,7 @@
 
 | Acteur | Capacité | Risque principal | Réponse |
 |---|---|---|---|
-| Internet anonyme | Atteint `khoster.mdlmr.fr` et les sites | Brute force du login, abus du webhook, scan | Rate limiting, signature HMAC du webhook, aucune route non authentifiée hors login, refresh, mot de passe oublié, inscription par invitation et webhook |
+| Internet anonyme | Atteint `khoster.mdlmr.fr` et les sites | Brute force du login, abus du webhook, scan | Rate limiting, signature HMAC du webhook, aucune route non authentifiée hors santé (probes, sans détail), login, refresh, mot de passe oublié, inscription par invitation et webhook ; `/metrics` est sur un port à part, jamais routé par l'Ingress |
 | Utilisateur légitime | Compte, upload de zips | Fichier malveillant (zip-slip, zip bomb), accès aux apps d'un autre | Validation du zip, contrôle de propriété sur chaque ressource, tests d'autorisation |
 | Compte utilisateur compromis | Comme ci-dessus | Pousser du code malveillant | Relecture humaine obligatoire avant toute mise en ligne |
 | Site d'un tenant compromis | Exécute du code dans `tenant-<user>` | Mouvement latéral | PSS `restricted`, aucun token de ServiceAccount, NetworkPolicy qui n'autorise que l'entrée depuis Traefik et la sortie vers Internet, LAN bloqué par le homelab |

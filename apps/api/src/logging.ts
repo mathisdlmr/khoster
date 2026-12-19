@@ -9,7 +9,9 @@ export const loggingModule = LoggerModule.forRootAsync({
       level: config.LOG_LEVEL,
       // Never log credentials: bearer tokens, refresh cookie.
       redact: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'],
-      autoLogging: { ignore: (req) => req.url === '/api/health' },
+      autoLogging: {
+        ignore: (req) => req.url === '/api/health' || req.url === '/api/health/ready',
+      },
     },
   }),
 });
