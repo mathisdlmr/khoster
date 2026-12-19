@@ -11,7 +11,8 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "pnpm --filter './packages/*' build && pnpm -r typecheck",
-    "test": "pnpm --filter './packages/*' build && pnpm -r test"
+    "test": "pnpm --filter './packages/*' build && pnpm -r test",
+    "test:e2e": "pnpm --filter './packages/*' build && pnpm --filter api build && pnpm --filter web test:e2e"
   },
   "devDependencies": {
     "eslint": "^10.17.0",

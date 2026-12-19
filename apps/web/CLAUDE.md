@@ -9,6 +9,7 @@ pnpm --filter web dev         # :3000, /api/* réécrit vers l'API (:3001)
 pnpm --filter web typecheck   # next typegen + tsc
 pnpm --filter web test        # Vitest
 pnpm --filter web build
+pnpm test:e2e                 # depuis la racine : build de l'api, puis Playwright (e2e/*.e2e.ts)
 ```
 
 ## Structure
@@ -26,10 +27,11 @@ Stack : Tailwind CSS v4 (loader `@tailwindcss/turbopack`, pas de PostCSS), shadc
 ## Pièges
 
 - Next.js récent : lire le guide de `node_modules/next/dist/docs/` avant d'utiliser une API Next (voir `AGENTS.md`, régénéré par `next dev`, à commiter tel quel).
-- Appeler l'API avec `apiFetch()` de `lib/api.ts` (token ajouté, refresh puis rejeu sur 401), jamais `fetch` directement. Après login ou inscription : `startSession(réponse)` ; au chargement d'une page protégée : `refreshSession()`.
+- Appeler l'API avec `apiFetch()` de `lib/api.ts` (token ajouté, refresh puis rejeu sur 401), jamais `fetch` directement. Après login ou inscription : `startSession(réponse)` puis `setSessionUser()`. Les pages sous `app/(app)/` sont protégées par leur layout (`useSession()` de `lib/session.ts`, qui restaure la session par le cookie).
 - Ne jamais déplacer l'état de session (token, promesse de refresh) dans un composant, un `useRef` ou un state : le double effet de React StrictMode lancerait deux refresh et le serveur révoquerait la session. Entre onglets, `navigator.locks` sérialise les refresh (ADR 0014).
 - Toujours appeler l'API en chemin relatif (`/api/...`) : même origine qu'en prod, où l'Ingress route `/api`. Pas de CORS, pas d'URL d'API côté client.
-- Le rewrite de `next.config.ts` n'existe qu'en dev ; en prod c'est l'Ingress.
+- Le rewrite de `next.config.ts` n'existe qu'en dev, ou quand `API_URL` est défini au build (e2e). L'image de prod se build sans `API_URL` : c'est l'Ingress qui route `/api`.
+- Le test e2e partage la base et Mailpit du compose : ses comptes ont un suffixe unique, jamais de reset de base.
 - Formes de requête et de réponse : uniquement les schémas de `@khoster/contracts`, consommé compilé (`dist/`). Après un changement de schéma : `pnpm --filter @khoster/contracts build`, puis relancer `pnpm dev`.
 - Access token en mémoire seulement (jamais `localStorage`) ; le refresh token est un cookie `__Host-` `HttpOnly` que le front ne lit pas.
 - Couleurs : uniquement les classes issues des tokens (`bg-card`, `text-muted-foreground`, `bg-ok-bg text-ok`, `bg-c1`...). Jamais de couleur en dur, sauf le terminal de logs (toujours sombre, voir la spec).
