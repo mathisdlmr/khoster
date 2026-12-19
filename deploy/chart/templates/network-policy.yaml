@@ -1,4 +1,5 @@
 # Same baseline as every homelab namespace: probes and API server, plus Prometheus scrapes.
+# Pods of the namespace talk to each other (api → redis, postgres); nothing else gets in.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -13,3 +14,27 @@ spec:
     - fromEndpoints: # metrics scraping
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: monitoring
+    - fromEndpoints: # same namespace
+        - {}
+---
+# Public traffic: Traefik reaches the dashboard and the API on their http ports only.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: traefik-ingress
+spec:
+  endpointSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [khoster-web, khoster-api]
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: traefik
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+            - port: "3001"
+              protocol: TCP

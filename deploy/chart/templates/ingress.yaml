@@ -1,0 +1,30 @@
+# Same origin for the dashboard and the API: no CORS (ADR 0014). /metrics ports are never routed.
+# No tls block: Traefik serves the homelab wildcard certificate. No explicit priority (catch-all is 1).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: khoster
+  labels:
+    app.kubernetes.io/part-of: khoster
+  annotations:
+    traefik.ingress.kubernetes.io/router.tls: "true"
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: {{ .Values.hostname }}
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: khoster-api
+                port:
+                  name: http
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: khoster-web
+                port:
+                  name: http
