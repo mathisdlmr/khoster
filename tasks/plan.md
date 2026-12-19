@@ -26,7 +26,7 @@ Fini quand : le parcours de M1 (invitation, inscription, connexion qui survit à
   Vérif : `docker run --read-only --cap-drop ALL --user 1000 --tmpfs /tmp` démarre l'API (avec Postgres et Redis du compose) ; `node dist/worker.js` et `node dist/cli.js --help` aussi.
 - [x] 2. `build(web): container image` : `output: 'standalone'`, Dockerfile, non-root, `/tmp` et `.next/cache` en `emptyDir` ; job CI.
   Vérif : même `docker run` verrouillé, la page de login s'affiche.
-- [ ] 3. `feat(api): production readiness` : `/metrics` (prom-client) sur l'API et le worker, readiness qui vérifie Postgres et Redis, test de la résolution d'IP derrière deux proxys privés (Traefik, cloudflared) avec un `X-Forwarded-For` forgé.
+- [x] 3. `feat(api): production readiness` : `/metrics` (prom-client) sur l'API et le worker, readiness qui vérifie Postgres et Redis, test de la résolution d'IP derrière deux proxys privés (Traefik, cloudflared) avec un `X-Forwarded-For` forgé.
   Vérif : tests d'intégration de l'IP résolue et de `/api/health/ready`.
 - [ ] 4. `feat(chart): platform workloads` : Deployments web, api (avec l'initContainer de migration), worker ; Redis ; Services ; Ingress `khoster.mdlmr.fr` (`/` → web, `/api` → api) ; `ExternalSecret` ; ServiceMonitors ; CiliumNetworkPolicy du namespace élargie (entrée depuis `traefik` pour web et api, depuis `cnpg-system` pour Postgres, trafic interne au namespace).
   Vérif : `helm template` validé en dry-run serveur sur le homelab, sans avertissement PSS.
