@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: khoster-operator-metrics
+  labels:
+    {{- include "khoster.operatorLabels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "khoster.operatorSelector" . | nindent 4 }}
+  ports:
+    - name: metrics
+      port: 8080
+      targetPort: metrics
+{{- if .Values.serviceMonitor.enabled }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: khoster-operator
+  labels:
+    {{- include "khoster.operatorLabels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "khoster.operatorSelector" . | nindent 6 }}
+  endpoints:
+    - port: metrics
+      interval: 30s
+{{- end }}

@@ -1,0 +1,15 @@
+# Same baseline as every homelab namespace: probes and API server, plus Prometheus scrapes.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: baseline-ingress
+spec:
+  endpointSelector: {}
+  ingress:
+    - fromEntities: # kubelet probes, API server
+        - host
+        - remote-node
+        - kube-apiserver
+    - fromEndpoints: # metrics scraping
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
