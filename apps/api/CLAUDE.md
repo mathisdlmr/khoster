@@ -51,7 +51,7 @@ test/app.ts          l'app complète sur Postgres + Redis jetables (startTestApp
 
 ## Auth
 
-- Toute route exige un access token (`JwtAuthGuard` global). Une route publique porte `@Public()` et doit figurer dans `05-security.md` ; aujourd'hui : health, login, refresh, logout, forgot-password, reset-password, invitation (détails), register.
+- Toute route exige un access token (`JwtAuthGuard` global). Une route publique porte `@Public()` et doit figurer dans `05-security.md` ; aujourd'hui : health et health/ready (probes), login, refresh, logout, forgot-password, reset-password, invitation (détails), register.
 - `@Roles('ADMIN')` pour l'admin (`RolesGuard` global). La propriété d'une ressource (`ownerId === user.id`, sauf admin) se vérifie dans le service, avec `@CurrentUser()`.
 - **Jamais de CORS sur l'API** : les sites des tenants sont same-site, l'absence d'en-têtes CORS est ce qui les empêche de lire une réponse d'auth (ADR 0014).
 - Les contrôleurs `@Controller('auth')` portent `@UseGuards(SameOriginGuard)` : `Sec-Fetch-Site` doit valoir `same-origin` (ou être absent). Toute nouvelle route qui lit le cookie de refresh ou ouvre une session doit l'avoir.
@@ -95,4 +95,5 @@ Une image pour tout, seule la commande change : `node dist/main.js` (api), `node
 - Les points d'entrée appellent `assertConfig()` avant Nest : sans ça, une variable manquante se perd dans une pile d'appels de l'injecteur.
 - Toute nouvelle donnée sensible dans les requêtes (en-tête, champ) doit être ajoutée au `redact` de `logging.ts`.
 - BullMQ 6 rend `ioredis` optionnel : il est en dépendance directe. Sans lui, le worker reste bloqué au démarrage sans message clair.
-- Le worker partage le code de l'API mais ne doit jamais ouvrir de port HTTP (hors `/metrics` plus tard).
+- Le worker partage le code de l'API mais n'ouvre aucun port HTTP, sauf `/metrics` (`METRICS_PORT`, désactivé par défaut, 9464 dans le cluster ; même port à part pour l'API, jamais routé par l'Ingress).
+- Probes : `/api/health` (liveness, sans dépendance) et `/api/health/ready` (Postgres et Redis, 503 sinon, le détail va dans les logs). Les deux sont exclues des logs HTTP.
