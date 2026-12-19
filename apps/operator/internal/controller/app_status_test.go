@@ -74,6 +74,8 @@ func TestComputeAppStatus(t *testing.T) {
 			metav1.ConditionFalse, "Conflict", metav1.ConditionFalse, "img@sha256:old"},
 		{"wrong namespace", nil, errInvalidNamespace,
 			metav1.ConditionFalse, "InvalidNamespace", metav1.ConditionFalse, "img@sha256:old"},
+		{"hostname of someone else", nil, errInvalidHostname,
+			metav1.ConditionFalse, "InvalidHostname", metav1.ConditionFalse, "img@sha256:old"},
 		{"api error", nil, errors.New("boom"),
 			metav1.ConditionFalse, "ReconcileError", metav1.ConditionFalse, "img@sha256:old"},
 	}
@@ -95,5 +97,28 @@ func TestComputeAppStatus(t *testing.T) {
 				t.Errorf("observedGeneration/url = %d %q", st.ObservedGeneration, st.URL)
 			}
 		})
+	}
+}
+
+func TestValidateApp(t *testing.T) {
+	cases := []struct {
+		namespace, name, hostname string
+		want                      error
+	}{
+		{"tenant-alice", "portfolio", "portfolio-alice.mdlmr.fr", nil},
+		{"default", "portfolio", "portfolio-alice.mdlmr.fr", errInvalidNamespace},
+		{"tenant-", "portfolio", "portfolio-.mdlmr.fr", errInvalidNamespace},
+		{"tenant-alice", "portfolio", "portfolio-bob.mdlmr.fr", errInvalidHostname},
+		{"tenant-alice", "portfolio", "blog-alice.mdlmr.fr", errInvalidHostname},
+		{"tenant-alice", "argocd", "argocd.mdlmr.fr", errInvalidHostname},
+	}
+	for _, tc := range cases {
+		app := &khosterv1alpha1.App{
+			ObjectMeta: metav1.ObjectMeta{Name: tc.name, Namespace: tc.namespace},
+			Spec:       khosterv1alpha1.AppSpec{Hostname: tc.hostname},
+		}
+		if got := validateApp(app); !errors.Is(got, tc.want) || (tc.want == nil) != (got == nil) {
+			t.Errorf("validateApp(%s/%s, %s) = %v, want %v", tc.namespace, tc.name, tc.hostname, got, tc.want)
+		}
 	}
 }
