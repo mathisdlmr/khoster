@@ -1,6 +1,6 @@
 apiVersion: v2
 name: khoster
-description: Khoster platform (M2 ships the operator only; web, api, worker, Postgres and Redis arrive in M3)
+description: Khoster platform (operator, web, api, worker, Redis)
 type: application
 version: 0.1.0
 appVersion: "0.1.0"
