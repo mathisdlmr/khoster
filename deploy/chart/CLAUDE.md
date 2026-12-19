@@ -1,6 +1,6 @@
 # deploy/chart : chart Helm de la plateforme
 
-Déployé par l'Application `khoster` du repo homelab (namespace `khoster`, PSS `restricted` posé par ArgoCD), avec les values de `valueFiles/khoster.yaml` côté homelab. Il contient l'opérateur, web, api (et son initContainer de migration), worker, Redis, l'Ingress `khoster.mdlmr.fr`, les secrets (ExternalSecret depuis Infisical `/khoster`) et les politiques réseau. Postgres (Cluster CNPG `khoster-db`) arrive avec la tâche 5 de M3 : l'api attend son Secret `khoster-db-app`.
+Déployé par l'Application `khoster` du repo homelab (namespace `khoster`, PSS `restricted` posé par ArgoCD), avec les values de `valueFiles/khoster.yaml` côté homelab. Il contient l'opérateur, web, api (et son initContainer de migration), worker, Redis, l'Ingress `khoster.mdlmr.fr`, les secrets (ExternalSecret depuis Infisical `/khoster`) et les politiques réseau. Postgres : Cluster CloudNativePG `khoster-db` (`templates/database.yaml`), sauvegardé par le plugin Barman Cloud vers le bucket Garage `khoster-pg` ; CNPG écrit le Secret `khoster-db-app` que lit l'api. Prérequis côté homelab : opérateur CNPG et plugin Barman Cloud dans `cnpg-system`, exemption de `private-egress-deny` vers Garage. Restauration : `docs/runbooks/postgres-restore.md`.
 
 ## Commandes
 
@@ -21,4 +21,6 @@ helm template khoster deploy/chart -n khoster $TAGS
 - Chaque flux réseau nouveau vers le namespace `khoster` s'ajoute dans `templates/network-policy.yaml`. Les pods du namespace se parlent entre eux ; Traefik n'atteint que web (3000) et api (3001).
 - `/metrics` (api et worker : 9464, opérateur : 8080) n'est jamais routé par l'Ingress, seul `monitoring` le scrape.
 - Secrets : `khoster-secrets` (ExternalSecret, `ClusterSecretStore` `infisical`). Les identifiants SMTP ne vont qu'au worker ; `DATABASE_URL` vient du Secret `khoster-db-app` écrit par CNPG.
+- Les CRs CNPG (`Cluster`, `ObjectStore`, `ScheduledBackup`) ne passent pas le dry-run tant que l'opérateur n'est pas installé : les valider contre les CRDs publiées (manifests des releases CNPG et plugin-barman-cloud), y compris l'absence de champ inconnu, que Kubernetes élaguerait sans erreur.
+- Postgres : jamais de `fsGroup` ni de `runAsUser` imposés, CNPG gère le contexte de sécurité de ses pods (il refuse un `PGDATA` aux mauvais droits).
 - Vérifier un changement : `helm template ... > /tmp/out.yaml`, puis `kubectl apply --dry-run=server -n khoster -f /tmp/out.yaml` sur le homelab (rien n'est persisté, les avertissements PSS s'affichent).

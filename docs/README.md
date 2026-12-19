@@ -18,6 +18,12 @@ Ces fichiers sont destinés à être copiés dans `docs/` du monorepo `khoster` 
 | [specs/07-design-system.md](specs/07-design-system.md) | Charte « Kiosque Quotidien » : tokens, typo, icônes, composants |
 | [specs/08-roadmap.md](specs/08-roadmap.md) | Milestones et ordre de réalisation |
 
+## Runbooks
+
+| Fichier | Contenu |
+|---|---|
+| [runbooks/postgres-restore.md](runbooks/postgres-restore.md) | Vérifier les sauvegardes de Postgres, tester une restauration, restaurer après une perte |
+
 ## Décisions (ADR)
 
 Chaque décision prise pendant le cadrage a son fichier dans [adr/](adr/). Une session Claude qui veut revenir sur l'une d'elles doit d'abord écrire un nouvel ADR qui remplace l'ancien.
