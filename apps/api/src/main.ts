@@ -4,6 +4,7 @@ import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
 import { configureApp } from './app.setup';
 import { assertConfig, CONFIG, type Config } from './config';
+import { startMetricsServer } from './metrics';
 
 async function bootstrap() {
   assertConfig();
@@ -11,6 +12,8 @@ async function bootstrap() {
   app.useLogger(app.get(Logger));
   configureApp(app);
   app.enableShutdownHooks();
-  await app.listen(app.get<Config>(CONFIG).API_PORT);
+  const config = app.get<Config>(CONFIG);
+  if (config.METRICS_PORT) startMetricsServer(config.METRICS_PORT);
+  await app.listen(config.API_PORT);
 }
 void bootstrap();
