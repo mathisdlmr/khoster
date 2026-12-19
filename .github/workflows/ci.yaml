@@ -95,6 +95,32 @@ jobs:
           docker push "$IMAGE:sha-${GITHUB_SHA::7}"
           echo "Pushed \`$IMAGE:sha-${GITHUB_SHA::7}\`" >> "$GITHUB_STEP_SUMMARY"
 
+  app-images:
+    name: App image (${{ matrix.app }})
+    needs: typescript
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        app: [api]
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/khoster-${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Build
+        run: docker build -f "apps/${{ matrix.app }}/Dockerfile" -t "$IMAGE:sha-${GITHUB_SHA::7}" .
+      - name: Smoke test (read-only filesystem, no capabilities)
+        if: matrix.app == 'api'
+        run: docker run --rm --read-only --cap-drop ALL --user 1000:1000 --tmpfs /tmp "$IMAGE:sha-${GITHUB_SHA::7}" node -e "require('./dist/app.module'); require('./dist/worker.module'); require('@node-rs/argon2')"
+      - name: Push (main only)
+        if: github.event_name == 'push'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "$IMAGE:sha-${GITHUB_SHA::7}"
+          echo "Pushed \`$IMAGE:sha-${GITHUB_SHA::7}\`" >> "$GITHUB_STEP_SUMMARY"
+
   gitleaks:
     name: Verify secrets leaks (gitleaks)
     runs-on: ubuntu-latest
