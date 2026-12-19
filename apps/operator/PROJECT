@@ -8,4 +8,22 @@ layout:
 - go.kubebuilder.io/v4
 projectName: khoster-operator
 repo: github.com/mathisdlmr/khoster/apps/operator
+resources:
+- api:
+    crdVersion: v1
+  controller: true
+  domain: mdlmr.fr
+  group: khoster
+  kind: Tenant
+  path: github.com/mathisdlmr/khoster/apps/operator/api/v1alpha1
+  version: v1alpha1
+- api:
+    crdVersion: v1
+    namespaced: true
+  controller: true
+  domain: mdlmr.fr
+  group: khoster
+  kind: App
+  path: github.com/mathisdlmr/khoster/apps/operator/api/v1alpha1
+  version: v1alpha1
 version: "3"
