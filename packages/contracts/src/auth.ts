@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
 /** New passwords. The upper bound caps argon2 work on hostile input. */
-export const passwordSchema = z.string().min(12).max(256);
+export const passwordSchema = z
+  .string()
+  .min(12, '12 caractères minimum')
+  .max(256, '256 caractères maximum');
 
 export const loginRequestSchema = z.object({
   email: z.email(),
