@@ -94,6 +94,7 @@ type AppStatus struct {
 
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
+// +kubebuilder:metadata:annotations="argocd.argoproj.io/sync-options=Delete=false,Prune=false"
 // +kubebuilder:printcolumn:name="Type",type=string,JSONPath=`.spec.type`
 // +kubebuilder:printcolumn:name="Release",type=integer,JSONPath=`.spec.release`
 // +kubebuilder:printcolumn:name="URL",type=string,JSONPath=`.status.url`
