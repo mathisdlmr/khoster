@@ -47,9 +47,3 @@ Les NUC ont environ 20 Go de mémoire libre. La plateforme en réserve environ 3
 
 - Images GHCR privées : GHCR n'accepte pas forcément les tokens de GitHub App pour le pull. Un PAT classique `read:packages` est probablement nécessaire pour le pull secret des tenants. À vérifier au milestone M4.
 - `CreateNamespace=true` d'ArgoCD dans un AppProject qui n'autorise pas `Namespace` : à vérifier. La spec actuelle fait créer les namespaces par l'opérateur, ce qui évite la question.
-
-## Étapes suivantes
-
-1. Répondre aux questions ouvertes.
-2. Créer le monorepo, y copier `docs/`, rédiger le `CLAUDE.md` racine et ceux de chaque app (voir `claude-structure.md`).
-3. Démarrer le milestone M0 de la roadmap.
