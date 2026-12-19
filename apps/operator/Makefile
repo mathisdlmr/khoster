@@ -259,3 +259,14 @@ endef
 define gomodver
 $(shell go list -m -f '{{if .Replace}}{{.Replace.Version}}{{else}}{{.Version}}{{end}}' $(1) 2>/dev/null)
 endef
+
+##@ Chart
+
+CHART_DIR ?= ../../deploy/chart
+
+.PHONY: chart-sync
+chart-sync: manifests ## Copy the generated CRDs and ClusterRole into the Helm chart (CI fails if they drift).
+	rm -f $(CHART_DIR)/templates/crds/*.yaml
+	cp config/crd/bases/*.yaml $(CHART_DIR)/templates/crds/
+	{ echo "# Generated from config/rbac/role.yaml by 'make chart-sync'. Do not edit."; \
+	  sed 's/^  name: manager-role$$/  name: khoster-operator/' config/rbac/role.yaml; } > $(CHART_DIR)/templates/operator-clusterrole.yaml

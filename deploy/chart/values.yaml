@@ -1,0 +1,14 @@
+operator:
+  image:
+    repository: ghcr.io/mathisdlmr/khoster-operator
+    # Set by the homelab repo (valueFiles/khoster.yaml): sha-<commit> published by CI on main.
+    tag: ""
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      memory: 128Mi # no CPU limit (homelab convention)
+
+serviceMonitor:
+  enabled: true

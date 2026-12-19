@@ -22,10 +22,10 @@ Fini quand : l'admin invite une adresse, le mail arrive dans Mailpit, le compte 
 
 ## M2 : opérateur
 
-- CRDs `Tenant` et `App`, contrôleurs, conditions, Events.
+- CRDs `Tenant` et `App`, contrôleurs, conditions (les Events passent en M5).
 - Tests unitaires et envtest.
 - Repo `khoster-gitops` créé à la main. Dans le homelab : AppProject `khoster-tenants`, ApplicationSet, health checks Lua.
-- Déploiement de l'opérateur seul sur le homelab (chart minimal).
+- Déploiement de l'opérateur seul sur le homelab (chart minimal), avec build et push de son image sur GHCR en CI (avancé depuis M3 : il faut une image pour déployer).
 
 Fini quand : un `tenant.yaml` et un `apps/hello.yaml` (image nginx-unprivileged) committés à la main donnent `hello-test.mdlmr.fr` en ligne, et un pod d'un autre tenant ne peut pas le joindre en direct.
 

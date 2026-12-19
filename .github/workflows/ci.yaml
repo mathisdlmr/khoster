@@ -66,6 +66,33 @@ jobs:
           cache-dependency-path: apps/operator/go.sum
       - run: make lint
       - run: make test
+      - name: Chart is in sync with the generated CRDs and RBAC
+        run: make chart-sync && git diff --exit-code ../../deploy/chart
+      - name: Lint the chart
+        working-directory: deploy/chart
+        run: |
+          helm lint . --set operator.image.tag=ci
+          helm template khoster . --namespace khoster --set operator.image.tag=ci > /dev/null
+
+  operator-image:
+    name: Operator image
+    needs: operator
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/khoster-operator
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Build
+        run: docker build -t "$IMAGE:sha-${GITHUB_SHA::7}" apps/operator
+      - name: Push (main only)
+        if: github.event_name == 'push'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "$IMAGE:sha-${GITHUB_SHA::7}"
+          echo "Pushed \`$IMAGE:sha-${GITHUB_SHA::7}\`" >> "$GITHUB_STEP_SUMMARY"
 
   gitleaks:
     name: Verify secrets leaks (gitleaks)

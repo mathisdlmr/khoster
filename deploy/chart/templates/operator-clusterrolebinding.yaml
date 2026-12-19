@@ -1,0 +1,15 @@
+# The ClusterRole itself (operator-clusterrole.yaml) is generated: make -C apps/operator chart-sync
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: khoster-operator
+  labels:
+    {{- include "khoster.operatorLabels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: khoster-operator
+subjects:
+  - kind: ServiceAccount
+    name: khoster-operator
+    namespace: {{ .Release.Namespace }}
