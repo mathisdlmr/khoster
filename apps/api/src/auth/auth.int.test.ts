@@ -184,7 +184,7 @@ describe('create-admin (CLI)', () => {
     const users = t.app.get(UsersService);
     await expect(
       users.createAdmin({ email: 'a@example.com', displayName: 'A', slug: 'admin' }),
-    ).rejects.toThrow(/reserved/);
+    ).rejects.toThrow(/réservé/);
     await expect(
       users.createAdmin({ email: 'b@example.com', displayName: 'B', slug: 'Bad-Slug' }),
     ).rejects.toThrow(/Invalid slug/);
