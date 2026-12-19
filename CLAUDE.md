@@ -43,4 +43,5 @@ pnpm --filter api prisma migrate deploy   # applique les migrations
 pnpm dev                 # web :3000, api :3001, worker
 pnpm lint && pnpm typecheck && pnpm test
 make -C apps/operator test
+pnpm test:e2e            # Playwright (compose démarré) : api :3101 (access token de 5 s), web :3100
 ```
