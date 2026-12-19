@@ -33,7 +33,9 @@ Fini quand : le parcours de M1 (invitation, inscription, connexion qui survit à
 - [x] 5. `feat(chart): database` : `Cluster` CNPG, `ObjectStore` Barman vers Garage, `ScheduledBackup`. Runbook de restauration dans `docs/runbooks/postgres-restore.md`.
 - [ ] 6. Homelab (branche, l'utilisateur merge) : opérateur CloudNativePG et plugin Barman Cloud dans le groupe `infra` ; exemption de `private-egress-deny` pour le namespace `khoster` vers Garage (NAS, port 3900 uniquement, sur le modèle de `longhorn-system`) ; `forwardedHeaders.trustedIPs` (CIDR des pods) sur les entrypoints de Traefik ; tags des images dans `valueFiles/khoster.yaml`.
 - [ ] 7. Vérification : l'utilisateur crée l'admin (`kubectl -n khoster exec deploy/khoster-api -- node dist/cli.js create-admin --email ...`), invite une vraie adresse, l'email Resend arrive, l'inscription et la connexion fonctionnent ; restauration de Postgres dans un cluster CNPG jetable en suivant le runbook.
-- [ ] 8. Etude : étudier la pertinance d'ajouter un pgbouncer ainsi qu'un CNPG exporter devant la DB
+- [x] 8. Etude : étudier la pertinance d'ajouter un pgbouncer ainsi qu'un CNPG exporter devant la DB
+  - **Exporter : déjà là.** Chaque instance CNPG embarque un exporter Prometheus (port `metrics`, 9187 : connexions, réplication, archivage des WAL, âge de la dernière sauvegarde). Il manquait seulement de quoi le scraper : `PodMonitor` `khoster-db` dans le chart (le `enablePodMonitor` du Cluster est déprécié) et, côté homelab, Prometheus qui lit les PodMonitors de tous les namespaces. Les métriques de l'opérateur arrivent par `monitoring.podMonitorEnabled` de son chart.
+  - **pgbouncer : pas maintenant.** Deux clients seulement (api et worker), chacun avec le pool de `pg` (10 connexions au plus), face aux 100 `max_connections` par défaut. Un pooler en mode transaction casserait les requêtes préparées et les migrations, et ajouterait un composant à surveiller. À rouvrir avec le `Pooler` de CNPG si l'api passe à plusieurs réplicas ou si `cnpg_backends_total` dépasse la moitié de `max_connections`.
 
 ## Risques
 
