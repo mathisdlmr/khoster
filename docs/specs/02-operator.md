@@ -33,14 +33,15 @@ Ressources réconciliées, toutes avec une `ownerReference` vers le `Tenant` :
 | `ResourceQuota` | `requests.cpu`, `requests.memory`, `limits.memory`, `pods`. Pas de `limits.cpu` : convention du homelab, pas de limite CPU |
 | `LimitRange` | Valeurs par défaut pour un conteneur sans ressources |
 | `CiliumNetworkPolicy` `tenant-isolation` | Voir plus bas |
-| `ServiceAccount` `default` | `automountServiceAccountToken: false` |
 
-Le pull secret GHCR n'est pas créé par l'opérateur : un `ClusterExternalSecret` du chart le place dans tout namespace portant le label `khoster.mdlmr.fr/tenant`.
+Le ServiceAccount `default` du namespace n'est pas touché (il est créé par Kubernetes, sans le label `managed-by`) : c'est le pod de chaque App qui porte `automountServiceAccountToken: false`.
+
+Le pull secret GHCR (M4) n'est pas créé par l'opérateur : un `ClusterExternalSecret` du chart le place dans tout namespace portant le label `khoster.mdlmr.fr/tenant`.
 
 ### Politique réseau d'un tenant
 
 Entrées autorisées :
-- depuis `traefik` sur le port nommé `http` ;
+- depuis `traefik`, sur le port du conteneur (8080, nommé `http`) seulement ;
 - depuis `host` et `remote-node` (probes kubelet).
 
 Sorties autorisées :
@@ -65,7 +66,7 @@ spec:
   env:                    # variables runtime non secrètes (nextjs)
     - name: NEXT_PUBLIC_SITE_NAME
       value: Portfolio
-  secretsRef: true        # si true : ExternalSecret vers Infisical /khoster/tenants/alice/portfolio
+  # secretsRef (M6) : ExternalSecret vers Infisical /khoster/tenants/alice/portfolio
 status:
   observedGeneration: 4
   observedImage: ghcr.io/...@sha256:...
@@ -79,6 +80,10 @@ status:
       status: "False"
 ```
 
+Validations :
+- `spec.image` est obligatoirement épinglée par digest (`...@sha256:<64 hex>`), rejetée par le schéma de la CRD sinon : un tag pourrait être déplacé sous un site en ligne.
+- `spec.hostname` doit valoir `<nom de l'App>-<tenant>.mdlmr.fr`. L'opérateur le vérifie (le schéma ne voit pas le namespace) et, sinon, ne crée rien et pose `Ready=False` avec la raison `InvalidHostname`. Défense en profondeur derrière l'API : un tenant ne peut capter ni l'adresse d'un autre tenant, ni celle d'un service du homelab.
+
 L'utilisateur ne choisit jamais de valeurs Kubernetes brutes : il choisit un type et une taille, l'opérateur en déduit tout le reste.
 
 ### Ressources réconciliées
@@ -88,7 +93,7 @@ L'utilisateur ne choisit jamais de valeurs Kubernetes brutes : il choisit un typ
 | `Deployment` | 1 réplique, image par digest, port 8080 nommé `http`, probes HTTP sur `/`, contexte de sécurité imposé (voir plus bas) |
 | `Service` | Port 80 → port nommé `http` |
 | `Ingress` | `ingressClassName: traefik`, annotation `traefik.ingress.kubernetes.io/router.tls: "true"`, host `spec.hostname`, pas de bloc `tls`, aucune priorité explicite (le catch-all du homelab est en priorité 1) |
-| `ExternalSecret` | Seulement si `secretsRef: true` ; Secret monté en `envFrom` |
+| `ExternalSecret` (M6) | Seulement si `secretsRef: true` ; Secret monté en `envFrom` |
 
 ### Ressources
 
@@ -118,7 +123,7 @@ volumes:                    # emptyDir pour les écritures
 - `Progressing` est vraie tant que le Deployment déploie une nouvelle révision.
 - `Ready` est vraie quand `observedImage == spec.image` et que le Deployment est `Available`.
 - Si le rollout dépasse `progressDeadlineSeconds` (5 min), `Ready=False` avec la raison `RolloutFailed`. L'API passe alors la release à `DEPLOY_FAILED`.
-- L'opérateur publie aussi des `Events` Kubernetes sur la CR (pull d'image impossible, crash au démarrage), que l'API affiche dans la timeline de la release.
+- (M5) L'opérateur publiera aussi des `Events` Kubernetes sur la CR (pull d'image impossible, crash au démarrage), que l'API affiche dans la timeline de la release.
 
 ## ArgoCD
 
@@ -132,8 +137,10 @@ Dans le repo homelab :
 
 Un `ClusterRole` est nécessaire, puisque l'opérateur crée des namespaces et agit dans tous les `tenant-*` :
 - `tenants`, `apps` (et `/status`) : tous les verbes ;
-- `namespaces`, `resourcequotas`, `limitranges`, `serviceaccounts`, `deployments`, `services`, `ingresses`, `ciliumnetworkpolicies`, `externalsecrets` : `get`, `list`, `watch`, `create`, `update`, `patch`, `delete` ;
-- `events` : `create`, `patch`.
+- `namespaces`, `resourcequotas`, `limitranges`, `deployments`, `services`, `ingresses`, `ciliumnetworkpolicies` : `get`, `list`, `watch`, `create`, `update`, `patch`, `delete` ;
+- `externalsecrets` (M6) et `events` (M5) s'ajouteront avec les fonctionnalités qui en ont besoin.
+
+Le ClusterRole est généré par les marqueurs `+kubebuilder:rbac` puis copié dans le chart par `make -C apps/operator chart-sync` ; la CI échoue s'il a dérivé.
 
 L'opérateur ne modifie que les objets portant `app.kubernetes.io/managed-by: khoster-operator`. Il ne lit ni ne crée aucun `Secret`.
 

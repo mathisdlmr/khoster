@@ -1,0 +1,5 @@
+## Append samples of your project ##
+resources:
+- khoster_v1alpha1_tenant.yaml
+- khoster_v1alpha1_app.yaml
+# +kubebuilder:scaffold:manifestskustomizesamples
