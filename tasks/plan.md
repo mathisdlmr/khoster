@@ -1,37 +1,46 @@
-# Plan : M2 opérateur
+# Plan : M3 la plateforme sur le cluster
 
-Source : `docs/specs/08-roadmap.md` (M2), `02-operator.md`. Les plans précédents sont dans `tasks/archive/`.
+Source : `docs/specs/08-roadmap.md` (M3), `01-architecture.md`, `05-security.md`, `06-engineering.md`. Les plans précédents sont dans `tasks/archive/`.
 
-Fini quand : `tenants/test/tenant.yaml` et `tenants/test/apps/hello.yaml`, committés à la main dans `khoster-gitops`, donnent `https://hello-test.mdlmr.fr` en ligne, et un pod hors du tenant ne peut pas joindre le site en direct.
+Fini quand : le parcours de M1 (invitation, inscription, connexion qui survit à l'expiration de l'access token) fonctionne sur `https://khoster.mdlmr.fr` avec de vrais emails Resend, et une restauration de Postgres depuis Garage a été testée.
+
+## Prérequis
+
+- M2 déployé et vérifié : voir les tâches 5 à 8 de `tasks/archive/m2-plan.md`. Les tâches 1 à 3 ci-dessous n'en dépendent pas et peuvent commencer avant.
+- Côté utilisateur, avant la tâche 6 : bloc 4 du TODO, étapes 1 à 3 (buckets et clé Garage, secret JWT dans Infisical). Bloc 2 (Resend) déjà fait.
 
 ## Décisions
 
-- `CiliumNetworkPolicy` en `unstructured` : pas de dépendance au module Go de Cilium. Un CRD minimal (`test/crds/`) la rend disponible dans envtest.
-- Le ServiceAccount `default` des tenants n'est pas modifié (créé par Kubernetes, sans label `managed-by`) : `automountServiceAccountToken: false` est posé sur les pods des Apps.
-- Pas d'Events, d'ExternalSecret ni de pull secret GHCR en M2 : ils arrivent avec la fonctionnalité qui en a besoin (M5, M6, M4). Le site de test utilise une image publique.
-- `ensure()` fait un create-or-update qui refuse tout objet existant sans le label `managed-by` (condition `Conflict`).
-- Le Service ne reçoit que `type`, `selector` et `ports` : réécrire toute la spec effacerait le `clusterIP` alloué.
-- Le build et le push de l'image de l'opérateur passent de M3 à M2.
-- L'isolation réseau se teste sur le homelab : k3d n'a pas Cilium.
-- Côté homelab : AppProjects avec whitelists explicites, l'ApplicationSet ne crée pas de namespace (c'est l'opérateur), checks de santé Lua sur `Ready`.
+- Une seule image `khoster-api` pour l'API, le worker, la CLI et les migrations (commande différente). Images `khoster-api` et `khoster-web` publiques sur GHCR, poussées par la CI sur `main` en `sha-<commit>`, comme l'opérateur.
+- Web en `output: 'standalone'`. En prod, l'Ingress route `/api` vers l'API : le rewrite de `next.config.ts` ne sert qu'en dev (attention, les rewrites sont figés au build : ne pas définir `API_URL` au build de l'image).
+- Migrations : Job Helm `pre-install,pre-upgrade` (ArgoCD le traduit en hook `PreSync`) qui lance `prisma migrate deploy`.
+- Postgres : CloudNativePG, 1 instance, PVC Longhorn. Backups par le plugin Barman Cloud (l'option `barmanObjectStore` intégrée est dépréciée) vers le bucket Garage `khoster-pg`, `ScheduledBackup` quotidien, rétention 14 jours. L'API lit `DATABASE_URL` dans le Secret `khoster-db-app` généré par CNPG (clé `uri`).
+- Redis : StatefulSet avec l'image officielle, AOF, `maxmemory-policy noeviction` (exigé par BullMQ), PVC Longhorn 1 Gi, sans mot de passe : la CiliumNetworkPolicy du namespace est la barrière (seuls les pods de `khoster` y accèdent).
+- Secrets : un `ExternalSecret` `khoster-secrets` (Infisical `/khoster/JWT_SECRET`, `/khoster/smtp/*`, `/khoster/garage/*`).
+- IP des visiteurs : Traefik n'a pas de `forwardedHeaders.trustedIPs` sur le homelab, il écrase `X-Forwarded-For` avec l'IP de cloudflared. L'API lit `CF-Connecting-IP` (posé par Cloudflare à l'edge, impossible à forger puisque tout passe par le tunnel) quand `TRUST_CF_CONNECTING_IP=true`. Sans ça, une seule limite de login pour tout le monde.
+- `khoster.mdlmr.fr` n'est pas derrière Cloudflare Access : la plateforme a sa propre authentification.
 
 ## Tâches
 
-- [x] 1. `feat(operator): add Tenant and App CRDs and controllers` : types, builders purs + tests table-driven, contrôleurs + tests envtest, lint propre.
-- [x] 2. `feat(chart): deploy the operator and publish its image` : chart minimal, `make chart-sync`, jobs CI (chart synchronisé, helm lint, image).
-  Vérif : `helm template` validé en dry-run serveur sur le homelab ; Deployment de l'opérateur et Deployments des sites acceptés par la PSS `restricted`.
-- [x] 3. `khoster-gitops` : tenant `test` + app `hello` (nginx-unprivileged épinglée par digest, testée avec le contexte de sécurité imposé). Commit local.
-- [x] 4. Homelab, branche `feat/khoster` (worktree `~/Code/k3s-project-khoster`) : AppProjects, app de groupe, Application de la plateforme, ApplicationSet, secrets de pull, checks de santé Lua (testés avec luajit). Dry-run serveur OK.
-- [ ] 5. Utilisateur : push et merge de la PR du monorepo, image publiée sur GHCR et rendue publique.
-- [ ] 6. Utilisateur : push de `khoster-gitops`.
-- [ ] 7. Utilisateur : tag de l'image dans `valueFiles/khoster.yaml`, push et merge de la PR homelab.
-- [ ] 8. Vérification : `hello-test.mdlmr.fr` répond, test d'isolation réseau.
+- [ ] 1. `build(api): container image` : Dockerfile multi-étapes (`pnpm deploy --prod`, client Prisma généré), utilisateur non-root, compatible `readOnlyRootFilesystem` ; job CI build + push sur `main`.
+  Vérif : `docker run --read-only --cap-drop ALL --user 1000 --tmpfs /tmp` démarre l'API (avec Postgres et Redis du compose) ; `node dist/worker.js` et `node dist/cli.js --help` aussi.
+- [ ] 2. `build(web): container image` : `output: 'standalone'`, Dockerfile, non-root, `/tmp` et `.next/cache` en `emptyDir` ; job CI.
+  Vérif : même `docker run` verrouillé, la page de login s'affiche.
+- [ ] 3. `feat(api): production readiness` : `CF-Connecting-IP` derrière un flag (rate limiting et audit), `/metrics` (prom-client) sur l'API et le worker, readiness qui vérifie Postgres et Redis.
+  Vérif : tests unitaires de la résolution d'IP (avec et sans flag, en-tête absent).
+- [ ] 4. `feat(chart): platform workloads` : Deployments web, api, worker ; Redis ; Job de migration ; Services ; Ingress `khoster.mdlmr.fr` (`/` → web, `/api` → api) ; `ExternalSecret` ; ServiceMonitors ; CiliumNetworkPolicy du namespace élargie (entrée depuis `traefik` pour web et api, depuis `cnpg-system` pour Postgres, trafic interne au namespace).
+  Vérif : `helm template` validé en dry-run serveur sur le homelab, sans avertissement PSS.
+- [ ] 5. `feat(chart): database` : `Cluster` CNPG, `ObjectStore` Barman vers Garage, `ScheduledBackup`. Runbook de restauration dans `docs/runbooks/postgres-restore.md`.
+- [ ] 6. Homelab (branche, l'utilisateur merge) : opérateur CloudNativePG et plugin Barman Cloud dans le groupe `infra` ; exemption de `private-egress-deny` pour le namespace `khoster` vers Garage (NAS, port 3900 uniquement, sur le modèle de `longhorn-system`) ; tags des images dans `valueFiles/khoster.yaml`.
+- [ ] 7. Vérification : l'utilisateur crée l'admin (`kubectl -n khoster exec deploy/khoster-api -- node dist/cli.js create-admin --email ...`), invite une vraie adresse, l'email Resend arrive, l'inscription et la connexion fonctionnent ; restauration de Postgres dans un cluster CNPG jetable en suivant le runbook.
 
 ## Risques
 
 | Risque | Mitigation |
 |---|---|
-| Paquet GHCR créé en privé par défaut : `ImagePullBackOff` sur l'opérateur | Le rendre public dans les réglages du paquet (le repo est public) |
-| `ServiceMonitor` ou `CiliumNetworkPolicy` absents du cluster | Les deux CRDs existent sur le homelab (vérifié par le dry-run) |
-| Les Apps se synchronisent avant que le namespace existe | Wave -1 sur le Tenant + check de santé Lua ; à défaut, le `retry` d'ArgoCD rattrape |
-| Supprimer l'ApplicationSet supprime tous les sites (finalizers) | Ne jamais renommer ni déplacer `khoster-tenants-applicationset.yaml` sans retirer d'abord les finalizers |
+| La politique `deny-private-egress` bloque Garage : backups CNPG en échec | Exemption ciblée en tâche 6 (IP du NAS, port 3900), à faire avant de déployer la base |
+| Le plugin Barman Cloud demande cert-manager | Déjà présent sur le homelab |
+| Prisma et Next écrivent sur le disque au démarrage | Vérifié par les `docker run --read-only` des tâches 1 et 2 ; ajouter un `emptyDir` par répertoire découvert |
+| Longhorn (2 répliques) sous Postgres : double écriture | Accepté en v1 (une instance CNPG). Avec 2 instances CNPG, passer sur une StorageClass Longhorn à 1 réplique |
+| Le cookie `__Host-` exige HTTPS de bout en bout côté navigateur | Le visiteur est en HTTPS via Cloudflare : OK. L'API doit voir le schéma d'origine si elle construit des URLs absolues (`WEB_URL` en config, pas de déduction depuis la requête) |
+| RAM du cluster | Budget de la spec : Postgres 1 Go, api et worker 512 Mo, web 256 Mo, Redis 256 Mo, opérateur 128 Mo |
