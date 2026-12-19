@@ -21,7 +21,7 @@ spec:
       securityContext:
         {{- include "khoster.podSecurityContext" . | nindent 8 }}
       imagePullSecrets:
-        - name: "khoster-secrets"
+        - name: "ghcr-pull-secret"
       containers:
         - name: web
           image: "{{ .Values.web.image.repository }}:{{ required "web.image.tag is required" .Values.web.image.tag }}"

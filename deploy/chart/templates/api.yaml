@@ -21,7 +21,7 @@ spec:
       securityContext:
         {{- include "khoster.podSecurityContext" . | nindent 8 }}
       imagePullSecrets:
-        - name: "khoster-secrets"
+        - name: "ghcr-pull-secret"
       initContainers:
         # Prisma takes an advisory lock: two pods starting together do not race. Not a Helm hook:
         # ArgoCD would run it before the CNPG Cluster and its Secret exist.
