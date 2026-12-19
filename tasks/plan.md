@@ -33,6 +33,7 @@ Fini quand : le parcours de M1 (invitation, inscription, connexion qui survit à
 - [ ] 5. `feat(chart): database` : `Cluster` CNPG, `ObjectStore` Barman vers Garage, `ScheduledBackup`. Runbook de restauration dans `docs/runbooks/postgres-restore.md`.
 - [ ] 6. Homelab (branche, l'utilisateur merge) : opérateur CloudNativePG et plugin Barman Cloud dans le groupe `infra` ; exemption de `private-egress-deny` pour le namespace `khoster` vers Garage (NAS, port 3900 uniquement, sur le modèle de `longhorn-system`) ; tags des images dans `valueFiles/khoster.yaml`.
 - [ ] 7. Vérification : l'utilisateur crée l'admin (`kubectl -n khoster exec deploy/khoster-api -- node dist/cli.js create-admin --email ...`), invite une vraie adresse, l'email Resend arrive, l'inscription et la connexion fonctionnent ; restauration de Postgres dans un cluster CNPG jetable en suivant le runbook.
+- [ ] 8. Etude : étudier la pertinance d'ajouter un pgbouncer ainsi qu'un CNPG exporter devant la DB
 
 ## Risques
 
