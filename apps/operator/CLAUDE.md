@@ -11,9 +11,10 @@ make test       # tests unitaires + envtest (télécharge les binaires dans bin/
 GOTOOLCHAIN=go1.26.0 make lint   # voir pièges
 make manifests generate          # après toute modif de api/ ou des marqueurs RBAC
 make build
+make chart-sync # après make manifests : copie CRDs et ClusterRole dans deploy/chart
 ```
 
-Créer les CRDs (M2) : `kubebuilder create api --group khoster --version v1alpha1 --kind Tenant --namespaced=false` puis `--kind App`. Le domaine `mdlmr.fr` donne le groupe `khoster.mdlmr.fr`.
+Structure : `api/v1alpha1/` (types `Tenant` et `App`), `internal/resources/` (fonctions pures qui construisent les objets, tests table-driven), `internal/controller/` (réconciliation, `ensure.go` pour le create-or-update qui refuse les objets non gérés, tests envtest).
 
 ## Règles
 
@@ -28,4 +29,6 @@ Créer les CRDs (M2) : `kubebuilder create api --group khoster --version v1alpha
 - La CI lance lint et tests depuis le workflow racine (`.github/workflows/ci.yaml`) ; le `.github/` généré par kubebuilder a été supprimé (GitHub ignore les workflows hors racine).
 - Go local 1.27 (Fedora, suffixe `-X:nodwarf5`) : `kubebuilder` demande `--skip-go-version-check`, et golangci-lint ne lit pas la stdlib 1.27, d'où `GOTOOLCHAIN=go1.26.0` (version de `go.mod`). Supprimer `bin/golangci-lint*` si le binaire a été construit avec une autre toolchain.
 - Ne jamais éditer les fichiers générés (`zz_generated.*`, `config/crd/bases`, `config/rbac/role.yaml`) : passer par les marqueurs et `make manifests generate`.
-- Les tests e2e kubebuilder supposent Kind ; ici les e2e passent par k3d (cible à ajouter en M2).
+- Les tests e2e kubebuilder (`test/e2e`) supposent Kind et ne sont pas lancés. L'isolation réseau se vérifie sur le homelab : k3d embarque flannel, pas Cilium, donc les `CiliumNetworkPolicy` y seraient ignorées.
+- `CiliumNetworkPolicy` est manipulée en `unstructured` (pas de dépendance au module Go de Cilium). envtest a besoin du CRD : une version minimale vit dans `test/crds/`.
+- Pas de kube-controller-manager dans envtest : un Deployment n'y devient jamais disponible. Le calcul du statut se teste à part (`app_status_test.go`).

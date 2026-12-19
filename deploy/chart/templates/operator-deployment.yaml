@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: khoster-operator
+  labels:
+    {{- include "khoster.operatorLabels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "khoster.operatorSelector" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "khoster.operatorLabels" . | nindent 8 }}
+    spec:
+      serviceAccountName: khoster-operator
+      # The operator talks to the API server, so it needs its token.
+      automountServiceAccountToken: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532 # distroless nonroot
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: manager
+          image: "{{ .Values.operator.image.repository }}:{{ required "operator.image.tag is required" .Values.operator.image.tag }}"
+          args:
+            - --leader-elect
+            - --health-probe-bind-address=:8081
+            # Plain HTTP: scraped in-cluster by Prometheus, the CiliumNetworkPolicy only lets monitoring in.
+            - --metrics-bind-address=:8080
+            - --metrics-secure=false
+          ports:
+            - name: metrics
+              containerPort: 8080
+            - name: probes
+              containerPort: 8081
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: probes
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: probes
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.operator.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
