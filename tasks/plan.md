@@ -31,7 +31,7 @@ Fini quand : l'admin invite une adresse, le mail arrive dans Mailpit, le compte 
 ### Checkpoint : après 5
 - [x] Le parcours complet marche en `curl` : `create-admin`, login admin, invitation, lien lu dans Mailpit, inscription, login du nouvel utilisateur.
 
-- [ ] 6. `feat(web): design system shell` : Tailwind + shadcn/ui, tokens de `07-design-system.md` dans `globals.css`, Bricolage Grotesque et Geist Mono via `next/font`, Phosphor, bascule de thème, layout avec la nav en pilule.
+- [x] 6. `feat(web): design system shell` : Tailwind + shadcn/ui, tokens de `07-design-system.md` dans `globals.css`, Bricolage Grotesque et Geist Mono via `next/font`, Phosphor, bascule de thème, layout avec la nav en pilule.
   Vérif : comparaison à l'œil avec `docs/design/reference.html`, dans les deux thèmes.
 - [ ] 7. `feat(web): auth pages` : client API (fait en avance : `apps/web/lib/api.ts`, avec ses tests), TanStack Query, pages login, `/invite/[token]`, mot de passe oublié et réinitialisation, layout protégé qui redirige vers le login, logout.
   Vérif : tests Testing Library sur le wrapper `fetch` (rejeu après 401, un seul refresh à la fois quand plusieurs requêtes échouent ensemble).

@@ -1,0 +1,158 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+
+/* Design system "Kiosque Quotidien": docs/specs/07-design-system.md, docs/design/reference.html. */
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: var(--font-bricolage), system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--muted);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--muted);
+  --color-accent-foreground: var(--foreground);
+  --color-destructive: var(--err);
+  --color-border: var(--border);
+  --color-input: var(--border);
+  --color-ring: var(--ring);
+
+  /* Statuses: a chip is always tinted background + text + icon + label. */
+  --color-ok: var(--ok);
+  --color-ok-bg: var(--ok-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warn-bg);
+  --color-err: var(--err);
+  --color-err-bg: var(--err-bg);
+
+  /* App tiles. */
+  --color-c1: var(--c1);
+  --color-c2: var(--c2);
+  --color-c3: var(--c3);
+  --color-c4: var(--c4);
+  --color-tile-fg: var(--tile-fg);
+
+  --radius-sm: 8px; /* code badges */
+  --radius-md: 10px; /* app tiles */
+  --radius-lg: var(--radius); /* cards, boxes, terminal, drop zone */
+  --radius-xl: var(--radius);
+
+  --animate-pulse-status: pulse-status 1.6s ease-in-out infinite;
+  @keyframes pulse-status {
+    50% {
+      opacity: 0.35;
+    }
+  }
+}
+
+:root {
+  --radius: 12px;
+  --background: #f7f7f9;
+  --card: #ffffff;
+  --muted: #f0eff4;
+  --border: #e4e2eb;
+  --foreground: #1d1b26;
+  --muted-foreground: #5c596a;
+  --primary: #5446c2;
+  --primary-foreground: #ffffff;
+  --ring: #5446c2;
+  --ok: #0b6b3a;
+  --ok-bg: #d4f4e2;
+  --info: #1f55c7;
+  --info-bg: #dce7ff;
+  --warn: #8a4b00;
+  --warn-bg: #ffe9c7;
+  --err: #b3261e;
+  --err-bg: #ffdcd8;
+  --c1: #ffe0cc;
+  --c2: #cdeee3;
+  --c3: #ffd9e8;
+  --c4: #d3e7ff;
+  --tile-fg: #3a3550;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #17161d;
+  --card: #1f1e27;
+  --muted: #282632;
+  --border: #34313f;
+  --foreground: #ecebf2;
+  --muted-foreground: #a7a3b6;
+  --primary: #b3a8f2;
+  --primary-foreground: #17161d;
+  --ring: #b3a8f2;
+  --ok: #7be0a8;
+  --ok-bg: #173527;
+  --info: #94b6ff;
+  --info-bg: #1c2a4d;
+  --warn: #ffc46b;
+  --warn-bg: #3d2a0e;
+  --err: #ff9a90;
+  --err-bg: #43201d;
+  --c1: #4a3528;
+  --c2: #22433a;
+  --c3: #4a2a3a;
+  --c4: #253a55;
+  --tile-fg: #ecebf2;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-size: 14px;
+    line-height: 1.5;
+    font-optical-sizing: auto;
+  }
+  h1 {
+    font-size: 26px;
+    line-height: 1.25;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  h2 {
+    font-size: 19px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  a {
+    @apply text-primary font-medium;
+  }
+  a:hover {
+    text-decoration: underline;
+  }
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 3px;
+  }
+  a,
+  button {
+    transition-duration: 150ms;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}

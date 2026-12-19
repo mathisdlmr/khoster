@@ -14,12 +14,14 @@ pnpm --filter web build
 ## Structure
 
 ```
-app/          routes App Router (layout.tsx, page.tsx, ...)
-lib/api.ts    client de l'API : access token en mémoire, refresh silencieux sérialisé
-next.config.ts  rewrite /api → API en dev
+app/                 routes App Router ; globals.css = tokens du design system (thème shadcn)
+components/          composants de l'app (nav, chip, logo, providers, theme-toggle)
+components/ui/       composants shadcn/ui, restylés aux tokens (ne pas les régénérer sans réappliquer le style)
+lib/api.ts           client de l'API : access token en mémoire, refresh silencieux sérialisé
+next.config.ts       loader Tailwind (Turbopack), rewrite /api → API en dev
 ```
 
-Stack prévue, à ajouter quand le premier écran en a besoin (M1) : Tailwind CSS, shadcn/ui (tokens dans `app/globals.css`, nommés comme le thème shadcn), TanStack Query, React Hook Form + Zod, Phosphor Icons (Fill), polices Bricolage Grotesque + Geist Mono.
+Stack : Tailwind CSS v4 (loader `@tailwindcss/turbopack`, pas de PostCSS), shadcn/ui (`components.json`, `pnpm dlx shadcn@latest add <composant>`), next-themes (classe `.dark`), TanStack Query, React Hook Form + Zod, Phosphor Icons (`weight="fill"`, `@phosphor-icons/react/ssr` dans les composants serveur), Bricolage Grotesque + Geist Mono via `next/font/google`.
 
 ## Pièges
 
@@ -30,4 +32,7 @@ Stack prévue, à ajouter quand le premier écran en a besoin (M1) : Tailwind CS
 - Le rewrite de `next.config.ts` n'existe qu'en dev ; en prod c'est l'Ingress.
 - Formes de requête et de réponse : uniquement les schémas de `@khoster/contracts`, consommé compilé (`dist/`). Après un changement de schéma : `pnpm --filter @khoster/contracts build`, puis relancer `pnpm dev`.
 - Access token en mémoire seulement (jamais `localStorage`) ; le refresh token est un cookie `__Host-` `HttpOnly` que le front ne lit pas.
+- Couleurs : uniquement les classes issues des tokens (`bg-card`, `text-muted-foreground`, `bg-ok-bg text-ok`, `bg-c1`...). Jamais de couleur en dur, sauf le terminal de logs (toujours sombre, voir la spec).
+- Statuts : composant `Chip` (fond teinté + texte + icône + libellé).
+- Pas d'ombres : profondeur par les bordures de 1 px et le contraste `--background` / `--card`.
 - Textes au tutoiement, phrases courtes. Un statut ne repose jamais sur la couleur seule (puce = fond + texte + icône + libellé).
