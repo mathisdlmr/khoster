@@ -37,7 +37,7 @@ Fini quand : l'admin invite une adresse, le mail arrive dans Mailpit, le compte 
   Vérif : tests Testing Library sur le wrapper `fetch` (rejeu après 401, un seul refresh à la fois quand plusieurs requêtes échouent ensemble).
   La promesse de refresh en cours vit au niveau du module (pas dans un `useRef` ni un state) : sinon le double effet de React StrictMode lance deux refresh, le second présente un token déjà tourné et la famille est révoquée. Entre onglets, sérialiser avec `navigator.locks.request('khoster-refresh', ...)`.
 - [x] 8. `feat(web): admin users` : page admin avec le formulaire d'invitation, les invitations en attente (révocation) et les utilisateurs (désactivation).
-- [ ] 9. `test(e2e): invitation flow` : Playwright. Il invite un utilisateur, lit le lien via l'API de Mailpit, inscrit le compte, se connecte, attend l'expiration de l'access token (TTL réduit en test) et vérifie que la page reste connectée.
+- [x] 9. `test(e2e): invitation flow` : Playwright. Il invite un utilisateur, lit le lien via l'API de Mailpit, inscrit le compte, se connecte, attend l'expiration de l'access token (TTL réduit en test) et vérifie que la page reste connectée.
   Vérif : le critère « fini quand » de M1, automatisé et lancé en CI avec `docker compose`.
 
 ## Risques
