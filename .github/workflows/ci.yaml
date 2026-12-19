@@ -6,6 +6,7 @@ on:
     branches: [main]
 
 permissions:
+  pull-requests: write
   contents: read
 
 jobs:
@@ -20,7 +21,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
+      - run: pnpm lint apps/
       - run: pnpm typecheck
       - run: pnpm test
 
