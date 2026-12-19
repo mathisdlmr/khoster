@@ -25,7 +25,9 @@ export default defineConfig({
     },
     {
       name: 'web',
-      command: 'pnpm build && pnpm start --port 3100',
+      // The standalone server, as in the image (apps/web/Dockerfile).
+      command:
+        'pnpm build && cp -r .next/static .next/standalone/apps/web/.next/ && HOSTNAME=localhost PORT=3100 node .next/standalone/apps/web/server.js',
       url: WEB,
       env: { API_URL: API },
       timeout: 180_000,
