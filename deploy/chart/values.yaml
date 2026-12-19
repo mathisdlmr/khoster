@@ -1,3 +1,7 @@
+ghcr:
+  username: "mathisdlmr"
+  registry: "ghcr.io"
+
 operator:
   image:
     repository: ghcr.io/mathisdlmr/khoster-operator

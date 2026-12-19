@@ -19,6 +19,8 @@ spec:
       enableServiceLinks: false
       securityContext:
         {{- include "khoster.podSecurityContext" . | nindent 8 }}
+      imagePullSecrets:
+        - name: "khoster-secrets"
       containers:
         - name: worker
           image: {{ include "khoster.apiImage" . }}
