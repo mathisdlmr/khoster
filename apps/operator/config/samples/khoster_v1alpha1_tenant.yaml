@@ -1,0 +1,6 @@
+apiVersion: khoster.mdlmr.fr/v1alpha1
+kind: Tenant
+metadata:
+  name: test
+spec:
+  displayName: Test

@@ -1,0 +1,127 @@
+/*
+Copyright 2026.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package controller
+
+import (
+	"context"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+	appsv1 "k8s.io/api/apps/v1"
+	corev1 "k8s.io/api/core/v1"
+	networkingv1 "k8s.io/api/networking/v1"
+	"k8s.io/apimachinery/pkg/api/meta"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
+
+	khosterv1alpha1 "github.com/mathisdlmr/khoster/apps/operator/api/v1alpha1"
+)
+
+var _ = Describe("App controller", func() {
+	ctx := context.Background()
+	const ns = "tenant-carol"
+	key := types.NamespacedName{Name: "hello", Namespace: ns}
+
+	reconcileApp := func(k types.NamespacedName) {
+		r := &AppReconciler{Client: k8sClient, Scheme: k8sClient.Scheme()}
+		_, err := r.Reconcile(ctx, reconcile.Request{NamespacedName: k})
+		Expect(err).NotTo(HaveOccurred())
+	}
+
+	BeforeEach(func() {
+		_ = k8sClient.Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: ns}})
+	})
+
+	It("creates the deployment, service and ingress, owned by the app", func() {
+		app := &khosterv1alpha1.App{
+			ObjectMeta: metav1.ObjectMeta{Name: "hello", Namespace: ns},
+			Spec: khosterv1alpha1.AppSpec{
+				Type: khosterv1alpha1.AppTypeStatic, Image: "nginxinc/nginx-unprivileged@sha256:abc",
+				Release: 1, Hostname: "hello-carol.mdlmr.fr",
+			},
+		}
+		Expect(k8sClient.Create(ctx, app)).To(Succeed())
+		reconcileApp(key)
+
+		deploy := &appsv1.Deployment{}
+		Expect(k8sClient.Get(ctx, key, deploy)).To(Succeed())
+		Expect(deploy.Spec.Template.Spec.Containers[0].Image).To(Equal("nginxinc/nginx-unprivileged@sha256:abc"))
+		Expect(metav1.IsControlledBy(deploy, app)).To(BeTrue())
+
+		svc := &corev1.Service{}
+		Expect(k8sClient.Get(ctx, key, svc)).To(Succeed())
+		Expect(svc.Spec.ClusterIP).NotTo(BeEmpty())
+
+		ing := &networkingv1.Ingress{}
+		Expect(k8sClient.Get(ctx, key, ing)).To(Succeed())
+		Expect(ing.Spec.Rules[0].Host).To(Equal("hello-carol.mdlmr.fr"))
+
+		// No kube-controller-manager in envtest: the Deployment never becomes available.
+		Expect(k8sClient.Get(ctx, key, app)).To(Succeed())
+		Expect(app.Status.URL).To(Equal("https://hello-carol.mdlmr.fr"))
+		Expect(meta.IsStatusConditionTrue(app.Status.Conditions, ConditionProgressing)).To(BeTrue())
+		Expect(meta.IsStatusConditionTrue(app.Status.Conditions, ConditionReady)).To(BeFalse())
+	})
+
+	It("rolls a new image out and keeps the service's allocated IP", func() {
+		svc := &corev1.Service{}
+		Expect(k8sClient.Get(ctx, key, svc)).To(Succeed())
+		ip := svc.Spec.ClusterIP
+
+		app := &khosterv1alpha1.App{}
+		Expect(k8sClient.Get(ctx, key, app)).To(Succeed())
+		app.Spec.Image = "nginxinc/nginx-unprivileged@sha256:def"
+		app.Spec.Release = 2
+		Expect(k8sClient.Update(ctx, app)).To(Succeed())
+		reconcileApp(key)
+		reconcileApp(key) // idempotent: a second pass must not fail
+
+		deploy := &appsv1.Deployment{}
+		Expect(k8sClient.Get(ctx, key, deploy)).To(Succeed())
+		Expect(deploy.Spec.Template.Spec.Containers[0].Image).To(Equal("nginxinc/nginx-unprivileged@sha256:def"))
+		Expect(k8sClient.Get(ctx, key, svc)).To(Succeed())
+		Expect(svc.Spec.ClusterIP).To(Equal(ip))
+	})
+
+	It("refuses an App outside a tenant namespace", func() {
+		Expect(k8sClient.Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "elsewhere"}})).To(Succeed())
+		app := &khosterv1alpha1.App{
+			ObjectMeta: metav1.ObjectMeta{Name: "stray", Namespace: "elsewhere"},
+			Spec: khosterv1alpha1.AppSpec{
+				Type: khosterv1alpha1.AppTypeStatic, Image: "img@sha256:abc", Hostname: "stray-x.mdlmr.fr",
+			},
+		}
+		Expect(k8sClient.Create(ctx, app)).To(Succeed())
+		k := types.NamespacedName{Name: "stray", Namespace: "elsewhere"}
+		reconcileApp(k)
+
+		Expect(k8sClient.Get(ctx, k, app)).To(Succeed())
+		Expect(meta.FindStatusCondition(app.Status.Conditions, ConditionReady).Reason).To(Equal("InvalidNamespace"))
+		Expect(k8sClient.Get(ctx, k, &appsv1.Deployment{})).NotTo(Succeed())
+	})
+
+	It("rejects a hostname that is not one level under mdlmr.fr", func() {
+		app := &khosterv1alpha1.App{
+			ObjectMeta: metav1.ObjectMeta{Name: "deep", Namespace: ns},
+			Spec: khosterv1alpha1.AppSpec{
+				Type: khosterv1alpha1.AppTypeStatic, Image: "img@sha256:abc", Hostname: "a.b.mdlmr.fr",
+			},
+		}
+		Expect(k8sClient.Create(ctx, app)).NotTo(Succeed())
+	})
+})

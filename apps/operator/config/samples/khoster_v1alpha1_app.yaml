@@ -1,0 +1,10 @@
+apiVersion: khoster.mdlmr.fr/v1alpha1
+kind: App
+metadata:
+  name: hello
+  namespace: tenant-test
+spec:
+  type: static
+  image: nginxinc/nginx-unprivileged:stable-alpine
+  release: 1
+  hostname: hello-test.mdlmr.fr
