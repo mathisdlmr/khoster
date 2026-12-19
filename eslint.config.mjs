@@ -8,6 +8,7 @@ export default tseslint.config(
       '**/.next/**',
       '**/next-env.d.ts',
       'apps/operator/**',
+      'deploy/**',
     ],
   },
   ...tseslint.configs.recommended,

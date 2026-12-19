@@ -1,8 +1,9 @@
-docs/
-apps/operator/
-pnpm-lock.yaml
-.next/
-dist/
-*.md
-dev/
 apps/api/src/generated/
+apps/operator/
+deploy/
+dev/
+dist/
+docs/
+.next/
+pnpm-lock.yaml
+*.md
