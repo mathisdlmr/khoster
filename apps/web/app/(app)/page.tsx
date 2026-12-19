@@ -1,22 +1,20 @@
-import { CubeIcon } from '@phosphor-icons/react/ssr';
-import { Chip } from '@/components/chip';
-import { Nav } from '@/components/nav';
+'use client';
 
-// Placeholder home until the session (task 7) and apps (M4) exist.
+import { CubeIcon } from '@phosphor-icons/react';
+import { Chip } from '@/components/chip';
+import { useSession } from '@/lib/session';
+
+// Apps arrive in M4; until then the home only greets.
 export default function HomePage() {
+  const { data: user } = useSession();
   return (
-    <>
-      <Nav />
-      <main className="mx-auto grid w-[min(1100px,calc(100%-32px))] gap-9 pt-8 pb-20">
-        <section>
-          <h1>Salut. Ton premier site arrive bientôt.</h1>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Chip tone="muted" icon={CubeIcon}>
-              Aucune app pour l&apos;instant
-            </Chip>
-          </div>
-        </section>
-      </main>
-    </>
+    <section>
+      <h1>Salut {user?.displayName}.</h1>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Chip tone="muted" icon={CubeIcon}>
+          Aucune app pour l&apos;instant
+        </Chip>
+      </div>
+    </section>
   );
 }
