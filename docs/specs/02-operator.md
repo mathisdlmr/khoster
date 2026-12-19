@@ -41,7 +41,7 @@ Le pull secret GHCR (M4) n'est pas créé par l'opérateur : un `ClusterExternal
 ### Politique réseau d'un tenant
 
 Entrées autorisées :
-- depuis `traefik` sur le port nommé `http` ;
+- depuis `traefik`, sur le port du conteneur (8080, nommé `http`) seulement ;
 - depuis `host` et `remote-node` (probes kubelet).
 
 Sorties autorisées :
@@ -79,6 +79,10 @@ status:
     - type: Progressing
       status: "False"
 ```
+
+Validations :
+- `spec.image` est obligatoirement épinglée par digest (`...@sha256:<64 hex>`), rejetée par le schéma de la CRD sinon : un tag pourrait être déplacé sous un site en ligne.
+- `spec.hostname` doit valoir `<nom de l'App>-<tenant>.mdlmr.fr`. L'opérateur le vérifie (le schéma ne voit pas le namespace) et, sinon, ne crée rien et pose `Ready=False` avec la raison `InvalidHostname`. Défense en profondeur derrière l'API : un tenant ne peut capter ni l'adresse d'un autre tenant, ni celle d'un service du homelab.
 
 L'utilisateur ne choisit jamais de valeurs Kubernetes brutes : il choisit un type et une taille, l'opérateur en déduit tout le reste.
 
