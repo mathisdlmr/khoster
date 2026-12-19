@@ -1,4 +1,4 @@
-import { type AuthResponse, authResponseSchema } from '@khoster/contracts';
+import { type AuthResponse, authResponseSchema, errorResponseSchema } from '@khoster/contracts';
 
 // The access token lives in memory only (never localStorage); the refresh token is an HttpOnly
 // cookie this code never sees. Module-level state on purpose: React StrictMode runs effects twice,
@@ -57,4 +57,41 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
   const res = await send();
   if (res.status !== 401 || path.startsWith('/api/auth/')) return res;
   return (await refreshSession()) ? send() : res;
+}
+
+/** API failure, parsed from `{ error: { code, message, details? } }`. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+    readonly details?: unknown,
+  ) {
+    super(message);
+  }
+}
+
+/** apiFetch + JSON body + ApiError on failure. Returns undefined for 204. */
+export async function apiJson<T>(
+  path: string,
+  init: RequestInit & { json?: unknown } = {},
+): Promise<T> {
+  const { json, ...rest } = init;
+  const res = await apiFetch(path, {
+    ...rest,
+    ...(json !== undefined && {
+      body: JSON.stringify(json),
+      headers: { 'content-type': 'application/json', ...rest.headers },
+    }),
+  });
+  if (res.status === 204) return undefined as T;
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const error = errorResponseSchema.safeParse(body);
+    const { code, message, details } = error.success
+      ? error.data.error
+      : { code: 'HTTP_ERROR', message: res.statusText, details: undefined };
+    throw new ApiError(res.status, code, message, details);
+  }
+  return body as T;
 }
