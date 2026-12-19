@@ -62,5 +62,23 @@ redis:
     limits:
       memory: 256Mi
 
+postgres:
+  # CloudNativePG Cluster khoster-db. Postgres 18 minimum (native uuidv7). Dated tags are immutable.
+  image: ghcr.io/cloudnative-pg/postgresql:18.7-202612140810-system-trixie
+  storage: 5Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+  backup:
+    # Daily base backup (6-field cron, seconds first), after the homelab's Longhorn backups (3:00).
+    schedule: "0 30 3 * * *"
+    retention: 14d
+    # Garage on the NAS, path-style only (docs of the homelab repo). Region "garage".
+    endpoint: http://garage.infra.svc.cluster.local:3900
+    bucket: khoster-pg
+
 serviceMonitor:
   enabled: true
