@@ -1,6 +1,11 @@
+import path from 'node:path';
 import type { NextConfig } from 'next';
 
 const config: NextConfig = {
+  // Self-contained server for the container image (apps/web/Dockerfile). Traced from the monorepo
+  // root so the workspace packages (@khoster/contracts) are copied too.
+  output: 'standalone',
+  outputFileTracingRoot: path.join(import.meta.dirname, '../..'),
   // Tailwind CSS v4 through its Turbopack loader (Next.js docs, getting-started/css).
   turbopack: { rules: { '*.css': { loaders: ['@tailwindcss/turbopack'] } } },
   // Dev and e2e only: in production the Ingress routes /api to the api Service (same origin, no
