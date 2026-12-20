@@ -6,6 +6,8 @@ import { loggingModule } from './logging';
 import { NotificationsWorkerModule } from './notifications/notifications.module';
 import { PrismaModule } from './prisma/prisma.service';
 import { queueModule } from './queue';
+import { ReleasesWorkerModule } from './releases/releases.module';
+import { StorageModule } from './storage/storage.service';
 
 @Module({
   imports: [
@@ -16,6 +18,8 @@ import { queueModule } from './queue';
     GitHubModule,
     NotificationsWorkerModule,
     GitopsWorkerModule,
+    StorageModule,
+    ReleasesWorkerModule,
   ],
 })
 export class WorkerModule {}

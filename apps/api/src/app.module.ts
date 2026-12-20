@@ -12,6 +12,8 @@ import { loggingModule } from './logging';
 import { PrismaModule } from './prisma/prisma.service';
 import { queueModule } from './queue';
 import { RedisModule } from './redis';
+import { ReleasesModule } from './releases/releases.module';
+import { StorageModule } from './storage/storage.service';
 import { UsersModule } from './users/users.module';
 
 @Module({
@@ -27,6 +29,8 @@ import { UsersModule } from './users/users.module';
     InvitationsModule,
     ClusterModule,
     AppsModule,
+    StorageModule,
+    ReleasesModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_FILTER, useClass: HttpExceptionFilter }],
