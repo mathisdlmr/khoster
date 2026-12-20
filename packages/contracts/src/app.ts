@@ -1,0 +1,88 @@
+import { z } from 'zod';
+
+// User-facing messages are in French: the web forms show them as is.
+
+/** Per user, from the PRD. */
+export const MAX_APPS_PER_USER = 4;
+
+export const PLATFORM_DOMAIN = 'mdlmr.fr';
+
+/**
+ * App slugs that would make a confusing or misleading hostname (`<app>-<user>.mdlmr.fr`). The
+ * hosts of the cluster's Ingresses are checked on top of this list by the API.
+ */
+export const RESERVED_APP_SLUGS = ['admin', 'api', 'auth', 'khoster', 'login', 'mail', 'www'];
+
+export const appTypeSchema = z.enum(['STATIC', 'REACT', 'NEXTJS']);
+export type AppType = z.infer<typeof appTypeSchema>;
+
+/** Immutable: part of the hostname, the Git path and the image name. Dashes allowed (the user slug has none). */
+export const appSlugSchema = z
+  .string()
+  .regex(
+    /^[a-z][a-z0-9-]{0,28}[a-z0-9]$/,
+    'Lettres minuscules, chiffres et tirets, en commençant par une lettre, 2 à 30 caractères',
+  )
+  .refine((slug) => !slug.includes('--'), 'Pas deux tirets de suite')
+  .refine((slug) => !RESERVED_APP_SLUGS.includes(slug), 'Ce nom est réservé');
+
+export const appNameSchema = z.string().trim().min(1, 'Nom requis').max(60);
+
+/** React build output, relative to the project root. Null: `dist`, or `build` with react-scripts. */
+export const outputDirSchema = z
+  .string()
+  .regex(/^[A-Za-z0-9_.-]+(\/[A-Za-z0-9_.-]+)*$/, 'Chemin relatif, par exemple dist')
+  .refine((dir) => !dir.split('/').some((part) => part === '..' || part === '.'), 'Chemin invalide')
+  .max(100);
+
+export const envKeySchema = z
+  .string()
+  .regex(/^[A-Z_][A-Z0-9_]*$/, 'Majuscules, chiffres et _, sans commencer par un chiffre')
+  .max(100);
+
+/** Build variables: plain text, they end up in the public bundle. */
+export const buildEnvSchema = z
+  .record(envKeySchema, z.string().max(4096))
+  .refine((env) => Object.keys(env).length <= 50, '50 variables au plus');
+export type BuildEnv = z.infer<typeof buildEnvSchema>;
+
+export const createAppRequestSchema = z
+  .object({
+    name: appNameSchema,
+    slug: appSlugSchema,
+    type: appTypeSchema,
+    outputDir: outputDirSchema.nullish(),
+    buildEnv: buildEnvSchema.default({}),
+  })
+  .refine((app) => app.type === 'REACT' || app.outputDir == null, {
+    path: ['outputDir'],
+    message: 'Réservé aux apps React',
+  });
+export type CreateAppRequest = z.infer<typeof createAppRequestSchema>;
+
+/** Slug and type are immutable. A STATIC or NEXTJS app rejects outputDir (checked by the API). */
+export const updateAppRequestSchema = z.object({
+  name: appNameSchema.optional(),
+  outputDir: outputDirSchema.nullish(),
+  buildEnv: buildEnvSchema.optional(),
+});
+export type UpdateAppRequest = z.infer<typeof updateAppRequestSchema>;
+
+export const appSchema = z.object({
+  id: z.uuid(),
+  slug: z.string(),
+  name: z.string(),
+  type: appTypeSchema,
+  hostname: z.string(),
+  url: z.string(),
+  outputDir: z.string().nullable(),
+  buildEnv: z.record(z.string(), z.string()),
+  owner: z.object({ id: z.uuid(), slug: z.string() }),
+  currentReleaseId: z.uuid().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type App = z.infer<typeof appSchema>;
+
+export const appHostname = (appSlug: string, userSlug: string) =>
+  `${appSlug}-${userSlug}.${PLATFORM_DOMAIN}`;
