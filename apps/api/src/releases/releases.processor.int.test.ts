@@ -63,11 +63,11 @@ async function setup(
     return release.id;
   };
   const releaseId = await newRelease(1, zip, options.status);
-  const run = (name: string, id = releaseId, attemptsMade = 0) =>
+  const run = (name: string, id = releaseId, attemptsMade = 0, extra: object = {}) =>
     processor.process({
       id: '1',
       name,
-      data: { releaseId: id },
+      data: { releaseId: id, ...extra },
       attemptsMade,
       opts: { attempts: 3 },
     } as Job);
@@ -262,6 +262,52 @@ describe('process-upload', () => {
     const release = await t.release();
     expect(release.status).toBe('INVALID');
     expect(release.failureReason).toMatch(/erreur de la plateforme/);
+  });
+});
+
+describe('record-build', () => {
+  const digest = `sha256:${'a'.repeat(64)}`;
+  async function built(artifact?: Buffer) {
+    const t = await setup('STATIC', staticSite);
+    await t.run('process-upload');
+    if (artifact) t.github.artifacts.set(42, artifact);
+    const record = (attemptsMade = 0) =>
+      t.run('record-build', t.releaseId, attemptsMade, {
+        runId: 42,
+        runUrl: 'https://github.com/run/42',
+      });
+    return { ...t, record };
+  }
+
+  it('records the digest of the image and waits for approval', async () => {
+    const t = await built(makeZip([{ name: 'digest.txt', data: `${digest}\n` }]));
+    await t.record();
+    const release = await t.release();
+    expect(release).toMatchObject({
+      status: 'AWAITING_APPROVAL',
+      imageDigest: digest,
+      imageRef: `ghcr.io/acme/khoster-apps/${t.slug}-site`,
+      buildRunUrl: 'https://github.com/run/42',
+    });
+    await t.record(); // replay: nothing more
+    expect((await t.release()).events).toHaveLength(3);
+  });
+
+  it('refuses an artifact that is not a digest', async () => {
+    const t = await built(makeZip([{ name: 'digest.txt', data: 'sha256:nope; rm -rf /' }]));
+    await expect(t.record()).rejects.toThrow(/invalid digest/);
+    expect((await t.release()).status).toBe('BUILDING');
+  });
+
+  it('fails the build when the artifact stays missing after the last attempt', async () => {
+    const t = await built();
+    await expect(t.record(0)).rejects.toThrow(/no digest artifact/);
+    expect((await t.release()).status).toBe('BUILDING');
+    await expect(t.record(2)).rejects.toThrow(/no digest artifact/);
+    expect(await t.release()).toMatchObject({
+      status: 'BUILD_FAILED',
+      failureReason: expect.stringMatching(/illisible/),
+    });
   });
 });
 

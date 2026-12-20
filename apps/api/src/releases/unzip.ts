@@ -183,4 +183,38 @@ export async function extractZip(
   };
 }
 
+/** One small entry of an in-memory zip (the digest artifact of a build). */
+export async function readZipEntry(
+  zip: Buffer,
+  name: string,
+  maxBytes = 64 * 1024,
+): Promise<Buffer> {
+  const file = await new Promise<ZipFile>((ok, ko) =>
+    yauzl.fromBuffer(zip, { lazyEntries: true, validateEntrySizes: true }, (err, z) =>
+      err ? ko(err) : ok(z),
+    ),
+  );
+  return new Promise<Buffer>((ok, ko) => {
+    file.on('error', ko);
+    file.on('end', () => ko(new Error(`${name} not found in the zip`)));
+    file.on('entry', (entry: Entry) => {
+      if (entry.fileName !== name) return file.readEntry();
+      if (entry.uncompressedSize > maxBytes) return ko(new Error(`${name} is too large`));
+      file.openReadStream(entry, async (err, stream) => {
+        if (err) return ko(err);
+        const chunks: Buffer[] = [];
+        try {
+          for await (const chunk of stream) chunks.push(chunk as Buffer);
+          ok(Buffer.concat(chunks));
+        } catch (e) {
+          ko(e as Error);
+        } finally {
+          file.close();
+        }
+      });
+    });
+    file.readEntry();
+  });
+}
+
 export const projectPath = (dir: string, file: string) => join(dir, ...file.split('/'));
