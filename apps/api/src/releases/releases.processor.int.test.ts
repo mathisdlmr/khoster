@@ -124,7 +124,7 @@ describe('process-upload', () => {
     expect(pr).toMatchObject({ title: `${t.slug}/site : release 1`, state: 'open' });
     expect(pr.body).toContain('https://khoster.example/apps/');
     expect(pr.body).toContain(`déposée par \`${t.slug}\``);
-    expect(pr.body).not.toContain('Alice Doe'); // public repo: slugs only
+    expect(pr.body).not.toContain('Alice Doe'); // slugs only: no personal data in khoster-builds
   });
 
   it('ignores a khoster.json from the zip: the platform writes its own', async () => {
