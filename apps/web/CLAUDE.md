@@ -17,9 +17,10 @@ docker build -f apps/web/Dockerfile -t khoster-web:dev .   # image (depuis la ra
 
 ```
 app/                 routes App Router ; globals.css = tokens du design system (thème shadcn)
-components/          composants de l'app (nav, chip, logo, providers, theme-toggle)
+components/          composants de l'app (nav, chip, logo, providers, theme-toggle, app-tile, release-chip, timeline, drop-zone)
 components/ui/       composants shadcn/ui, restylés aux tokens (ne pas les régénérer sans réappliquer le style)
 lib/api.ts           client de l'API : access token en mémoire, refresh silencieux sérialisé
+lib/releases.ts      libellés et tons des statuts de release, étapes de la timeline (logique testée)
 next.config.ts       loader Tailwind (Turbopack), rewrite /api → API en dev
 ```
 
@@ -38,6 +39,8 @@ Stack : Tailwind CSS v4 (loader `@tailwindcss/turbopack`, pas de PostCSS), shadc
 - Formes de requête et de réponse : uniquement les schémas de `@khoster/contracts`, consommé compilé (`dist/`). Après un changement de schéma : `pnpm --filter @khoster/contracts build`, puis relancer `pnpm dev`.
 - Access token en mémoire seulement (jamais `localStorage`) ; le refresh token est un cookie `__Host-` `HttpOnly` que le front ne lit pas.
 - Couleurs : uniquement les classes issues des tokens (`bg-card`, `text-muted-foreground`, `bg-ok-bg text-ok`, `bg-c1`...). Jamais de couleur en dur, sauf le terminal de logs (toujours sombre, voir la spec).
-- Statuts : composant `Chip` (fond teinté + texte + icône + libellé).
+- Statuts : composant `Chip` (fond teinté + texte + icône + libellé). Une release : `ReleaseChip`, dont les libellés viennent de `statusMeta` (`lib/releases.ts`).
+- Suivi d'une release : `refetchInterval` de 5 s tant qu'un statut affiché est en cours (`isMoving`), arrêt dès qu'il ne l'est plus. Toute requête qui affiche un statut doit le faire, sinon elle reste figée (l'historique l'a été).
+- Upload : `apiJson` avec un `FormData` en `body` (sans `json`), le navigateur pose lui-même le `Content-Type` multipart.
 - Pas d'ombres : profondeur par les bordures de 1 px et le contraste `--background` / `--card`.
 - Textes au tutoiement, phrases courtes. Un statut ne repose jamais sur la couleur seule (puce = fond + texte + icône + libellé).
