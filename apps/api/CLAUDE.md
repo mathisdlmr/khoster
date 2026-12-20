@@ -39,6 +39,8 @@ src/
   queue.ts           connexion BullMQ (REDIS_URL), LoggedWorkerHost
   github/            GitHubService : seul client GitHub (App khoster, token d'installation), timeout de 30 s par appel
   gitops/            file `gitops` (concurrence 1) : tous les commits dans khoster-gitops ; job create-tenant
+  storage/           StorageService : zips déposés dans Garage (S3), seul client S3
+  releases/          upload (flux vers Garage), table de transitions, file `releases` : process-upload (validation, PR) et close-release
   notifications/     file `notifications` : NotificationsService (producteur, api) et processor send-email (worker)
   generated/prisma/  client Prisma généré (gitignoré)
 prisma/
@@ -47,6 +49,9 @@ prisma/
 test/postgres.ts     Postgres 18 jetable (Testcontainers) avec les migrations appliquées
 test/app.ts          l'app complète sur Postgres + Redis jetables (startTestApp)
 test/fake-github.ts  faux GitHubService en mémoire (fichiers par repo, appels enregistrés)
+test/fake-storage.ts faux StorageService en mémoire
+test/zip.ts          écrit un zip arbitraire (chemins « ../ », liens symboliques, en-têtes mensongers) pour les fixtures malveillantes
+test/fixtures/sites/ un site d'exemple par type (static, react, nextjs), construits par les templates de khoster-builds
   <domaine>/         un dossier par module : controller, service, *.test.ts à côté
 ```
 
@@ -79,6 +84,11 @@ test/fake-github.ts  faux GitHubService en mémoire (fichiers par repo, appels e
 - Un processor étend `LoggedWorkerHost` (`queue.ts`), pas `WorkerHost` : BullMQ ne signale un job en échec que par des événements du worker, sans eux une erreur ne laisse aucune trace. `describe(job)` ajoute des champs aux logs d'échec (jamais de donnée personnelle).
 - Tout commit dans `khoster-gitops` passe par la file `gitops` (`GitopsService` côté api et CLI). Le job relit l'état (base, fichier) au lieu de faire confiance à ses données, et n'écrit pas un fichier identique (`putFile`) : il peut être rejoué sans effet.
 - GitHub : `GitHubService.octokit`. Les paquets Octokit sont ESM seulement, chargés par `require()` (Node 22.12 minimum). Les tests remplacent le service par `FakeGitHub` ; y ajouter les appels Octokit qu'un nouveau code utilise.
+- Un statut de release ne change que par `transition()` (`releases/transitions.ts`) : conditionnelle au statut lu, elle écrit l'événement de timeline dans la même transaction et lève `TransitionConflict` si un autre acteur est passé avant (annulation pendant un job). Nouvelle transition : l'ajouter à `TRANSITIONS` et au tableau du test.
+- Une seule release ouverte par app (index partiel) : l'upload verrouille la ligne de l'app (`FOR UPDATE`), annule la release ouverte et crée la suivante dans la même transaction.
+- `process-upload` relit le statut avant d'agir et peut être rejoué : la branche est déplacée (`force`) et la PR ouverte réutilisée. Un zip refusé (`InvalidUpload`, message en français montré tel quel) donne `INVALID` sans erreur de job ; une erreur de plateforme est réessayée, puis `INVALID` à la dernière tentative.
+- Garage : `forcePathStyle` et checksums `WHEN_REQUIRED`. Avec les valeurs par défaut du SDK, tout téléchargement d'un objet multipart échoue (CRC32 de l'objet entier contre checksum par parties).
+- Le repo khoster-builds est public : ni nom affiché ni email dans un commit, une PR ou un commentaire, seulement les slugs.
 - Un email s'envoie toujours par la file : `notificationsService.sendEmail(to, 'invitation', props)` côté api, rendu et envoi SMTP par le worker. Jamais d'envoi direct depuis une requête HTTP.
 - Nouveau template : un composant dans `packages/emails/src/`, ajouté à `EmailTemplates` et `templates` de son `index.ts`. Les props passent par JSON (dates en ISO 8601).
 - Les données d'un job peuvent contenir un lien à usage unique : pas de destinataire ni de lien dans les logs, et les options de `notifications.queue.ts` purgent les jobs terminés.
@@ -101,6 +111,7 @@ Une image pour tout, seule la commande change : `node dist/main.js` (api), `node
 - Au lancement de `pnpm dev`, la première compilation du mode watch réécrit `dist/` et redémarre api et worker une fois, environ 8 s après le démarrage : attendre `Found 0 errors` avant de tester.
 - Les tokens (invitation, reset) passent dans le corps des requêtes, jamais dans l'URL d'une route de l'API : pino-http journalise les URLs.
 - `node --watch` plante si le fichier passé à `--env-file` n'existe pas : d'où le `cp -n` du script `dev`.
+- Le worker décompresse dans `WORK_DIR` (le répertoire temporaire de l'OS par défaut ; un emptyDir dans le cluster, `/tmp` étant un tmpfs limité).
 - Nouvelle variable d'env : l'ajouter au schéma de `src/config.ts`, à `.env.example` et, si elle est requise, à `test.env` dans `vitest.config.ts`. Lire la config par `@Inject(CONFIG)`, jamais `process.env` directement.
 - Les points d'entrée appellent `assertConfig()` avant Nest : sans ça, une variable manquante se perd dans une pile d'appels de l'injecteur.
 - Toute nouvelle donnée sensible dans les requêtes (en-tête, champ) doit être ajoutée au `redact` de `logging.ts`.
