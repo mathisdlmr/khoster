@@ -59,9 +59,13 @@ export class UsersService {
         message: 'You cannot change your own status',
       });
     }
-    const user = await this.prisma.user.update({ where: { id }, data: { status } }).catch(() => {
-      throw new NotFoundException({ code: 'USER_NOT_FOUND', message: 'User not found' });
-    });
+    const user = await this.prisma.user
+      .update({ where: { id }, data: { status } })
+      .catch((error: unknown) => {
+        // P2025: no such user. Anything else (database down...) stays a 500, logged by the filter.
+        if ((error as { code?: string }).code !== 'P2025') throw error;
+        throw new NotFoundException({ code: 'USER_NOT_FOUND', message: 'User not found' });
+      });
     if (status === 'DISABLED') await revokeUserSessions(this.prisma, id);
     await this.audit.log({
       actorId: admin.id,
