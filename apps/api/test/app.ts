@@ -40,7 +40,10 @@ export async function startTestApp(options: { controllers?: Type[] } = {}) {
     .overrideProvider(StorageService)
     .useValue(storage.asService())
     .compile();
-  const app = moduleRef.createNestApplication<NestExpressApplication>({ logger: false });
+  const app = moduleRef.createNestApplication<NestExpressApplication>({
+    logger: false,
+    rawBody: true,
+  });
   configureApp(app);
   await app.init();
 
