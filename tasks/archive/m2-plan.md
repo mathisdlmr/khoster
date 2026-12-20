@@ -22,10 +22,10 @@ Fini quand : `tenants/test/tenant.yaml` et `tenants/test/apps/hello.yaml`, commi
   Vérif : `helm template` validé en dry-run serveur sur le homelab ; Deployment de l'opérateur et Deployments des sites acceptés par la PSS `restricted`.
 - [x] 3. `khoster-gitops` : tenant `test` + app `hello` (nginx-unprivileged épinglée par digest, testée avec le contexte de sécurité imposé). Commit local.
 - [x] 4. Homelab, branche `feat/khoster` (worktree `~/Code/k3s-project-khoster`) : AppProjects, app de groupe, Application de la plateforme, ApplicationSet, secrets de pull, checks de santé Lua (testés avec luajit). Dry-run serveur OK.
-- [ ] 5. Utilisateur : push et merge de la PR du monorepo, image publiée sur GHCR et rendue publique.
-- [ ] 6. Utilisateur : push de `khoster-gitops`.
-- [ ] 7. Utilisateur : tag de l'image dans `valueFiles/khoster.yaml`, push et merge de la PR homelab.
-- [ ] 8. Vérification : `hello-test.mdlmr.fr` répond, test d'isolation réseau.
+- [x] 5. Utilisateur : push et merge de la PR du monorepo, image publiée sur GHCR et rendue publique.
+- [x] 6. Utilisateur : push de `khoster-gitops`.
+- [x] 7. Utilisateur : tag de l'image dans `valueFiles/khoster.yaml`, push et merge de la PR homelab.
+- [x] 8. Vérification : `hello-test.mdlmr.fr` répond, test d'isolation réseau.
 
 ## Risques
 
