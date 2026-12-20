@@ -15,6 +15,7 @@ import { RedisModule } from './redis';
 import { ReleasesModule } from './releases/releases.module';
 import { StorageModule } from './storage/storage.service';
 import { UsersModule } from './users/users.module';
+import { WebhooksModule } from './webhooks/webhooks.module';
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { UsersModule } from './users/users.module';
     AppsModule,
     StorageModule,
     ReleasesModule,
+    WebhooksModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_FILTER, useClass: HttpExceptionFilter }],
