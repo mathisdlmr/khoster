@@ -13,6 +13,7 @@ export default defineConfig({
       SMTP_HOST: 'localhost',
       SMTP_PORT: '1025',
       JWT_SECRET: 'test-secret-test-secret-test-secret',
+      CLUSTER_CHECKS: 'false',
     },
   },
 });
