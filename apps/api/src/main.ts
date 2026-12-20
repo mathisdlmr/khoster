@@ -8,7 +8,10 @@ import { startMetricsServer } from './metrics';
 
 async function bootstrap() {
   assertConfig();
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bufferLogs: true,
+    rawBody: true, // GitHub webhook signature, over the exact bytes received
+  });
   app.useLogger(app.get(Logger));
   configureApp(app);
   app.enableShutdownHooks();

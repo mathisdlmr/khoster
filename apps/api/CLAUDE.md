@@ -9,7 +9,8 @@ pnpm --filter api dev        # build watch + api + worker (crée ../../.env depu
 pnpm --filter api test       # Vitest, unitaires + intégration (*.int.test.ts, Docker requis)
 pnpm --filter api typecheck
 pnpm --filter api build      # prisma generate + nest build → dist/
-pnpm --filter api cli create-admin --email <email> [--slug <slug>] [--name <nom>]   # premier admin, mot de passe affiché une fois
+pnpm --filter api cli create-admin --email <email> [--slug <slug>] [--name <nom>]   # premier admin, mot de passe affiché une fois, tenant mis en file
+pnpm --filter api cli backfill-tenants   # met en file le tenant de chaque compte (idempotent)
 pnpm --filter api prisma migrate dev --name <nom>   # nouvelle migration (Postgres du compose démarré)
 docker build -f apps/api/Dockerfile -t khoster-api:dev .   # image (depuis la racine) : api, worker, CLI et migrations
 ```
@@ -33,7 +34,14 @@ src/
   users/             UsersService (toSessionUser, createAdmin), admin : liste, désactivation
   invitations/       invitations (admin) et inscription par token (public)
   audit/             AuditService.log() (module global)
-  queue.ts           connexion BullMQ (REDIS_URL)
+  apps/              apps : CRUD, propriétaire ou admin, limite de 4, hostname vérifié contre le cluster
+  cluster/           ClusterService : lecture seule de l'API Kubernetes (ServiceAccount du pod), coupée par CLUSTER_CHECKS=false
+  queue.ts           connexion BullMQ (REDIS_URL), LoggedWorkerHost
+  github/            GitHubService : seul client GitHub (App khoster, token d'installation), timeout de 30 s par appel
+  gitops/            file `gitops` (concurrence 1) : tous les commits dans khoster-gitops ; job create-tenant
+  storage/           StorageService : zips déposés dans Garage (S3), seul client S3
+  releases/          upload (flux vers Garage), table de transitions, file `releases` : process-upload (validation, PR) et close-release
+  webhooks/          POST /api/webhooks/github : signature HMAC sur le corps brut, dédoublonnage par X-GitHub-Delivery
   notifications/     file `notifications` : NotificationsService (producteur, api) et processor send-email (worker)
   generated/prisma/  client Prisma généré (gitignoré)
 prisma/
@@ -41,6 +49,10 @@ prisma/
   migrations/        migrations SQL versionnées
 test/postgres.ts     Postgres 18 jetable (Testcontainers) avec les migrations appliquées
 test/app.ts          l'app complète sur Postgres + Redis jetables (startTestApp)
+test/fake-github.ts  faux GitHubService en mémoire (fichiers par repo, appels enregistrés)
+test/fake-storage.ts faux StorageService en mémoire
+test/zip.ts          écrit un zip arbitraire (chemins « ../ », liens symboliques, en-têtes mensongers) pour les fixtures malveillantes
+test/fixtures/sites/ un site d'exemple par type (static, react, nextjs), construits par les templates de khoster-builds
   <domaine>/         un dossier par module : controller, service, *.test.ts à côté
 ```
 
@@ -51,8 +63,8 @@ test/app.ts          l'app complète sur Postgres + Redis jetables (startTestApp
 
 ## Auth
 
-- Toute route exige un access token (`JwtAuthGuard` global). Une route publique porte `@Public()` et doit figurer dans `05-security.md` ; aujourd'hui : health et health/ready (probes), login, refresh, logout, forgot-password, reset-password, invitation (détails), register.
-- `@Roles('ADMIN')` pour l'admin (`RolesGuard` global). La propriété d'une ressource (`ownerId === user.id`, sauf admin) se vérifie dans le service, avec `@CurrentUser()`.
+- Toute route exige un access token (`JwtAuthGuard` global). Une route publique porte `@Public()` et doit figurer dans `05-security.md` ; aujourd'hui : health et health/ready (probes), login, refresh, logout, forgot-password, reset-password, invitation (détails), register, webhooks/github (authentifié par sa signature).
+- `@Roles('ADMIN')` pour l'admin (`RolesGuard` global). La propriété d'une ressource (`ownerId === user.id`, sauf admin) se vérifie dans le service, avec `@CurrentUser()`. La ressource d'un autre utilisateur répond 404, pas 403 : son existence n'est pas révélée (`AppsService.findOwned`).
 - **Jamais de CORS sur l'API** : les sites des tenants sont same-site, l'absence d'en-têtes CORS est ce qui les empêche de lire une réponse d'auth (ADR 0014).
 - Les contrôleurs `@Controller('auth')` portent `@UseGuards(SameOriginGuard)` : `Sec-Fetch-Site` doit valoir `same-origin` (ou être absent). Toute nouvelle route qui lit le cookie de refresh ou ouvre une session doit l'avoir.
 - Refresh token : `__Host-khoster_rt`, `Path=/` (ADR 0014). Rotation à chaque refresh ; un token déjà tourné révoque toute la famille (`auth.service.ts`).
@@ -64,12 +76,21 @@ test/app.ts          l'app complète sur Postgres + Redis jetables (startTestApp
 
 - Prisma 7 : `prisma.config.ts` (charge `../../.env` si `DATABASE_URL` est absent), générateur `prisma-client` en `cjs`, adaptateur `@prisma/adapter-pg`. Importer depuis `../generated/prisma/client`, pas depuis `@prisma/client`.
 - `snake_case` en base via `@map`/`@@map`, `camelCase` côté TypeScript. Clés primaires `uuidv7()` natif : **Postgres 18 minimum**, y compris pour le Cluster CloudNativePG.
+- Index partiels : `@@unique([...], where: raw("..."))` (preview `partialIndexes`). Écrire le prédicat comme Postgres le normalise (`pg_indexes.indexdef`), sinon Prisma voit une dérive à chaque migration. Vérifier : `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` doit donner une migration vide.
 - Une extension ou du SQL que Prisma ne sait pas exprimer : `migrate dev --create-only`, éditer le SQL, puis `migrate dev`. Ensuite, `migrate dev --create-only` doit produire une migration vide (pas de dérive) ; la supprimer.
 - Test d'intégration : `startPostgres()` une fois par fichier dans un `beforeAll` (timeout 120 s), puis `new PrismaService({ DATABASE_URL: url } as Config)`.
 
 ## Files et emails
 
 - Un processor étend `LoggedWorkerHost` (`queue.ts`), pas `WorkerHost` : BullMQ ne signale un job en échec que par des événements du worker, sans eux une erreur ne laisse aucune trace. `describe(job)` ajoute des champs aux logs d'échec (jamais de donnée personnelle).
+- Tout commit dans `khoster-gitops` passe par la file `gitops` (`GitopsService` côté api et CLI). Le job relit l'état (base, fichier) au lieu de faire confiance à ses données, et n'écrit pas un fichier identique (`putFile`) : il peut être rejoué sans effet.
+- GitHub : `GitHubService.octokit`. Les paquets Octokit sont ESM seulement, chargés par `require()` (Node 22.12 minimum). Les tests remplacent le service par `FakeGitHub` ; y ajouter les appels Octokit qu'un nouveau code utilise.
+- Un statut de release ne change que par `transition()` (`releases/transitions.ts`) : conditionnelle au statut lu, elle écrit l'événement de timeline dans la même transaction et lève `TransitionConflict` si un autre acteur est passé avant (annulation pendant un job). Nouvelle transition : l'ajouter à `TRANSITIONS` et au tableau du test.
+- Une seule release ouverte par app (index partiel) : l'upload verrouille la ligne de l'app (`FOR UPDATE`), annule la release ouverte et crée la suivante dans la même transaction.
+- `process-upload` relit le statut avant d'agir et peut être rejoué : la branche est déplacée (`force`) et la PR ouverte réutilisée. Un zip refusé (`InvalidUpload`, message en français montré tel quel) donne `INVALID` sans erreur de job ; une erreur de plateforme est réessayée, puis `INVALID` à la dernière tentative.
+- Garage : `forcePathStyle` et checksums `WHEN_REQUIRED`. Avec les valeurs par défaut du SDK, tout téléchargement d'un objet multipart échoue (CRC32 de l'objet entier contre checksum par parties).
+- Pas de donnée personnelle dans khoster-builds (lu par la CI, peut devenir public) : ni nom affiché ni email dans un commit, une PR ou un commentaire, seulement les slugs.
+- Webhook GitHub : `rawBody: true` à la création de l'app (`main.ts` et `test/app.ts`), la signature se vérifie sur `req.rawBody` avant de lire un seul champ. Content type `application/json` côté GitHub App, événements `workflow_run` et `pull_request`. Un événement arrive souvent pour une release qui a déjà avancé (PR fermée par close-release, run fini après une annulation) : relire le statut et ignorer, jamais d'erreur. Le digest se lit dans le worker (job `record-build`), pas dans la requête : GitHub coupe à 10 s.
 - Un email s'envoie toujours par la file : `notificationsService.sendEmail(to, 'invitation', props)` côté api, rendu et envoi SMTP par le worker. Jamais d'envoi direct depuis une requête HTTP.
 - Nouveau template : un composant dans `packages/emails/src/`, ajouté à `EmailTemplates` et `templates` de son `index.ts`. Les props passent par JSON (dates en ISO 8601).
 - Les données d'un job peuvent contenir un lien à usage unique : pas de destinataire ni de lien dans les logs, et les options de `notifications.queue.ts` purgent les jobs terminés.
@@ -92,6 +113,7 @@ Une image pour tout, seule la commande change : `node dist/main.js` (api), `node
 - Au lancement de `pnpm dev`, la première compilation du mode watch réécrit `dist/` et redémarre api et worker une fois, environ 8 s après le démarrage : attendre `Found 0 errors` avant de tester.
 - Les tokens (invitation, reset) passent dans le corps des requêtes, jamais dans l'URL d'une route de l'API : pino-http journalise les URLs.
 - `node --watch` plante si le fichier passé à `--env-file` n'existe pas : d'où le `cp -n` du script `dev`.
+- Le worker décompresse dans `WORK_DIR` (le répertoire temporaire de l'OS par défaut ; un emptyDir dans le cluster, `/tmp` étant un tmpfs limité).
 - Nouvelle variable d'env : l'ajouter au schéma de `src/config.ts`, à `.env.example` et, si elle est requise, à `test.env` dans `vitest.config.ts`. Lire la config par `@Inject(CONFIG)`, jamais `process.env` directement.
 - Les points d'entrée appellent `assertConfig()` avant Nest : sans ça, une variable manquante se perd dans une pile d'appels de l'injecteur.
 - Toute nouvelle donnée sensible dans les requêtes (en-tête, champ) doit être ajoutée au `redact` de `logging.ts`.

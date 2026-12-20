@@ -1,0 +1,195 @@
+import {
+  type App,
+  appHostname,
+  type BuildEnv,
+  type CreateAppRequest,
+  MAX_APPS_PER_USER,
+  type UpdateAppRequest,
+} from '@khoster/contracts';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { AuditService } from '../audit/audit.service';
+import type { AuthUser } from '../auth/decorators';
+import { ClusterService } from '../cluster/cluster.service';
+import type { Prisma } from '../generated/prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+
+const include = {
+  owner: { select: { id: true, slug: true } },
+  envVars: { where: { scope: 'BUILD' as const }, orderBy: { key: 'asc' as const } },
+  releases: {
+    orderBy: { number: 'desc' as const },
+    take: 1,
+    select: { id: true, number: true, status: true, updatedAt: true },
+  },
+} satisfies Prisma.AppInclude;
+type AppRow = Prisma.AppGetPayload<{ include: typeof include }>;
+
+export function toApp(app: AppRow): App {
+  return {
+    id: app.id,
+    slug: app.slug,
+    name: app.name,
+    type: app.type,
+    hostname: app.hostname,
+    url: `https://${app.hostname}`,
+    outputDir: app.outputDir,
+    buildEnv: Object.fromEntries(app.envVars.map((v) => [v.key, v.value ?? ''])),
+    owner: app.owner,
+    currentReleaseId: app.currentReleaseId,
+    latestRelease: app.releases[0]
+      ? { ...app.releases[0], updatedAt: app.releases[0].updatedAt.toISOString() }
+      : null,
+    createdAt: app.createdAt.toISOString(),
+    updatedAt: app.updatedAt.toISOString(),
+  };
+}
+
+const notFound = () => new NotFoundException({ code: 'APP_NOT_FOUND', message: 'App not found' });
+const buildEnvRows = (env: BuildEnv) =>
+  Object.entries(env).map(([key, value]) => ({ key, value, scope: 'BUILD' as const }));
+
+@Injectable()
+export class AppsService {
+  private readonly logger = new Logger(AppsService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly cluster: ClusterService,
+  ) {}
+
+  async list(user: AuthUser): Promise<App[]> {
+    const apps = await this.prisma.app.findMany({
+      where: { ownerId: user.id, deletedAt: null },
+      include,
+      orderBy: { createdAt: 'asc' },
+    });
+    return apps.map(toApp);
+  }
+
+  /** The app, if the user owns it or is admin. Another user's app is a 404: its existence is not revealed. */
+  async findOwned(id: string, user: AuthUser): Promise<AppRow> {
+    const app = await this.prisma.app.findFirst({ where: { id, deletedAt: null }, include });
+    if (!app || (app.ownerId !== user.id && user.role !== 'ADMIN')) throw notFound();
+    return app;
+  }
+
+  async create(input: CreateAppRequest, user: AuthUser, ip?: string): Promise<App> {
+    const hostname = appHostname(input.slug, user.slug);
+    await this.assertHostnameFree(hostname);
+
+    const app = await this.prisma
+      .$transaction(async (tx) => {
+        // Serialises the creations of one user, so two parallel requests cannot pass the limit.
+        await tx.$queryRaw`SELECT id FROM users WHERE id = ${user.id}::uuid FOR UPDATE`;
+        const count = await tx.app.count({ where: { ownerId: user.id, deletedAt: null } });
+        if (count >= MAX_APPS_PER_USER) {
+          throw new ConflictException({
+            code: 'APP_LIMIT_REACHED',
+            message: `${MAX_APPS_PER_USER} apps per user at most`,
+          });
+        }
+        return tx.app.create({
+          data: {
+            ownerId: user.id,
+            slug: input.slug,
+            name: input.name,
+            type: input.type,
+            hostname,
+            outputDir: input.outputDir ?? null,
+            envVars: { create: buildEnvRows(input.buildEnv) },
+          },
+          include,
+        });
+      })
+      .catch((error: unknown) => {
+        // Unique violation: slug already used by one of the user's live apps (same hostname).
+        if ((error as { code?: string }).code !== 'P2002') throw error;
+        throw new ConflictException({
+          code: 'APP_SLUG_TAKEN',
+          message: 'You already have an app with this name',
+        });
+      });
+
+    await this.audit.log({
+      actorId: user.id,
+      action: 'app.created',
+      targetType: 'app',
+      targetId: app.id,
+      metadata: { slug: app.slug, type: app.type },
+      ip,
+    });
+    return toApp(app);
+  }
+
+  async update(id: string, input: UpdateAppRequest, user: AuthUser, ip?: string): Promise<App> {
+    const app = await this.findOwned(id, user);
+    if (input.outputDir != null && app.type !== 'REACT') {
+      throw new BadRequestException({
+        code: 'OUTPUT_DIR_REACT_ONLY',
+        message: 'outputDir only applies to React apps',
+      });
+    }
+    const updated = await this.prisma.$transaction(async (tx) => {
+      if (input.buildEnv) {
+        await tx.envVar.deleteMany({ where: { appId: id, scope: 'BUILD' } });
+        await tx.envVar.createMany({
+          data: buildEnvRows(input.buildEnv).map((row) => ({ ...row, appId: id })),
+        });
+      }
+      return tx.app.update({
+        where: { id },
+        data: { name: input.name, outputDir: input.outputDir },
+        include,
+      });
+    });
+    await this.audit.log({
+      actorId: user.id,
+      action: 'app.updated',
+      targetType: 'app',
+      targetId: id,
+      // Keys only: build values are not secret, but they are the user's data.
+      metadata: { fields: Object.keys(input), buildEnvKeys: Object.keys(input.buildEnv ?? {}) },
+      ip,
+    });
+    return toApp(updated);
+  }
+
+  /**
+   * Soft delete: frees the slug and hostname. ponytail: the site itself (App CR, image) is not
+   * removed yet, that comes with deployments in M5.
+   */
+  async remove(id: string, user: AuthUser, ip?: string): Promise<void> {
+    await this.findOwned(id, user);
+    await this.prisma.app.update({ where: { id }, data: { deletedAt: new Date() } });
+    await this.audit.log({
+      actorId: user.id,
+      action: 'app.deleted',
+      targetType: 'app',
+      targetId: id,
+      ip,
+    });
+  }
+
+  /** A hostname served by another Ingress of the homelab would capture (or lose) its traffic. */
+  private async assertHostnameFree(hostname: string) {
+    const hosts = await this.cluster.ingressHosts().catch((err: unknown) => {
+      this.logger.error({ err, hostname }, 'Cannot read cluster Ingresses to check a hostname');
+      throw new ServiceUnavailableException();
+    });
+    if (hosts.has(hostname)) {
+      this.logger.warn(`Hostname ${hostname} refused: already served by a cluster Ingress`);
+      throw new ConflictException({
+        code: 'HOSTNAME_TAKEN',
+        message: 'This address is already used on the cluster',
+      });
+    }
+  }
+}

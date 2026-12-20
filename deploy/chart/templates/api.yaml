@@ -16,7 +16,8 @@ spec:
       labels:
         {{- $labels | nindent 8 }}
     spec:
-      automountServiceAccountToken: false
+      serviceAccountName: khoster-api
+      automountServiceAccountToken: true # read-only Ingress list (templates/api-rbac.yaml)
       enableServiceLinks: false
       securityContext:
         {{- include "khoster.podSecurityContext" . | nindent 8 }}
@@ -50,6 +51,11 @@ spec:
               value: "3001"
             - name: METRICS_PORT
               value: "9464"
+            - name: GITHUB_WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: khoster-secrets
+                  key: GITHUB_WEBHOOK_SECRET
           ports:
             - name: http
               containerPort: 3001

@@ -29,7 +29,7 @@ Rejet immédiat (release `INVALID`, motif affiché à l'utilisateur) :
   - `react` : un `package.json` avec un script `build` et un lockfile (`package-lock.json`, `pnpm-lock.yaml` ou `yarn.lock`) ;
   - `nextjs` : comme `react`, avec `next` dans les dépendances.
 
-Retirés automatiquement et signalés dans la timeline : `node_modules/`, `.git/`, `.next/`, `dist/`, `build/`, `.env*`, `.DS_Store`, `__MACOSX/`.
+Retirés automatiquement et signalés dans la timeline : `node_modules/`, `.git`, `.next/`, `.env*`, `.DS_Store`, `__MACOSX/` à n'importe quelle profondeur ; `dist/` et `build/` à la racine des projets `react` et `nextjs` seulement (dans un site `static`, ce sont du contenu) ; un `khoster.json` à la racine, que la plateforme écrit elle-même (une copie fournie choisirait le type et le tag de l'image).
 
 Les fichiers `.env*` sont retirés et non rejetés, pour ne pas bloquer un utilisateur qui les a zippés par erreur. La timeline lui dit de déclarer ces valeurs dans les variables de l'app.
 
@@ -42,7 +42,8 @@ khoster-builds/
 │   ├── static/Dockerfile        nginx-unprivileged, copie des fichiers
 │   ├── react/Dockerfile         build node, puis nginx-unprivileged (fallback SPA vers index.html)
 │   ├── nextjs/Dockerfile        build node, puis `next start` en uid 1000, port 8080
-│   └── nginx/default.conf       port 8080, pid et cache dans /tmp
+│   ├── node/build.mjs           étape de build react et nextjs : lit khoster.json, installe, build
+│   └── nginx/                   default.conf (static) et spa.conf (react) : port 8080, pid et cache dans /tmp
 └── tenants/
     └── alice/
         └── portfolio/
@@ -70,7 +71,7 @@ khoster-builds/
 | Élément | Format |
 |---|---|
 | Branche | `release/alice/portfolio/3` |
-| PR | « alice/portfolio : release 3 », corps : auteur, type, fichiers retirés, lien vers la release dans Khoster |
+| PR | « alice/portfolio : release 3 », corps : slug de l'auteur, type, fichiers retirés, lien vers l'app dans Khoster. Pas de nom affiché ni d'email : le code de `khoster-builds` passe par la CI et le repo pourrait devenir public |
 | Tag Git (posé à l'approbation) | `alice/portfolio/v3` |
 | Image | `ghcr.io/mathisdlmr/khoster-apps/alice-portfolio`, tags `v3` et `sha-<head>`, déployée par digest |
 
@@ -83,8 +84,8 @@ Le worker écrit le commit en remplaçant entièrement le dossier `tenants/alice
 - Étapes :
   1. Vérifier que la PR modifie un seul dossier `tenants/<tenant>/<app>/`, sinon échec.
   2. Lire `khoster.json`.
-  3. Build avec `docker/build-push-action`, le Dockerfile venant de `templates/<type>/` de la **branche `main`** (récupéré par un checkout séparé), jamais de la PR.
-  4. Passer `buildEnv` en build args.
+  3. Build avec `docker/build-push-action`, le Dockerfile venant de `templates/<type>/` de la **branche `main`** (récupéré par un checkout séparé), jamais de la PR. Contexte de build : le dossier de l'app ; `templates/` de `main` est passé en contexte nommé `templates`.
+  4. Variables de build : `node/build.mjs` lit `buildEnv` et `outputDir` dans `khoster.json`, dans le conteneur de build. Pas de build args, que le Dockerfile devrait déclarer un par un.
   5. Pousser l'image, écrire son digest dans `digest.txt` et le publier comme artefact `digest` du run.
 - Le build s'exécute avant la relecture humaine. Le code non relu ne tourne que sur un runner GitHub éphémère, qui n'a accès qu'au droit d'écrire dans GHCR.
 
