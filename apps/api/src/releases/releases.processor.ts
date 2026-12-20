@@ -12,9 +12,9 @@ import { LoggedWorkerHost } from '../queue';
 import { StorageService } from '../storage/storage.service';
 import { checkProject } from './project-check';
 import { closeRelease, pushRelease } from './push-release';
-import { RELEASES_QUEUE, type ReleaseJob } from './releases.queue';
+import { RELEASES_QUEUE, type RecordBuildJob, type ReleaseJob } from './releases.queue';
 import { transition, TransitionConflict } from './transitions';
-import { extractZip, InvalidUpload } from './unzip';
+import { extractZip, InvalidUpload, readZipEntry } from './unzip';
 
 const CANCELLED_COMMENT = 'Release annulée dans Khoster.';
 const PLATFORM_ERROR =
@@ -45,6 +45,14 @@ export class ReleasesProcessor extends LoggedWorkerHost {
   async process(job: Job): Promise<void> {
     const { releaseId } = job.data as ReleaseJob;
     if (job.name === 'close-release') return this.cleanUpCancelled(releaseId);
+    if (job.name === 'record-build') {
+      try {
+        return await this.recordBuild(job.data as RecordBuildJob);
+      } catch (err) {
+        if (job.attemptsMade + 1 >= (job.opts.attempts ?? 1)) await this.buildUnreadable(releaseId);
+        throw err;
+      }
+    }
     if (job.name !== 'process-upload') throw new Error(`Unknown job ${job.name}`);
     try {
       await this.processUpload(releaseId);
@@ -186,6 +194,69 @@ export class ReleasesProcessor extends LoggedWorkerHost {
       return;
     }
     await this.deleteArchive(releaseId, `${releaseId}.zip`);
+  }
+
+  /** record-build: the digest of the image the run pushed, then AWAITING_APPROVAL. */
+  private async recordBuild({ releaseId, runId, runUrl }: RecordBuildJob): Promise<void> {
+    const release = await this.prisma.release.findUnique({
+      where: { id: releaseId },
+      include: { app: { include: { owner: true } } },
+    });
+    if (release?.status !== 'BUILDING') {
+      return void this.logger.log(
+        { releaseId, status: release?.status },
+        'record-build: not building, skipped',
+      );
+    }
+    const { octokit, builds } = this.github;
+    const { data } = await octokit.rest.actions.listWorkflowRunArtifacts({
+      ...builds,
+      run_id: runId,
+      name: 'digest',
+    });
+    const artifact = data.artifacts.find((a) => a.name === 'digest' && !a.expired);
+    if (!artifact) throw new Error(`Run ${runId} has no digest artifact`);
+    const zip = await octokit.rest.actions.downloadArtifact({
+      ...builds,
+      artifact_id: artifact.id,
+      archive_format: 'zip',
+    });
+    const digest = (await readZipEntry(Buffer.from(zip.data as ArrayBuffer), 'digest.txt'))
+      .toString('utf8')
+      .trim();
+    if (!/^sha256:[a-f0-9]{64}$/.test(digest))
+      throw new Error(`Run ${runId}: invalid digest artifact`);
+
+    const imageRef = `ghcr.io/${builds.owner.toLowerCase()}/khoster-apps/${release.app.owner.slug}-${release.app.slug}`;
+    try {
+      await this.prisma.$transaction((tx) =>
+        transition(tx, releaseId, 'BUILDING', 'AWAITING_APPROVAL', {
+          message: 'Image construite, en attente de validation.',
+          metadata: { runId, digest },
+          data: { imageRef, imageDigest: digest, buildRunUrl: runUrl },
+        }),
+      );
+    } catch (err) {
+      if (!(err instanceof TransitionConflict)) throw err;
+      return void this.logger.log({ releaseId }, 'record-build: release moved meanwhile');
+    }
+    // ponytail: the admin is not notified yet, the review screen comes with M5.
+    this.logger.log({ releaseId, runId, digest }, `Release ${releaseId} awaits approval`);
+  }
+
+  /** Last record-build attempt failed: the image exists but Khoster cannot pin it. */
+  private async buildUnreadable(releaseId: string): Promise<void> {
+    const reason = 'Le build a réussi mais son résultat est illisible. Dépose à nouveau ton zip.';
+    try {
+      await this.prisma.$transaction((tx) =>
+        transition(tx, releaseId, 'BUILDING', 'BUILD_FAILED', {
+          message: reason,
+          data: { failureReason: reason },
+        }),
+      );
+    } catch (err) {
+      if (!(err instanceof TransitionConflict)) throw err;
+    }
   }
 
   /** close-release: the zip and the PR of a cancelled release. Idempotent. */
