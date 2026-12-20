@@ -75,6 +75,8 @@ export class AuthService {
     if (!token) throw invalidSession();
 
     if (token.revokedAt) {
+      // A spent token presented again: stolen cookie or a client bug. Worth a look either way.
+      this.logger.warn(`Refresh token reused for user ${token.userId}, session family revoked`);
       await this.revokeFamily(token.familyId);
       await this.audit.log({
         actorId: token.userId,

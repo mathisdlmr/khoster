@@ -69,10 +69,11 @@ test/app.ts          l'app complète sur Postgres + Redis jetables (startTestApp
 
 ## Files et emails
 
+- Un processor étend `LoggedWorkerHost` (`queue.ts`), pas `WorkerHost` : BullMQ ne signale un job en échec que par des événements du worker, sans eux une erreur ne laisse aucune trace. `describe(job)` ajoute des champs aux logs d'échec (jamais de donnée personnelle).
 - Un email s'envoie toujours par la file : `notificationsService.sendEmail(to, 'invitation', props)` côté api, rendu et envoi SMTP par le worker. Jamais d'envoi direct depuis une requête HTTP.
 - Nouveau template : un composant dans `packages/emails/src/`, ajouté à `EmailTemplates` et `templates` de son `index.ts`. Les props passent par JSON (dates en ISO 8601).
 - Les données d'un job peuvent contenir un lien à usage unique : pas de destinataire ni de lien dans les logs, et les options de `notifications.queue.ts` purgent les jobs terminés.
-- SMTP : Mailpit en dev (UI `:8025`), Resend en prod (port 465 = TLS implicite). `SMTP_USER`/`SMTP_PASSWORD` ne vont qu'au worker.
+- SMTP : Mailpit en dev (UI `:8025`), Resend en prod (port 465 = TLS implicite). Timeouts de 10 s (connexion) et 30 s (socket) : sans eux, nodemailer attend jusqu'à 10 min un serveur muet. `SMTP_USER`/`SMTP_PASSWORD` ne vont qu'au worker.
 
 ## Image
 

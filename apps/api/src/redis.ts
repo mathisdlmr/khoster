@@ -1,4 +1,4 @@
-import { Global, Inject, Injectable, Module, type OnModuleDestroy } from '@nestjs/common';
+import { Global, Inject, Injectable, Logger, Module, type OnModuleDestroy } from '@nestjs/common';
 import { Redis } from 'ioredis';
 import { CONFIG, type Config } from './config';
 
@@ -20,7 +20,13 @@ class RedisCloser implements OnModuleDestroy {
       provide: REDIS,
       inject: [CONFIG],
       // lazyConnect: no connection until the first command (tests that never touch Redis stay quiet).
-      useFactory: (config: Config) => new Redis(config.REDIS_URL, { lazyConnect: true }),
+      useFactory: (config: Config) => {
+        const redis = new Redis(config.REDIS_URL, { lazyConnect: true });
+        // Without a listener, ioredis prints connection errors to the console, outside the JSON logs.
+        const logger = new Logger('Redis');
+        redis.on('error', (err: Error) => logger.error({ err }, 'Redis connection error'));
+        return redis;
+      },
     },
     RedisCloser,
   ],
