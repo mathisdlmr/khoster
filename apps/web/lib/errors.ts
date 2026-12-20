@@ -12,11 +12,24 @@ const messages: Record<string, string> = {
   INVITATION_NOT_FOUND: "Cette invitation n'existe plus.",
   USER_NOT_FOUND: "Ce compte n'existe plus.",
   CROSS_SITE_REQUEST: 'Requête refusée. Recharge la page.',
+  APP_NOT_FOUND: "Cette app n'existe plus.",
+  APP_LIMIT_REACHED: 'Tu as déjà 4 apps, le maximum. Supprimes-en une pour en créer une autre.',
+  APP_SLUG_TAKEN: 'Tu as déjà une app avec cette adresse.',
+  HOSTNAME_TAKEN: 'Cette adresse est déjà utilisée. Choisis-en une autre.',
+  OUTPUT_DIR_REACT_ONLY: 'Le dossier de sortie ne concerne que les apps React.',
+  RELEASE_NOT_FOUND: "Cette release n'existe plus.",
+  RELEASE_IN_PROGRESS:
+    'Une release est en cours de déploiement : attends la fin avant d’en déposer une autre.',
+  RELEASE_NOT_CANCELLABLE: 'Cette release ne peut plus être annulée.',
+  UPLOAD_TOO_LARGE: 'Ton zip dépasse 50 Mo.',
+  UPLOAD_MISSING: 'Aucun zip reçu. Réessaie.',
 };
 
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (messages[error.code]) return messages[error.code]!;
+    if (error.status === 503)
+      return 'Le service est momentanément indisponible. Réessaie dans un instant.';
     if (error.status === 403) return "Tu n'as pas accès à cette action.";
   }
   return 'Une erreur est survenue. Réessaie.';

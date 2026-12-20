@@ -1,0 +1,179 @@
+'use client';
+
+import type { App, Release, ReleaseDetails } from '@khoster/contracts';
+import { ArrowLeftIcon, GitPullRequestIcon, PlayCircleIcon } from '@phosphor-icons/react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import { toast } from 'sonner';
+import { AppTile, typeLabels } from '@/components/app-tile';
+import { DropZone } from '@/components/drop-zone';
+import { ReleaseChip } from '@/components/release-chip';
+import { Timeline } from '@/components/timeline';
+import { Button } from '@/components/ui/button';
+import { apiJson } from '@/lib/api';
+import { errorMessage } from '@/lib/errors';
+import { ago } from '@/lib/format';
+import { CANCELLABLE, isMoving } from '@/lib/releases';
+
+/** Every 5 s while the platform works on the release (spec: TanStack Query polling). */
+const poll = (status: Release['status'] | undefined) => (status && isMoving(status) ? 5000 : false);
+
+function Box({ title, children }: { title?: string; children: React.ReactNode }) {
+  return (
+    <section className="grid content-start gap-3 rounded-xl border bg-card p-4">
+      {title && <h2>{title}</h2>}
+      {children}
+    </section>
+  );
+}
+
+function CurrentRelease({ appId, releaseId }: { appId: string; releaseId: string }) {
+  const queryClient = useQueryClient();
+  const release = useQuery({
+    queryKey: ['releases', releaseId],
+    queryFn: () => apiJson<ReleaseDetails>(`/api/releases/${releaseId}`),
+    refetchInterval: (query) => poll(query.state.data?.status),
+  });
+  const cancel = useMutation({
+    mutationFn: () => apiJson<Release>(`/api/releases/${releaseId}/cancel`, { method: 'POST' }),
+    onSuccess: () => {
+      toast.success('Release annulée');
+      void queryClient.invalidateQueries({ queryKey: ['releases', releaseId] });
+      void queryClient.invalidateQueries({ queryKey: ['apps', appId] });
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+
+  if (release.isError) return <p className="text-err">{errorMessage(release.error)}</p>;
+  const r = release.data;
+  if (!r) return null;
+  const removed = r.removedFiles.filter((f) => f.path !== 'khoster.json');
+  return (
+    <Box title={`Release v${r.number}`}>
+      <Timeline release={r} />
+      {removed.length > 0 && (
+        <p className="text-[12.5px] text-muted-foreground">
+          Retirés du zip :{' '}
+          <span className="font-mono">{removed.map((f) => f.path).join(', ')}</span>
+          {removed.some((f) => f.path.split('/').at(-1)!.startsWith('.env')) &&
+            '. Les fichiers .env ne sont jamais publiés : déclare ces valeurs dans les variables de l’app.'}
+        </p>
+      )}
+      {(r.prUrl || r.buildRunUrl) && (
+        <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
+          {r.prUrl && (
+            <a href={r.prUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1">
+              <GitPullRequestIcon weight="fill" aria-hidden /> Voir la PR
+            </a>
+          )}
+          {r.buildRunUrl && (
+            <a
+              href={r.buildRunUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center gap-1"
+            >
+              <PlayCircleIcon weight="fill" aria-hidden /> Voir le run CI
+            </a>
+          )}
+        </div>
+      )}
+      {CANCELLABLE.includes(r.status) && (
+        <Button
+          variant="destructive"
+          size="sm"
+          className="w-fit"
+          disabled={cancel.isPending}
+          onClick={() => cancel.mutate()}
+        >
+          Annuler cette release
+        </Button>
+      )}
+    </Box>
+  );
+}
+
+function History({ appId }: { appId: string }) {
+  const releases = useQuery({
+    queryKey: ['apps', appId, 'releases'],
+    queryFn: () => apiJson<Release[]>(`/api/apps/${appId}/releases`),
+    refetchInterval: (query) => poll(query.state.data?.find((r) => isMoving(r.status))?.status),
+  });
+  if (!releases.data || releases.data.length < 2) return null;
+  return (
+    <Box title="Historique">
+      <ul className="divide-y">
+        {releases.data.map((release) => (
+          <li key={release.id} className="flex flex-wrap items-center gap-3 py-2">
+            <span className="font-semibold">v{release.number}</span>
+            <ReleaseChip status={release.status} />
+            <span className="flex-1" />
+            <span className="text-[12.5px] text-muted-foreground">{ago(release.createdAt)}</span>
+          </li>
+        ))}
+      </ul>
+    </Box>
+  );
+}
+
+export default function AppPage() {
+  const { id } = useParams<{ id: string }>();
+  const queryClient = useQueryClient();
+  const app = useQuery({
+    queryKey: ['apps', id],
+    queryFn: () => apiJson<App>(`/api/apps/${id}`),
+    refetchInterval: (query) => poll(query.state.data?.latestRelease?.status),
+  });
+  const upload = useMutation({
+    mutationFn: (file: File) => {
+      const body = new FormData();
+      body.append('file', file);
+      return apiJson<Release>(`/api/apps/${id}/releases`, { method: 'POST', body });
+    },
+    onSuccess: (release) => {
+      toast.success(`Zip reçu : release v${release.number} en route`);
+      void queryClient.invalidateQueries({ queryKey: ['apps'] });
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+
+  if (app.isError) return <p className="text-err">{errorMessage(app.error)}</p>;
+  const a = app.data;
+  if (!a) return null;
+  return (
+    <section className="grid gap-4">
+      <Link href="/" className="flex w-fit items-center gap-1.5 text-[13px] text-muted-foreground">
+        <ArrowLeftIcon weight="fill" aria-hidden /> Mes apps
+      </Link>
+      <div className="flex flex-wrap items-center gap-3">
+        <AppTile id={a.id} type={a.type} />
+        <div className="grid">
+          <h1 className="text-2xl">{a.name}</h1>
+          <a href={a.url} target="_blank" rel="noreferrer" className="w-fit font-mono text-xs">
+            {a.hostname}
+          </a>
+        </div>
+        <span className="flex-1" />
+        <span className="text-[12.5px] text-muted-foreground">{typeLabels[a.type]}</span>
+        {a.latestRelease && <ReleaseChip status={a.latestRelease.status} />}
+      </div>
+      <div className="grid items-start gap-3 min-[880px]:grid-cols-[320px_1fr]">
+        {a.latestRelease ? (
+          <CurrentRelease appId={a.id} releaseId={a.latestRelease.id} />
+        ) : (
+          <Box title="Pas encore de release">
+            <p className="text-muted-foreground">
+              Dépose le zip de ton site : on vérifie l&apos;archive, on construit l&apos;image, puis
+              l&apos;admin relit avant la mise en ligne.
+            </p>
+          </Box>
+        )}
+        <div className="grid gap-3">
+          <DropZone busy={upload.isPending} onFile={(file) => upload.mutate(file)} />
+          <History appId={a.id} />
+        </div>
+      </div>
+    </section>
+  );
+}

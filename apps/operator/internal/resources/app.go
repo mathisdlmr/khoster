@@ -39,6 +39,10 @@ const (
 
 	tmpDir = "/tmp"
 
+	// PullSecretName is written in every tenant namespace by the chart's ClusterExternalSecret
+	// (tenant images are private on GHCR). The operator only references it, it never reads Secrets.
+	PullSecretName = "ghcr-pull-secret"
+
 	// ProgressDeadlineSeconds after which a stuck rollout is reported as RolloutFailed.
 	ProgressDeadlineSeconds = 300
 )
@@ -129,6 +133,7 @@ func Deployment(a *khosterv1alpha1.App) *appsv1.Deployment {
 				Spec: corev1.PodSpec{
 					AutomountServiceAccountToken: new(false),
 					EnableServiceLinks:           new(false),
+					ImagePullSecrets:             []corev1.LocalObjectReference{{Name: PullSecretName}},
 					SecurityContext: &corev1.PodSecurityContext{
 						RunAsNonRoot:   new(true),
 						RunAsUser:      new(p.uid),

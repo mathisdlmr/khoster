@@ -36,6 +36,8 @@ api:
       memory: 512Mi
 
 worker:
+  # Unzipped uploads (WORK_DIR): up to 200 MB unzipped per release, 2 jobs at a time.
+  workDirSize: 512Mi
   resources:
     requests:
       cpu: 25m
@@ -80,9 +82,13 @@ postgres:
     # Daily base backup (6-field cron, seconds first), after the homelab's Longhorn backups (3:00).
     schedule: "0 30 3 * * *"
     retention: 14d
-    # Garage on the NAS, path-style only (docs of the homelab repo). Region "garage".
-    endpoint: http://garage.infra.svc.cluster.local:3900
     bucket: khoster-pg
+
+# Garage on the NAS, path-style only (docs of the homelab repo). Region "garage". Same key
+# (/khoster/garage/*) for the uploads and the Postgres backups.
+garage:
+  endpoint: http://garage.infra.svc.cluster.local:3900
+  uploadsBucket: khoster-uploads
 
 # Admin UIs, behind Cloudflare Access (application "Homelab admin", hosts added by hand there).
 # The "khoster" slug is reserved, so no tenant can take a <app>-khoster.mdlmr.fr hostname.

@@ -2,9 +2,10 @@
 // Primary keys use Postgres 18 native uuidv7() (time-ordered).
 
 generator client {
-  provider     = "prisma-client"
-  output       = "../src/generated/prisma"
-  moduleFormat = "cjs"
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  moduleFormat    = "cjs"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -37,10 +38,13 @@ model User {
   createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz
 
-  invitationsSent Invitation[]
-  refreshTokens   RefreshToken[]
-  passwordResets  PasswordReset[]
-  auditLogs       AuditLog[]
+  invitationsSent  Invitation[]
+  refreshTokens    RefreshToken[]
+  passwordResets   PasswordReset[]
+  auditLogs        AuditLog[]
+  apps             App[]
+  releasesCreated  Release[]       @relation("ReleaseCreatedBy")
+  releasesReviewed Release[]       @relation("ReleaseReviewedBy")
 
   @@map("users")
 }
@@ -109,4 +113,157 @@ model AuditLog {
 
   @@index([createdAt])
   @@map("audit_logs")
+}
+
+enum AppType {
+  STATIC
+  REACT
+  NEXTJS
+
+  @@map("app_type")
+}
+
+model App {
+  id               String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  ownerId          String    @map("owner_id") @db.Uuid
+  /// ^[a-z][a-z0-9-]{0,28}[a-z0-9]$, unique per owner among live apps, immutable (hostname).
+  slug             String
+  name             String
+  /// Immutable after creation.
+  type             AppType
+  /// <slug>-<owner.slug>.mdlmr.fr
+  hostname         String
+  /// React only: build output directory.
+  outputDir        String?   @map("output_dir")
+  currentReleaseId String?   @unique @map("current_release_id") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  /// Soft delete: a deleted app frees its slug and hostname.
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz
+
+  owner          User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  currentRelease Release?  @relation("AppCurrentRelease", fields: [currentReleaseId], references: [id], onDelete: SetNull)
+  releases       Release[] @relation("AppReleases")
+  envVars        EnvVar[]
+
+  @@unique([ownerId, slug], where: raw("deleted_at IS NULL"))
+  @@unique([hostname], where: raw("deleted_at IS NULL"))
+  @@index([ownerId])
+  @@map("apps")
+}
+
+enum EnvScope {
+  BUILD
+  RUNTIME
+
+  @@map("env_scope")
+}
+
+model EnvVar {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  appId     String   @map("app_id") @db.Uuid
+  /// ^[A-Z_][A-Z0-9_]*$
+  key       String
+  /// BUILD: plain text, ends up in the public bundle. RUNTIME: Next.js only.
+  scope     EnvScope
+  /// Null for secrets: their value lives in Infisical.
+  value     String?
+  isSecret  Boolean  @default(false) @map("is_secret")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  app App @relation(fields: [appId], references: [id], onDelete: Cascade)
+
+  @@unique([appId, scope, key])
+  @@map("env_vars")
+}
+
+/// Lifecycle: docs/specs/03-build-pipeline.md. Changed only through releases/transitions.ts.
+enum ReleaseStatus {
+  UPLOADED
+  VALIDATING
+  BUILDING
+  AWAITING_APPROVAL
+  APPROVED
+  DEPLOYING
+  LIVE
+  SUPERSEDED
+  INVALID
+  BUILD_FAILED
+  REJECTED
+  CANCELLED
+  DEPLOY_FAILED
+
+  @@map("release_status")
+}
+
+model Release {
+  id            String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  appId         String        @map("app_id") @db.Uuid
+  /// Incremental per app.
+  number        Int
+  status        ReleaseStatus @default(UPLOADED)
+  createdBy     String        @map("created_by") @db.Uuid
+  /// Garage key of the zip, null once pushed.
+  archiveKey    String?       @map("archive_key")
+  archiveSize   BigInt        @default(0) @map("archive_size")
+  /// Files removed during validation.
+  removedFiles  Json          @default("[]") @map("removed_files")
+  branch        String?
+  prNumber      Int?          @map("pr_number")
+  headSha       String?       @map("head_sha")
+  gitTag        String?       @map("git_tag")
+  buildRunUrl   String?       @map("build_run_url")
+  imageRef      String?       @map("image_ref")
+  imageDigest   String?       @map("image_digest")
+  rollbackOf    String?       @map("rollback_of") @db.Uuid
+  reviewedBy    String?       @map("reviewed_by") @db.Uuid
+  reviewedAt    DateTime?     @map("reviewed_at") @db.Timestamptz
+  /// Required when rejected.
+  reviewComment String?       @map("review_comment")
+  failureReason String?       @map("failure_reason")
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  app          App            @relation("AppReleases", fields: [appId], references: [id], onDelete: Cascade)
+  currentOf    App?           @relation("AppCurrentRelease")
+  creator      User           @relation("ReleaseCreatedBy", fields: [createdBy], references: [id], onDelete: Cascade)
+  reviewer     User?          @relation("ReleaseReviewedBy", fields: [reviewedBy], references: [id], onDelete: SetNull)
+  rollbackFrom Release?       @relation("ReleaseRollback", fields: [rollbackOf], references: [id], onDelete: SetNull)
+  rollbacks    Release[]      @relation("ReleaseRollback")
+  events       ReleaseEvent[]
+
+  @@unique([appId, number])
+  /// One release in progress per app (terminal statuses and LIVE excluded). Written as Postgres
+  /// normalises it, otherwise Prisma sees a drift.
+  @@unique([appId], map: "releases_one_open_per_app", where: raw("status = ANY (ARRAY['UPLOADED'::release_status, 'VALIDATING'::release_status, 'BUILDING'::release_status, 'AWAITING_APPROVAL'::release_status, 'APPROVED'::release_status, 'DEPLOYING'::release_status])"))
+  @@map("releases")
+}
+
+model ReleaseEvent {
+  id         String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  releaseId  String         @map("release_id") @db.Uuid
+  /// Null for the creation event.
+  fromStatus ReleaseStatus? @map("from_status")
+  toStatus   ReleaseStatus  @map("to_status")
+  message    String?
+  metadata   Json           @default("{}")
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz
+
+  release Release @relation(fields: [releaseId], references: [id], onDelete: Cascade)
+
+  @@index([releaseId, createdAt])
+  @@map("release_events")
+}
+
+model WebhookDelivery {
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// X-GitHub-Delivery: a replayed webhook is ignored.
+  deliveryId  String    @unique @map("delivery_id")
+  event       String
+  receivedAt  DateTime  @default(now()) @map("received_at") @db.Timestamptz
+  processedAt DateTime? @map("processed_at") @db.Timestamptz
+  error       String?
+
+  @@map("webhook_deliveries")
 }
