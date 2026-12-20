@@ -40,6 +40,23 @@ spec:
                 secretKeyRef:
                   name: khoster-secrets
                   key: SMTP_PASSWORD
+            - name: GITHUB_APP_ID
+              valueFrom:
+                secretKeyRef:
+                  name: khoster-secrets
+                  key: GITHUB_APP_ID
+            - name: GITHUB_INSTALLATION_ID
+              valueFrom:
+                secretKeyRef:
+                  name: khoster-secrets
+                  key: GITHUB_INSTALLATION_ID
+            - name: GITHUB_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: khoster-secrets
+                  key: GITHUB_PRIVATE_KEY
+            - name: WORK_DIR
+              value: /work
           ports:
             - name: metrics # the worker's only port
               containerPort: 9464
@@ -56,10 +73,15 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            - name: work
+              mountPath: /work
       volumes:
         - name: tmp
           emptyDir:
             sizeLimit: 64Mi
+        - name: work # unzipped uploads, on the node's disk
+          emptyDir:
+            sizeLimit: {{ .Values.worker.workDirSize }}
 ---
 apiVersion: v1
 kind: Service
