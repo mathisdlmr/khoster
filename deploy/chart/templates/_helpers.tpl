@@ -60,6 +60,20 @@ capabilities:
   value: {{ .Values.smtp.port | quote }}
 - name: SMTP_FROM
   value: {{ .Values.smtp.from | quote }}
+- name: S3_ENDPOINT
+  value: {{ .Values.garage.endpoint | quote }}
+- name: S3_UPLOADS_BUCKET
+  value: {{ .Values.garage.uploadsBucket | quote }}
+- name: S3_ACCESS_KEY_ID
+  valueFrom:
+    secretKeyRef:
+      name: khoster-secrets
+      key: S3_ACCESS_KEY_ID
+- name: S3_SECRET_ACCESS_KEY
+  valueFrom:
+    secretKeyRef:
+      name: khoster-secrets
+      key: S3_SECRET_ACCESS_KEY
 {{- end }}
 
 {{- define "khoster.apiImage" -}}
