@@ -34,6 +34,8 @@ Accepté explicitement : les sites des tenants partagent le domaine `mdlmr.fr` a
 
 ## Autorisation
 
+Interfaces d'admin de la plateforme : pgAdmin (`pgadmin-khoster.mdlmr.fr`, rôle `app` de `khoster-db`, lecture et écriture) et RedisInsight (`redis-khoster.mdlmr.fr`, sans login, toutes les commandes Redis). Leur seule barrière face à Internet est Cloudflare Access (application `Homelab admin` du homelab, hosts ajoutés à la main) ; pgAdmin garde en plus son propre login. Ces hosts ne peuvent pas être pris par un tenant : le slug `khoster` est réservé. Désactivées par défaut (`adminTools.enabled`), le homelab ne les active qu'une fois les hosts protégés.
+
 - Guards NestJS : `JwtAuthGuard` global, `@Roles('ADMIN')` pour les routes admin, vérification de propriété (`app.owner_id == user.id`, sauf admin) dans chaque service. Pas de RBAC plus fin en v1.
 - Chaque route a un test d'autorisation : anonyme refusé, autre utilisateur refusé, propriétaire accepté, admin accepté.
 - Logs : l'API construit elle-même la requête LogQL avec `namespace="tenant-<slug>"` et `app="<app>"`. Aucun fragment de requête ne vient du client.
@@ -54,6 +56,7 @@ Accepté explicitement : les sites des tenants partagent le domaine `mdlmr.fr` a
 | Clés Garage | `/khoster/garage/*` | api, worker, CNPG |
 | Token du rôle ArgoCD `khoster-tenants` | `/khoster/argocd/TOKEN` | worker |
 | Identité machine Infisical (écriture sur `/khoster/tenants`) | `/khoster/infisical/*` | api |
+| Login de pgAdmin (`PGADMIN_DEFAULT_EMAIL`, `PGADMIN_DEFAULT_PASSWORD`) | `/khoster/pgadmin/*` | pgAdmin |
 | PAT de pull GHCR | `/khoster/ghcr/PULL_TOKEN` | ClusterExternalSecret vers les namespaces tenants |
 | Secrets runtime des apps | `/khoster/tenants/<user>/<app>/<KEY>` | ExternalSecret dans `tenant-<user>` |
 
