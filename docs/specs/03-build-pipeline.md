@@ -42,7 +42,8 @@ khoster-builds/
 │   ├── static/Dockerfile        nginx-unprivileged, copie des fichiers
 │   ├── react/Dockerfile         build node, puis nginx-unprivileged (fallback SPA vers index.html)
 │   ├── nextjs/Dockerfile        build node, puis `next start` en uid 1000, port 8080
-│   └── nginx/default.conf       port 8080, pid et cache dans /tmp
+│   ├── node/build.mjs           étape de build react et nextjs : lit khoster.json, installe, build
+│   └── nginx/                   default.conf (static) et spa.conf (react) : port 8080, pid et cache dans /tmp
 └── tenants/
     └── alice/
         └── portfolio/
@@ -83,8 +84,8 @@ Le worker écrit le commit en remplaçant entièrement le dossier `tenants/alice
 - Étapes :
   1. Vérifier que la PR modifie un seul dossier `tenants/<tenant>/<app>/`, sinon échec.
   2. Lire `khoster.json`.
-  3. Build avec `docker/build-push-action`, le Dockerfile venant de `templates/<type>/` de la **branche `main`** (récupéré par un checkout séparé), jamais de la PR.
-  4. Passer `buildEnv` en build args.
+  3. Build avec `docker/build-push-action`, le Dockerfile venant de `templates/<type>/` de la **branche `main`** (récupéré par un checkout séparé), jamais de la PR. Contexte de build : le dossier de l'app ; `templates/` de `main` est passé en contexte nommé `templates`.
+  4. Variables de build : `node/build.mjs` lit `buildEnv` et `outputDir` dans `khoster.json`, dans le conteneur de build. Pas de build args, que le Dockerfile devrait déclarer un par un.
   5. Pousser l'image, écrire son digest dans `digest.txt` et le publier comme artefact `digest` du run.
 - Le build s'exécute avant la relecture humaine. Le code non relu ne tourne que sur un runner GitHub éphémère, qui n'a accès qu'au droit d'écrire dans GHCR.
 
