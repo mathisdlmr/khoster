@@ -1,0 +1,295 @@
+import type { Job } from 'bullmq';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { FakeGitHub } from '../../test/fake-github';
+import { FakeStorage } from '../../test/fake-storage';
+import { startPostgres } from '../../test/postgres';
+import { makeZip, type ZipEntry } from '../../test/zip';
+import type { Config } from '../config';
+import type { AppType, ReleaseStatus } from '../generated/prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { ReleasesProcessor } from './releases.processor';
+
+let prisma: PrismaService;
+let stop: () => Promise<void>;
+let seq = 0;
+
+beforeAll(async () => {
+  const pg = await startPostgres();
+  stop = pg.stop;
+  prisma = new PrismaService({ DATABASE_URL: pg.url } as Config);
+}, 120_000);
+afterAll(async () => {
+  await prisma.$disconnect();
+  await stop();
+});
+
+const config = { WEB_URL: 'https://khoster.example' } as Config;
+
+/** A tenant, its app and a release UPLOADED with `zip` in storage. */
+async function setup(
+  type: AppType,
+  zip: ZipEntry[],
+  options: { status?: ReleaseStatus; outputDir?: string } = {},
+) {
+  const github = new FakeGitHub();
+  const storage = new FakeStorage();
+  const processor = new ReleasesProcessor(prisma, github.asService(), storage.asService(), config);
+  const slug = `tenant${++seq}`;
+  const user = await prisma.user.create({
+    data: { email: `${slug}@example.com`, slug, displayName: 'Alice Doe', passwordHash: 'x' },
+  });
+  const app = await prisma.app.create({
+    data: {
+      ownerId: user.id,
+      slug: 'site',
+      name: 'Site',
+      type,
+      hostname: `site-${slug}.example`,
+      outputDir: options.outputDir,
+      envVars: { create: [{ key: 'VITE_API', scope: 'BUILD', value: 'https://api.example' }] },
+    },
+  });
+  const newRelease = async (
+    number: number,
+    entries: ZipEntry[],
+    status: ReleaseStatus = 'UPLOADED',
+  ) => {
+    const release = await prisma.release.create({
+      data: { appId: app.id, number, createdBy: user.id, status, archiveSize: 1 },
+    });
+    const archiveKey = `${release.id}.zip`;
+    await storage.objects.set(archiveKey, makeZip(entries));
+    await prisma.release.update({ where: { id: release.id }, data: { archiveKey } });
+    return release.id;
+  };
+  const releaseId = await newRelease(1, zip, options.status);
+  const run = (name: string, id = releaseId, attemptsMade = 0) =>
+    processor.process({
+      id: '1',
+      name,
+      data: { releaseId: id },
+      attemptsMade,
+      opts: { attempts: 3 },
+    } as Job);
+  const builds = github.repo(github.builds);
+  const folder = `tenants/${slug}/site`;
+  const release = (id = releaseId) =>
+    prisma.release.findUniqueOrThrow({
+      where: { id },
+      include: { events: { orderBy: { createdAt: 'asc' } } },
+    });
+  return { github, storage, builds, slug, folder, releaseId, run, release, newRelease, app };
+}
+
+const staticSite: ZipEntry[] = [
+  { name: 'site/index.html', data: '<h1>hi</h1>' },
+  { name: 'site/logo.png', data: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2, 3]) },
+  { name: 'site/.env', data: 'SECRET=1' },
+];
+
+describe('process-upload', () => {
+  it('pushes the cleaned project and khoster.json to a release branch and opens the PR', async () => {
+    const t = await setup('STATIC', staticSite);
+    await t.run('process-upload');
+
+    const release = await t.release();
+    expect(release.status).toBe('BUILDING');
+    expect(release).toMatchObject({
+      branch: `release/${t.slug}/site/1`,
+      prNumber: 1,
+      archiveKey: null,
+    });
+    expect(release.removedFiles).toEqual([{ path: '.env', files: 1 }]);
+    expect(release.events.map((e) => e.toStatus)).toEqual(['VALIDATING', 'BUILDING']);
+    expect(release.events[1]!.message).toContain('déclare ces valeurs dans les variables');
+    expect(t.storage.objects.size).toBe(0);
+
+    const files = t.builds.files(`release/${t.slug}/site/1`);
+    expect([...files.keys()].sort()).toEqual([
+      `${t.folder}/index.html`,
+      `${t.folder}/khoster.json`,
+      `${t.folder}/logo.png`,
+    ]);
+    expect(JSON.parse(files.get(`${t.folder}/khoster.json`)!)).toEqual({
+      tenant: t.slug,
+      app: 'site',
+      type: 'static',
+      release: 1,
+      buildEnv: { VITE_API: 'https://api.example' },
+    });
+    // The binary goes as a blob, the text inline in the single createTree.
+    expect(t.github.calls.filter((c) => c.method === 'git.createBlob')).toHaveLength(1);
+    expect(t.github.calls.filter((c) => c.method === 'git.createTree')).toHaveLength(1);
+    const pr = t.builds.pulls[0]!;
+    expect(pr).toMatchObject({ title: `${t.slug}/site : release 1`, state: 'open' });
+    expect(pr.body).toContain('https://khoster.example/apps/');
+    expect(pr.body).toContain(`déposée par \`${t.slug}\``);
+    expect(pr.body).not.toContain('Alice Doe'); // slugs only: no personal data in khoster-builds
+  });
+
+  it('ignores a khoster.json from the zip: the platform writes its own', async () => {
+    const t = await setup('STATIC', [
+      { name: 'index.html', data: 'x' },
+      { name: 'khoster.json', data: '{"type":"nextjs","release":999}' },
+    ]);
+    await t.run('process-upload');
+    const files = t.builds.files(`release/${t.slug}/site/1`);
+    expect(JSON.parse(files.get(`${t.folder}/khoster.json`)!)).toMatchObject({
+      type: 'static',
+      release: 1,
+    });
+    expect((await t.release()).removedFiles).toEqual([{ path: 'khoster.json', files: 1 }]);
+  });
+
+  it('writes the React output directory, react-scripts → build by default', async () => {
+    const t = await setup('REACT', [
+      {
+        name: 'package.json',
+        data: JSON.stringify({ scripts: { build: 'x' }, dependencies: { 'react-scripts': '5' } }),
+      },
+      { name: 'package-lock.json', data: '{}' },
+      { name: 'node_modules/a/i.js', data: 'x' },
+    ]);
+    await t.run('process-upload');
+    const files = t.builds.files(`release/${t.slug}/site/1`);
+    expect(JSON.parse(files.get(`${t.folder}/khoster.json`)!)).toMatchObject({
+      type: 'react',
+      outputDir: 'build',
+    });
+    expect([...files.keys()].some((p) => p.includes('node_modules'))).toBe(false);
+  });
+
+  it('replaces the folder entirely: files of the previous version are deleted in the PR', async () => {
+    const t = await setup('STATIC', [{ name: 'index.html', data: 'v2' }]);
+    t.builds.seedMain({
+      [`${t.folder}/index.html`]: 'v1',
+      [`${t.folder}/old.html`]: 'gone',
+      [`tenants/other/app/index.html`]: 'untouched',
+    });
+    await t.run('process-upload');
+    const files = t.builds.files(`release/${t.slug}/site/1`);
+    expect(files.get(`${t.folder}/index.html`)).toBe('v2');
+    expect(files.has(`${t.folder}/old.html`)).toBe(false);
+    expect(files.get('tenants/other/app/index.html')).toBe('untouched');
+  });
+
+  it('can be replayed: no second PR, nothing done once BUILDING', async () => {
+    const t = await setup('STATIC', staticSite);
+    await t.run('process-upload');
+    await t.run('process-upload');
+    expect(t.builds.pulls).toHaveLength(1);
+    expect((await t.release()).events).toHaveLength(2);
+  });
+
+  it('reuses the branch and the PR after a crash between the push and the transition', async () => {
+    const t = await setup('STATIC', staticSite);
+    await t.run('process-upload');
+    // As if the transaction had not happened: back to VALIDATING, zip still there.
+    const key = `${t.releaseId}.zip`;
+    t.storage.objects.set(key, makeZip(staticSite));
+    await prisma.release.update({
+      where: { id: t.releaseId },
+      data: { status: 'VALIDATING', archiveKey: key },
+    });
+    await t.run('process-upload');
+    expect(t.builds.pulls).toHaveLength(1);
+    expect((await t.release()).status).toBe('BUILDING');
+  });
+
+  it.each([
+    [
+      'zip-slip',
+      [
+        { name: 'index.html', data: 'x' },
+        { name: '../evil.sh', data: 'x' },
+      ],
+      /chemin interdit/,
+    ],
+    [
+      'symlink',
+      [
+        { name: 'index.html', data: 'x' },
+        { name: 'l', data: '/etc/passwd', symlink: true },
+      ],
+      /lien symbolique/,
+    ],
+    ['wrong type', [{ name: 'readme.md', data: 'x' }], /index.html/],
+  ] as [string, ZipEntry[], RegExp][])(
+    'marks a %s zip INVALID without touching GitHub',
+    async (_, zip, reason) => {
+      const t = await setup('STATIC', zip);
+      await t.run('process-upload');
+      const release = await t.release();
+      expect(release.status).toBe('INVALID');
+      expect(release.failureReason).toMatch(reason);
+      expect(release.archiveKey).toBeNull();
+      expect(t.storage.objects.size).toBe(0);
+      expect(t.github.calls).toEqual([]);
+    },
+  );
+
+  it('does nothing for a release cancelled before its turn', async () => {
+    const t = await setup('STATIC', staticSite, { status: 'CANCELLED' });
+    await t.run('process-upload');
+    expect((await t.release()).status).toBe('CANCELLED');
+    expect(t.github.calls).toEqual([]);
+  });
+
+  it('closes its own PR when the release is cancelled during the push', async () => {
+    const t = await setup('STATIC', staticSite);
+    const create = t.github.octokit.rest.pulls.create;
+    t.github.octokit.rest.pulls.create = (async (p: Parameters<typeof create>[0]) => {
+      await prisma.release.update({ where: { id: t.releaseId }, data: { status: 'CANCELLED' } });
+      return create(p);
+    }) as typeof create;
+    await t.run('process-upload');
+    expect(t.builds.pulls[0]).toMatchObject({
+      state: 'closed',
+      comments: ['Release annulée dans Khoster.'],
+    });
+    expect(t.builds.refs.has(`heads/release/${t.slug}/site/1`)).toBe(false);
+    expect(await t.release()).toMatchObject({ status: 'CANCELLED', prNumber: 1 });
+  });
+
+  it('marks the release INVALID with a platform error on the last failed attempt', async () => {
+    const t = await setup('STATIC', staticSite);
+    t.github.octokit.rest.git.getRef = (async () => {
+      throw Object.assign(new Error('Bad gateway'), { status: 502 });
+    }) as unknown as typeof t.github.octokit.rest.git.getRef;
+    await expect(t.run('process-upload', t.releaseId, 0)).rejects.toThrow('Bad gateway');
+    expect((await t.release()).status).toBe('VALIDATING');
+    await expect(t.run('process-upload', t.releaseId, 2)).rejects.toThrow('Bad gateway');
+    const release = await t.release();
+    expect(release.status).toBe('INVALID');
+    expect(release.failureReason).toMatch(/erreur de la plateforme/);
+  });
+});
+
+describe('close-release', () => {
+  it('closes the PR of a cancelled release, deletes its branch and its zip', async () => {
+    const t = await setup('STATIC', staticSite);
+    await t.run('process-upload');
+    await prisma.release.update({ where: { id: t.releaseId }, data: { status: 'CANCELLED' } });
+    await t.run('close-release');
+    await t.run('close-release'); // idempotent
+    expect(t.builds.pulls[0]).toMatchObject({
+      state: 'closed',
+      comments: ['Release annulée dans Khoster.'],
+    });
+    expect(t.builds.refs.has(`heads/release/${t.slug}/site/1`)).toBe(false);
+  });
+
+  it('deletes the zip of a release cancelled before validation', async () => {
+    const t = await setup('STATIC', staticSite, { status: 'CANCELLED' });
+    await t.run('close-release');
+    expect(t.storage.objects.size).toBe(0);
+    expect((await t.release()).archiveKey).toBeNull();
+  });
+
+  it('leaves a release that is not cancelled alone', async () => {
+    const t = await setup('STATIC', staticSite);
+    await t.run('process-upload');
+    await t.run('close-release');
+    expect(t.builds.pulls[0]!.state).toBe('open');
+  });
+});
