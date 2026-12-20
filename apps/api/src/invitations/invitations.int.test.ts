@@ -127,6 +127,8 @@ describe('registration', () => {
     }).expect(201);
     expect(authResponseSchema.parse(res.body).user).toMatchObject({ slug: 'erin', role: 'USER' });
     expect(String(res.headers['set-cookie'])).toContain('__Host-khoster_rt=');
+    // Its tenant (namespace tenant-erin) is requested from the gitops queue.
+    expect(t.tenantJobs).toContain(authResponseSchema.parse(res.body).user.id);
 
     const again = await register({
       token,

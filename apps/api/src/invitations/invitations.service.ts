@@ -8,6 +8,7 @@ import {
   ConflictException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
@@ -17,6 +18,7 @@ import { hashPassword } from '../auth/password';
 import { randomToken, sha256 } from '../auth/tokens';
 import { CONFIG, type Config } from '../config';
 import type { Invitation } from '../generated/prisma/client';
+import { GitopsService } from '../gitops/gitops.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { slugFromEmail, UsersService } from '../users/users.service';
@@ -48,7 +50,10 @@ export class InvitationsService {
     private readonly users: UsersService,
     private readonly auth: AuthService,
     @Inject(CONFIG) private readonly config: Config,
+    private readonly gitops: GitopsService,
   ) {}
+
+  private readonly logger = new Logger(InvitationsService.name);
 
   /** Inviting an address again revokes its previous pending invitation. */
   async create(email: string, admin: AuthUser, ip?: string): Promise<InvitationDto> {
@@ -166,6 +171,11 @@ export class InvitationsService {
       targetId: user.id,
       metadata: { invitationId: invitation.id },
       ip: ctx.ip,
+    });
+    // The account exists: a queue outage must not fail the registration. The tenant can be
+    // created later with the backfill-tenants CLI command.
+    await this.gitops.createTenant(user.id).catch((err: unknown) => {
+      this.logger.error({ err, userId: user.id }, 'Tenant job not queued, run backfill-tenants');
     });
     return this.auth.startSession(user, ctx);
   }
