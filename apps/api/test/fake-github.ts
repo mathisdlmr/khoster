@@ -78,6 +78,8 @@ export class FakeGitHub {
   readonly gitops: Repo = { owner: 'acme', repo: 'khoster-gitops' };
   readonly files = new Map<string, StoredFile>();
   readonly calls: { method: string; params: { [key: string]: unknown } }[] = [];
+  /** Build artifacts by run id: the zip holding digest.txt. */
+  readonly artifacts = new Map<number, Buffer>();
   private seq = 0;
   /** Git object ids, apart from the Contents API shas (sha1, sha2...) that tests assert. */
   private gitSeq = 0;
@@ -258,6 +260,20 @@ export class FakeGitHub {
           if (!pr) throw notFound();
           pr.state = p.state;
           return { data: pr };
+        },
+      },
+      actions: {
+        listWorkflowRunArtifacts: async (p: Repo & { run_id: number; name?: string }) => {
+          this.repo(p);
+          const found = this.artifacts.has(p.run_id);
+          return {
+            data: { artifacts: found ? [{ id: p.run_id, name: 'digest', expired: false }] : [] },
+          };
+        },
+        downloadArtifact: async (p: Repo & { artifact_id: number; archive_format: string }) => {
+          const zip = this.artifacts.get(p.artifact_id);
+          if (!zip) throw notFound();
+          return { data: zip.buffer.slice(zip.byteOffset, zip.byteOffset + zip.byteLength) };
         },
       },
       issues: {
