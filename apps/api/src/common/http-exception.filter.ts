@@ -39,7 +39,12 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
   catch(exception: unknown, host: ArgumentsHost) {
     const { status, body } = toErrorResponse(exception);
+    const fields = { status, code: body.error.code };
     if (status >= 500) this.logger.error(exception);
+    // 401 and 404 are routine (expired access token before a silent refresh, scanners): info,
+    // so that warn keeps meaning "worth a look" (403, 409, 429, validation...).
+    else if (status === 401 || status === 404) this.logger.log(fields, body.error.message);
+    else this.logger.warn(fields, body.error.message);
     host.switchToHttp().getResponse<JsonResponse>().status(status).json(body);
   }
 }
