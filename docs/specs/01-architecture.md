@@ -40,6 +40,7 @@ L'API ne touche jamais directement aux ressources des tenants. Elle écrit l'ét
 | `operator` | Go, kubebuilder / controller-runtime | Réconcilie `Tenant` et `App` en ressources Kubernetes, met à jour leur `.status` | 1 (leader election activée) |
 | `khoster-db` | PostgreSQL via CloudNativePG | Données métier | 1 instance en v1, backups barman vers Garage |
 | `redis` | Redis officiel | Files BullMQ, rate limiting du login | 1, AOF sur PVC Longhorn 1 Gi, `maxmemory-policy noeviction` (exigé par BullMQ) |
+| `pgadmin`, `redisinsight` | pgAdmin, RedisInsight | Interfaces d'admin de Postgres et Redis, derrière Cloudflare Access ([ADR 0015](../adr/0015-interfaces-admin-pgadmin-redisinsight.md)), désactivées par défaut | 1 |
 
 Le webhook GitHub est un module de l'API, pas un service séparé. Il n'y a pas de service de métriques dédié : l'API interroge Loki (et Prometheus en v2) en imposant le label du tenant.
 
