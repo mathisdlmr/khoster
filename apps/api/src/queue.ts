@@ -1,4 +1,6 @@
-import { BullModule } from '@nestjs/bullmq';
+import { BullModule, OnWorkerEvent, WorkerHost } from '@nestjs/bullmq';
+import { Logger } from '@nestjs/common';
+import type { Job } from 'bullmq';
 import { CONFIG, type Config } from './config';
 
 /** ioredis options from a redis:// or rediss:// URL (ioredis itself only takes options). */
@@ -18,3 +20,48 @@ export const queueModule = BullModule.forRootAsync({
   inject: [CONFIG],
   useFactory: (config: Config) => ({ connection: redisConnection(config.REDIS_URL) }),
 });
+
+/**
+ * Base of every BullMQ processor. BullMQ reports a failed job only through worker events: without
+ * these handlers, a job that throws (an SMTP timeout...) retries and dies without a single log line.
+ * Each attempt logs a warning, the last one an error naming the queue and the job.
+ */
+export abstract class LoggedWorkerHost extends WorkerHost {
+  protected readonly logger = new Logger(this.constructor.name);
+
+  /** Extra fields for the failure logs (never personal data such as a recipient). */
+  protected describe?(job: Job): Record<string, unknown>;
+
+  @OnWorkerEvent('failed')
+  onFailed(job: Job | undefined, err: Error) {
+    if (!job) return this.logger.error({ err }, 'Job failed (job data lost)');
+    const attempts = job.opts.attempts ?? 1;
+    const fields = {
+      queue: job.queueName,
+      job: job.name,
+      jobId: job.id,
+      attempt: job.attemptsMade,
+      attempts,
+      ...this.describe?.(job),
+      err,
+    };
+    const label = `${job.queueName}/${job.name} (job ${job.id})`;
+    if (job.attemptsMade >= attempts) {
+      this.logger.error(fields, `Job ${label} failed after ${attempts} attempts, giving up`);
+    } else {
+      this.logger.warn(fields, `Job ${label} failed, attempt ${job.attemptsMade}/${attempts}`);
+    }
+  }
+
+  /** The worker lost a job's lock (crash, blocked event loop): BullMQ hands it to another run. */
+  @OnWorkerEvent('stalled')
+  onStalled(jobId: string) {
+    this.logger.warn({ jobId }, `Job ${jobId} stalled, it will be retried`);
+  }
+
+  /** Worker-level errors, Redis connection included. */
+  @OnWorkerEvent('error')
+  onError(err: Error) {
+    this.logger.error({ err }, 'Worker error');
+  }
+}
