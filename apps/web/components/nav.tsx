@@ -21,7 +21,10 @@ export function Nav({ user, onLogout }: { user?: SessionUser; onLogout?: () => v
       <Logo />
       <nav aria-label="Navigation principale" className="ml-3 flex gap-0.5 max-[880px]:hidden">
         {items.map(({ href, label }) => {
-          const active = href === '/' ? pathname === '/' : pathname.startsWith(href);
+          const active =
+            href === '/'
+              ? pathname === '/' || pathname.startsWith('/apps')
+              : pathname.startsWith(href);
           return (
             <Link
               key={href}
