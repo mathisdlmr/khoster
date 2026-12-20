@@ -19,6 +19,20 @@ const envSchema = z.object({
   JWT_SECRET: z.string().min(32),
   /** Access token lifetime in seconds (15 min; shortened in end-to-end tests). */
   JWT_ACCESS_TTL: z.coerce.number().int().positive().default(900),
+  // GitHub App (Infisical /khoster/github/*). Optional so that dev runs without it: jobs that need
+  // GitHub then fail with a clear error. One installation covers khoster-builds and khoster-gitops.
+  GITHUB_APP_ID: z.string().optional(),
+  // Empty in .env.example: unset, not 0 (z.coerce turns "" into 0).
+  GITHUB_INSTALLATION_ID: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.coerce.number().int().positive().optional(),
+  ),
+  /** PEM. Literal "\n" sequences are accepted (single-line env files). */
+  GITHUB_PRIVATE_KEY: z.string().optional(),
+  GITHUB_WEBHOOK_SECRET: z.string().optional(),
+  GITHUB_OWNER: z.string().default('mathisdlmr'),
+  GITHUB_BUILDS_REPO: z.string().default('khoster-builds'),
+  GITHUB_GITOPS_REPO: z.string().default('khoster-gitops'),
   /** Read the cluster (Ingress hosts) before accepting a hostname. Off in dev and tests: no cluster. */
   CLUSTER_CHECKS: z.stringbool().default(true),
 });
