@@ -71,7 +71,7 @@ khoster-builds/
 | Élément | Format |
 |---|---|
 | Branche | `release/alice/portfolio/3` |
-| PR | « alice/portfolio : release 3 », corps : slug de l'auteur, type, fichiers retirés, lien vers l'app dans Khoster. Le repo est public : jamais de nom affiché ni d'email |
+| PR | « alice/portfolio : release 3 », corps : slug de l'auteur, type, fichiers retirés, lien vers l'app dans Khoster. Pas de nom affiché ni d'email : le code de `khoster-builds` passe par la CI et le repo pourrait devenir public |
 | Tag Git (posé à l'approbation) | `alice/portfolio/v3` |
 | Image | `ghcr.io/mathisdlmr/khoster-apps/alice-portfolio`, tags `v3` et `sha-<head>`, déployée par digest |
 
