@@ -23,6 +23,11 @@ import { PrismaService } from '../prisma/prisma.service';
 const include = {
   owner: { select: { id: true, slug: true } },
   envVars: { where: { scope: 'BUILD' as const }, orderBy: { key: 'asc' as const } },
+  releases: {
+    orderBy: { number: 'desc' as const },
+    take: 1,
+    select: { id: true, number: true, status: true, updatedAt: true },
+  },
 } satisfies Prisma.AppInclude;
 type AppRow = Prisma.AppGetPayload<{ include: typeof include }>;
 
@@ -38,6 +43,9 @@ export function toApp(app: AppRow): App {
     buildEnv: Object.fromEntries(app.envVars.map((v) => [v.key, v.value ?? ''])),
     owner: app.owner,
     currentReleaseId: app.currentReleaseId,
+    latestRelease: app.releases[0]
+      ? { ...app.releases[0], updatedAt: app.releases[0].updatedAt.toISOString() }
+      : null,
     createdAt: app.createdAt.toISOString(),
     updatedAt: app.updatedAt.toISOString(),
   };
