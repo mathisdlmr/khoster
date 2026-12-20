@@ -75,19 +75,20 @@ func TestDeploymentSecurity(t *testing.T) {
 	c := pod.Containers[0]
 
 	checks := map[string]bool{
-		"no service account token":    !*pod.AutomountServiceAccountToken,
-		"runAsNonRoot":                *pod.SecurityContext.RunAsNonRoot,
-		"seccomp RuntimeDefault":      pod.SecurityContext.SeccompProfile.Type == corev1.SeccompProfileTypeRuntimeDefault,
-		"no privilege escalation":     !*c.SecurityContext.AllowPrivilegeEscalation,
-		"read-only root filesystem":   *c.SecurityContext.ReadOnlyRootFilesystem,
-		"all capabilities dropped":    len(c.SecurityContext.Capabilities.Drop) == 1 && c.SecurityContext.Capabilities.Drop[0] == "ALL",
-		"no cpu limit":                c.Resources.Limits.Cpu().IsZero(),
-		"memory limit 256Mi":          c.Resources.Limits.Memory().String() == "256Mi",
-		"image from spec":             c.Image == "ghcr.io/example/alice-portfolio@sha256:abc",
-		"env from spec":               len(c.Env) == 1 && c.Env[0].Name == "SITE_NAME",
-		"zero-downtime rollout":       d.Spec.Strategy.RollingUpdate.MaxUnavailable.IntVal == 0,
-		"probes on the named port":    c.ReadinessProbe.HTTPGet.Port.StrVal == PortName && c.LivenessProbe.HTTPGet.Port.StrVal == PortName,
-		"single port 8080 named http": len(c.Ports) == 1 && c.Ports[0].ContainerPort == 8080 && c.Ports[0].Name == PortName,
+		"no service account token":     !*pod.AutomountServiceAccountToken,
+		"pulls with the tenant secret": len(pod.ImagePullSecrets) == 1 && pod.ImagePullSecrets[0].Name == PullSecretName,
+		"runAsNonRoot":                 *pod.SecurityContext.RunAsNonRoot,
+		"seccomp RuntimeDefault":       pod.SecurityContext.SeccompProfile.Type == corev1.SeccompProfileTypeRuntimeDefault,
+		"no privilege escalation":      !*c.SecurityContext.AllowPrivilegeEscalation,
+		"read-only root filesystem":    *c.SecurityContext.ReadOnlyRootFilesystem,
+		"all capabilities dropped":     len(c.SecurityContext.Capabilities.Drop) == 1 && c.SecurityContext.Capabilities.Drop[0] == "ALL",
+		"no cpu limit":                 c.Resources.Limits.Cpu().IsZero(),
+		"memory limit 256Mi":           c.Resources.Limits.Memory().String() == "256Mi",
+		"image from spec":              c.Image == "ghcr.io/example/alice-portfolio@sha256:abc",
+		"env from spec":                len(c.Env) == 1 && c.Env[0].Name == "SITE_NAME",
+		"zero-downtime rollout":        d.Spec.Strategy.RollingUpdate.MaxUnavailable.IntVal == 0,
+		"probes on the named port":     c.ReadinessProbe.HTTPGet.Port.StrVal == PortName && c.LivenessProbe.HTTPGet.Port.StrVal == PortName,
+		"single port 8080 named http":  len(c.Ports) == 1 && c.Ports[0].ContainerPort == 8080 && c.Ports[0].Name == PortName,
 	}
 	for k, v := range d.Spec.Selector.MatchLabels {
 		if d.Spec.Template.Labels[k] != v {

@@ -36,7 +36,7 @@ Ressources réconciliées, toutes avec une `ownerReference` vers le `Tenant` :
 
 Le ServiceAccount `default` du namespace n'est pas touché (il est créé par Kubernetes, sans le label `managed-by`) : c'est le pod de chaque App qui porte `automountServiceAccountToken: false`.
 
-Le pull secret GHCR (M4) n'est pas créé par l'opérateur : un `ClusterExternalSecret` du chart le place dans tout namespace portant le label `khoster.mdlmr.fr/tenant`.
+Le pull secret GHCR (M4) n'est pas créé par l'opérateur : un `ClusterExternalSecret` du chart le place dans tout namespace portant le label `khoster.mdlmr.fr/tenant`. Le Deployment de chaque App le référence (`imagePullSecrets: ghcr-pull-secret`) sans jamais le lire.
 
 ### Politique réseau d'un tenant
 

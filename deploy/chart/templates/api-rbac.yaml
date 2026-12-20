@@ -1,0 +1,35 @@
+# The API reads Ingress hosts before accepting an app hostname (docs/specs/01-architecture.md).
+# Read-only: the API never writes to the cluster.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: khoster-api
+  labels:
+    app.kubernetes.io/part-of: khoster
+automountServiceAccountToken: false # mounted by the api pod only
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: khoster-api
+  labels:
+    app.kubernetes.io/part-of: khoster
+rules:
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses]
+    verbs: [list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: khoster-api
+  labels:
+    app.kubernetes.io/part-of: khoster
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: khoster-api
+subjects:
+  - kind: ServiceAccount
+    name: khoster-api
+    namespace: {{ .Release.Namespace }}
