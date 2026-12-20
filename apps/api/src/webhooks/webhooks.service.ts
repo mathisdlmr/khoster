@@ -79,10 +79,17 @@ export class WebhooksService {
       return;
     }
     try {
-      await this.dispatch(delivery.event, delivery.payload);
+      const dropped = await this.dispatch(delivery.event, delivery.payload);
+      if (dropped) {
+        this.logger.warn(
+          { deliveryId: delivery.id, event: delivery.event, reason: dropped },
+          `Webhook dropped: ${dropped}`,
+        );
+      }
       await this.prisma.webhookDelivery.update({
         where: { id: record.id },
-        data: { processedAt: new Date(), error: null },
+        // A dropped delivery stays unprocessed: redelivered once the configuration is fixed, it runs.
+        data: dropped ? { error: dropped } : { processedAt: new Date(), error: null },
       });
     } catch (err) {
       this.logger.error(
@@ -97,17 +104,28 @@ export class WebhooksService {
     }
   }
 
-  private async dispatch(event: string, payload: unknown): Promise<void> {
+  /** Returns why an event that should concern Khoster was dropped, if it was. */
+  private async dispatch(event: string, payload: unknown): Promise<string | undefined> {
+    if (event === 'ping') return;
     const repo = (
       payload as { repository?: { full_name?: string } }
     ).repository?.full_name?.toLowerCase();
-    if (repo !== this.builds) return; // ping, other repos (khoster-gitops sends nothing we act on yet)
-    if (event === 'workflow_run') return this.onWorkflowRun(payload as WorkflowRunEvent);
-    if (event === 'pull_request') return this.onPullRequest(payload as PullRequestEvent);
+    if (event === 'workflow_run' || event === 'pull_request') {
+      // Misconfiguration (owner, repo name, App installed elsewhere): warned and replayable.
+      if (repo !== this.builds)
+        return `${event} from ${repo ?? 'no repository'}, expected ${this.builds}`;
+      if (event === 'workflow_run') return this.onWorkflowRun(payload as WorkflowRunEvent);
+      await this.onPullRequest(payload as PullRequestEvent);
+    }
   }
 
-  private async onWorkflowRun({ action, workflow_run: run }: WorkflowRunEvent): Promise<void> {
-    if (action !== 'completed' || run.path !== BUILD_WORKFLOW) return;
+  private async onWorkflowRun({
+    action,
+    workflow_run: run,
+  }: WorkflowRunEvent): Promise<string | undefined> {
+    if (action !== 'completed') return; // requested, in_progress
+    if (run.path !== BUILD_WORKFLOW)
+      return `workflow_run of ${run.path}, expected ${BUILD_WORKFLOW}`;
     // The head sha ties the run to the commit of the release: a run of an older push is ignored.
     const release = await this.prisma.release.findFirst({
       where: { branch: run.head_branch, headSha: run.head_sha },

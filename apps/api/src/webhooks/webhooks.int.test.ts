@@ -114,12 +114,28 @@ describe('signature', () => {
   });
 
   it('answers 204 to a ping and to events of other repos', async () => {
-    await send('ping', { zen: 'Keep it logically awesome.', repository: REPO }).expect(204);
+    await send('ping', { zen: 'Keep it logically awesome.', hook_id: 1 }).expect(204);
     const r = await release();
     await send('pull_request', { ...prClosed(r), repository: { full_name: 'evil/repo' } }).expect(
       204,
     );
     expect((await r.get()).status).toBe('BUILDING');
+  });
+
+  it('keeps a delivery for the wrong repo replayable once the configuration is fixed', async () => {
+    const r = await release();
+    const delivery = randomUUID();
+    const wrong = { ...prClosed(r), repository: { full_name: 'Acme/khoster-builds-dev' } };
+    await send('pull_request', wrong, { delivery }).expect(204);
+    expect(
+      await t.prisma.webhookDelivery.findUnique({ where: { deliveryId: delivery } }),
+    ).toMatchObject({
+      processedAt: null,
+      error: expect.stringContaining('expected acme/khoster-builds'),
+    });
+    // Redelivered (same id) with the expected repo: processed this time.
+    await send('pull_request', prClosed(r), { delivery }).expect(204);
+    expect((await r.get()).status).toBe('CANCELLED');
   });
 });
 
