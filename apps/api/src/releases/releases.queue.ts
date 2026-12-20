@@ -13,3 +13,9 @@ export const releaseJobOptions: JobsOptions = {
   removeOnComplete: true,
   removeOnFail: { age: 7 * 24 * 3600 },
 };
+
+/** record-build: the build succeeded, read the digest artifact of the run. */
+export interface RecordBuildJob extends ReleaseJob {
+  runId: number;
+  runUrl: string;
+}
