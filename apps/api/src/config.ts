@@ -33,6 +33,14 @@ const envSchema = z.object({
   GITHUB_OWNER: z.string().default('mathisdlmr'),
   GITHUB_BUILDS_REPO: z.string().default('khoster-builds'),
   GITHUB_GITOPS_REPO: z.string().default('khoster-gitops'),
+  // Garage (S3): uploaded zips, deleted once pushed to khoster-builds.
+  S3_ENDPOINT: z.url().default('http://localhost:3900'),
+  S3_REGION: z.string().default('garage'),
+  S3_ACCESS_KEY_ID: z.string().default(''),
+  S3_SECRET_ACCESS_KEY: z.string().default(''),
+  S3_UPLOADS_BUCKET: z.string().default('khoster-uploads'),
+  /** Worker scratch space for unzipped uploads (an emptyDir in the cluster). */
+  WORK_DIR: z.string().optional(),
   /** Read the cluster (Ingress hosts) before accepting a hostname. Off in dev and tests: no cluster. */
   CLUSTER_CHECKS: z.stringbool().default(true),
 });
