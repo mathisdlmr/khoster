@@ -44,6 +44,7 @@ Chaque décision prise pendant le cadrage a son fichier dans [adr/](adr/). Une s
 | [0012](adr/0012-deploiement-de-la-plateforme.md) | La plateforme est déployée par une Application du repo homelab |
 | [0013](adr/0013-garage-en-dev-local.md) | Garage plutôt que MinIO en dev local |
 | [0014](adr/0014-cookie-refresh-path.md) | Cookie de refresh `__Host-` en `Path=/` |
+| [0015](adr/0015-interfaces-admin-pgadmin-redisinsight.md) | pgAdmin et RedisInsight derrière Cloudflare Access |
 
 ## Capacité
 
