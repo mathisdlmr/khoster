@@ -1,0 +1,268 @@
+{{- if .Values.adminTools.enabled }}
+{{- $pgLabels := include "khoster.labels" (dict "name" "khoster-pgadmin" "version" (.Values.adminTools.pgadmin.image | splitList "@" | first | splitList ":" | last)) }}
+{{- $riLabels := include "khoster.labels" (dict "name" "khoster-redisinsight" "version" (.Values.adminTools.redisinsight.image | splitList "@" | first | splitList ":" | last)) }}
+# Admin UIs: pgAdmin (khoster-db) and RedisInsight (khoster-redis). Their only gate in front of
+# the Internet is Cloudflare Access (RedisInsight has no login), see docs/specs/05-security.md.
+# State lives in emptyDirs: connections come from this chart at each start, nothing to keep.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: khoster-pgadmin
+  labels:
+    app.kubernetes.io/part-of: khoster
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: infisical
+  target:
+    name: khoster-pgadmin
+    creationPolicy: Owner
+  data:
+    - secretKey: PGADMIN_DEFAULT_EMAIL
+      remoteRef:
+        key: /khoster/pgadmin/PGADMIN_DEFAULT_EMAIL
+    - secretKey: PGADMIN_DEFAULT_PASSWORD
+      remoteRef:
+        key: /khoster/pgadmin/PGADMIN_DEFAULT_PASSWORD
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: khoster-pgadmin-servers
+  labels:
+    {{- $pgLabels | nindent 4 }}
+data:
+  # PassFile is relative to the user's storage directory (pgAdmin server mode), see the command below.
+  servers.json: |
+    {"Servers": {"1": {
+      "Name": "khoster-db", "Group": "Khoster",
+      "Host": "khoster-db-rw", "Port": 5432, "MaintenanceDB": "app", "Username": "app",
+      "SSLMode": "require", "PassFile": "/pgpass"
+    }}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: khoster-pgadmin
+  labels:
+    {{- $pgLabels | nindent 4 }}
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: khoster-pgadmin
+  template:
+    metadata:
+      labels:
+        {{- $pgLabels | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 5050 # the image's pgadmin user
+        runAsGroup: 5050
+        fsGroup: 5050 # makes the pgpass Secret file readable
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: pgadmin
+          image: {{ .Values.adminTools.pgadmin.image }}
+          # libpq ignores a password file readable by others, and pgAdmin only reads one from the
+          # user's storage directory: copy the CNPG pgpass there (mode 600) before starting.
+          command:
+            - sh
+            - -c
+            - >-
+              d=/var/lib/pgadmin/storage/$(echo "$PGADMIN_DEFAULT_EMAIL" | tr @ _) &&
+              mkdir -p "$d" && install -m 600 /secrets/pgpass "$d/pgpass" &&
+              exec /entrypoint.sh
+          env:
+            - name: PGADMIN_LISTEN_PORT
+              value: "5050"
+            - name: PGADMIN_SERVER_JSON_FILE
+              value: /config/servers.json
+            - name: PGADMIN_DISABLE_POSTFIX
+              value: "true"
+            # The entrypoint writes this file at start: the default path is on the read-only rootfs.
+            - name: PGADMIN_CUSTOM_CONFIG_DISTRO_FILE
+              value: /var/lib/pgadmin/config_distro.py
+            - name: PGADMIN_CONFIG_UPGRADE_CHECK_ENABLED
+              value: "False"
+          envFrom:
+            - secretRef:
+                name: khoster-pgadmin
+          ports:
+            - name: http
+              containerPort: 5050
+          startupProbe:
+            httpGet:
+              path: /misc/ping
+              port: http
+            periodSeconds: 5
+            failureThreshold: 24 # first start creates its SQLite database
+          livenessProbe:
+            httpGet:
+              path: /misc/ping
+              port: http
+            periodSeconds: 30
+          resources:
+            {{- toYaml .Values.adminTools.pgadmin.resources | nindent 12 }}
+          securityContext:
+            {{- include "khoster.containerSecurityContext" . | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: data
+              mountPath: /var/lib/pgadmin
+            - name: servers
+              mountPath: /config
+              readOnly: true
+            - name: pgpass
+              mountPath: /secrets
+              readOnly: true
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: data
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: servers
+          configMap:
+            name: khoster-pgadmin-servers
+        - name: pgpass
+          secret:
+            secretName: khoster-db-app # written by CloudNativePG
+            defaultMode: 0440
+            items:
+              - key: pgpass
+                path: pgpass
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: khoster-pgadmin
+  labels:
+    {{- $pgLabels | nindent 4 }}
+spec:
+  selector:
+    app.kubernetes.io/name: khoster-pgadmin
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: khoster-redisinsight
+  labels:
+    {{- $riLabels | nindent 4 }}
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: khoster-redisinsight
+  template:
+    metadata:
+      labels:
+        {{- $riLabels | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        {{- include "khoster.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: redisinsight
+          image: {{ .Values.adminTools.redisinsight.image }}
+          env:
+            # Pre-set connection, added at start once the terms are accepted (analytics stay off).
+            - name: RI_REDIS_HOST
+              value: khoster-redis
+            - name: RI_REDIS_PORT
+              value: "6379"
+            - name: RI_REDIS_ALIAS
+              value: khoster-redis
+            - name: RI_ACCEPT_TERMS_AND_CONDITIONS
+              value: "true"
+          ports:
+            - name: http
+              containerPort: 5540
+          startupProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 24
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 30
+          resources:
+            {{- toYaml .Values.adminTools.redisinsight.resources | nindent 12 }}
+          securityContext:
+            {{- include "khoster.containerSecurityContext" . | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: data
+          emptyDir:
+            sizeLimit: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: khoster-redisinsight
+  labels:
+    {{- $riLabels | nindent 4 }}
+spec:
+  selector:
+    app.kubernetes.io/name: khoster-redisinsight
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: khoster-admin-tools
+  labels:
+    app.kubernetes.io/part-of: khoster
+  annotations:
+    traefik.ingress.kubernetes.io/router.tls: "true"
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: {{ .Values.adminTools.pgadmin.hostname }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: khoster-pgadmin
+                port:
+                  name: http
+    - host: {{ .Values.adminTools.redisinsight.hostname }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: khoster-redisinsight
+                port:
+                  name: http
+{{- end }}
