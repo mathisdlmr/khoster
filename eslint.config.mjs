@@ -9,6 +9,7 @@ export default tseslint.config(
       '**/next-env.d.ts',
       'apps/operator/**',
       'deploy/**',
+      'apps/api/test/fixtures/**',
     ],
   },
   ...tseslint.configs.recommended,

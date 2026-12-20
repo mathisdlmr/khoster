@@ -7,3 +7,4 @@ docs/
 .next/
 pnpm-lock.yaml
 *.md
+apps/api/test/fixtures/
