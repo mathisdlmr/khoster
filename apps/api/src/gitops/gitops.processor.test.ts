@@ -1,0 +1,59 @@
+import type { Job } from 'bullmq';
+import { describe, expect, it } from 'vitest';
+import { FakeGitHub } from '../../test/fake-github';
+import type { PrismaService } from '../prisma/prisma.service';
+import { GitopsProcessor } from './gitops.processor';
+
+function setup(users: Record<string, { slug: string; displayName: string }>) {
+  const github = new FakeGitHub();
+  const prisma = {
+    user: { findUnique: async ({ where }: { where: { id: string } }) => users[where.id] ?? null },
+  } as unknown as PrismaService;
+  const processor = new GitopsProcessor(prisma, github.asService());
+  const run = (userId: string) =>
+    processor.process({ id: '1', name: 'create-tenant', data: { userId } } as Job);
+  return { github, run, users };
+}
+
+describe('create-tenant', () => {
+  it('writes tenants/<slug>/tenant.yaml in the gitops repo', async () => {
+    const { github, run } = setup({ u1: { slug: 'alice', displayName: 'Alice' } });
+    await run('u1');
+    expect(github.read(github.gitops, 'tenants/alice/tenant.yaml')).toBe(
+      `apiVersion: khoster.mdlmr.fr/v1alpha1
+kind: Tenant
+metadata:
+  name: alice
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1" # the namespace must exist before the Apps
+spec:
+  displayName: "Alice"
+`,
+    );
+  });
+
+  it('does not commit again when the file is unchanged, updates it when it differs', async () => {
+    const { github, run, users } = setup({ u1: { slug: 'alice', displayName: 'Alice' } });
+    await run('u1');
+    await run('u1');
+    expect(github.calls).toHaveLength(1);
+    users.u1!.displayName = 'Alice Doe';
+    await run('u1');
+    expect(github.calls).toHaveLength(2);
+    expect(github.calls[1]!.params.sha).toBe('sha1');
+  });
+
+  it('keeps a hostile display name inside its YAML value', async () => {
+    const { github, run } = setup({ u1: { slug: 'eve', displayName: 'Eve"\nspec:\n  quota: {}' } });
+    await run('u1');
+    const yaml = github.read(github.gitops, 'tenants/eve/tenant.yaml')!;
+    expect(yaml).toContain('displayName: "Eve\\"\\nspec:\\n  quota: {}"');
+    expect(yaml.match(/^spec:/gm)).toHaveLength(1);
+  });
+
+  it('does nothing for a user that no longer exists', async () => {
+    const { github, run } = setup({});
+    await run('gone');
+    expect(github.calls).toHaveLength(0);
+  });
+});

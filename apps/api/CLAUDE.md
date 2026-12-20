@@ -9,7 +9,8 @@ pnpm --filter api dev        # build watch + api + worker (crée ../../.env depu
 pnpm --filter api test       # Vitest, unitaires + intégration (*.int.test.ts, Docker requis)
 pnpm --filter api typecheck
 pnpm --filter api build      # prisma generate + nest build → dist/
-pnpm --filter api cli create-admin --email <email> [--slug <slug>] [--name <nom>]   # premier admin, mot de passe affiché une fois
+pnpm --filter api cli create-admin --email <email> [--slug <slug>] [--name <nom>]   # premier admin, mot de passe affiché une fois, tenant mis en file
+pnpm --filter api cli backfill-tenants   # met en file le tenant de chaque compte (idempotent)
 pnpm --filter api prisma migrate dev --name <nom>   # nouvelle migration (Postgres du compose démarré)
 docker build -f apps/api/Dockerfile -t khoster-api:dev .   # image (depuis la racine) : api, worker, CLI et migrations
 ```
@@ -35,7 +36,9 @@ src/
   audit/             AuditService.log() (module global)
   apps/              apps : CRUD, propriétaire ou admin, limite de 4, hostname vérifié contre le cluster
   cluster/           ClusterService : lecture seule de l'API Kubernetes (ServiceAccount du pod), coupée par CLUSTER_CHECKS=false
-  queue.ts           connexion BullMQ (REDIS_URL)
+  queue.ts           connexion BullMQ (REDIS_URL), LoggedWorkerHost
+  github/            GitHubService : seul client GitHub (App khoster, token d'installation), timeout de 30 s par appel
+  gitops/            file `gitops` (concurrence 1) : tous les commits dans khoster-gitops ; job create-tenant
   notifications/     file `notifications` : NotificationsService (producteur, api) et processor send-email (worker)
   generated/prisma/  client Prisma généré (gitignoré)
 prisma/
@@ -43,6 +46,7 @@ prisma/
   migrations/        migrations SQL versionnées
 test/postgres.ts     Postgres 18 jetable (Testcontainers) avec les migrations appliquées
 test/app.ts          l'app complète sur Postgres + Redis jetables (startTestApp)
+test/fake-github.ts  faux GitHubService en mémoire (fichiers par repo, appels enregistrés)
   <domaine>/         un dossier par module : controller, service, *.test.ts à côté
 ```
 
@@ -73,6 +77,8 @@ test/app.ts          l'app complète sur Postgres + Redis jetables (startTestApp
 ## Files et emails
 
 - Un processor étend `LoggedWorkerHost` (`queue.ts`), pas `WorkerHost` : BullMQ ne signale un job en échec que par des événements du worker, sans eux une erreur ne laisse aucune trace. `describe(job)` ajoute des champs aux logs d'échec (jamais de donnée personnelle).
+- Tout commit dans `khoster-gitops` passe par la file `gitops` (`GitopsService` côté api et CLI). Le job relit l'état (base, fichier) au lieu de faire confiance à ses données, et n'écrit pas un fichier identique (`putFile`) : il peut être rejoué sans effet.
+- GitHub : `GitHubService.octokit`. Les paquets Octokit sont ESM seulement, chargés par `require()` (Node 22.12 minimum). Les tests remplacent le service par `FakeGitHub` ; y ajouter les appels Octokit qu'un nouveau code utilise.
 - Un email s'envoie toujours par la file : `notificationsService.sendEmail(to, 'invitation', props)` côté api, rendu et envoi SMTP par le worker. Jamais d'envoi direct depuis une requête HTTP.
 - Nouveau template : un composant dans `packages/emails/src/`, ajouté à `EmailTemplates` et `templates` de son `index.ts`. Les props passent par JSON (dates en ISO 8601).
 - Les données d'un job peuvent contenir un lien à usage unique : pas de destinataire ni de lien dans les logs, et les options de `notifications.queue.ts` purgent les jobs terminés.

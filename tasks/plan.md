@@ -36,7 +36,7 @@ Le déploiement (approbation, merge, commit de la CR `App`) est M5 : M4 s'arrêt
 
 - [x] 1. `feat(api): apps` : migration Prisma (`apps`, `env_vars`, `releases`, `release_events`, `webhook_deliveries`, voir `04-data-model.md`), CRUD des apps avec contrôle de propriété, validation du slug et du hostname, limite de 4 apps, schémas Zod dans `contracts`.
   Vérif : tests d'intégration, dont la matrice anonyme / autre utilisateur / propriétaire / admin, un hostname réservé ou déjà pris, la 5e app refusée.
-- [ ] 2. `feat(worker): tenant provisioning` : module GitHub (App, token d'installation, faux Octokit), file `gitops`, job `create-tenant` déclenché à l'inscription, CLI `backfill-tenants`.
+- [x] 2. `feat(worker): tenant provisioning` : module GitHub (App, token d'installation, faux Octokit), file `gitops`, job `create-tenant` déclenché à l'inscription, CLI `backfill-tenants`.
   Vérif : tests avec le faux Octokit (contenu du `tenant.yaml`, pas de commit si inchangé) ; en dev avec l'App `khoster-dev`, une inscription crée le fichier dans `khoster-gitops-dev`.
 - [ ] 3. Repo `khoster-builds` (clone local `~/Code/khoster/khoster-builds`, encore vide) : `templates/{static,react,nextjs}/Dockerfile`, `templates/nginx/default.conf`, `.github/workflows/build.yaml`, README. Bases épinglées par digest, label `org.opencontainers.image.source` sur les images. Trois petits projets d'exemple dans `apps/api/test/fixtures/sites/` (monorepo).
   Vérif : chaque exemple, construit en local avec son template, tourne avec le contexte de sécurité de l'opérateur (`docker run --read-only --cap-drop ALL --user <uid> --tmpfs` sur les répertoires de `02-operator.md`) et répond en 200 sur le port 8080. L'utilisateur pousse le repo.
