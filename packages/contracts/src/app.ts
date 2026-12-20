@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { releaseStatusSchema } from './release';
 
 // User-facing messages are in French: the web forms show them as is.
 
@@ -79,6 +80,15 @@ export const appSchema = z.object({
   buildEnv: z.record(z.string(), z.string()),
   owner: z.object({ id: z.uuid(), slug: z.string() }),
   currentReleaseId: z.uuid().nullable(),
+  /** The most recent release, whatever its status (app card, app page). */
+  latestRelease: z
+    .object({
+      id: z.uuid(),
+      number: z.number().int(),
+      status: releaseStatusSchema,
+      updatedAt: z.string(),
+    })
+    .nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

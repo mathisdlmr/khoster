@@ -1,4 +1,4 @@
-import { releaseDetailsSchema, releaseSchema, UPLOAD_LIMITS } from '@khoster/contracts';
+import { appSchema, releaseDetailsSchema, releaseSchema, UPLOAD_LIMITS } from '@khoster/contracts';
 import { getQueueToken } from '@nestjs/bullmq';
 import { hashPassword } from '../auth/password';
 import type { Queue } from 'bullmq';
@@ -100,6 +100,10 @@ describe('upload', () => {
       (await request(t.http).get(`/api/releases/${release.id}`).set(auth).expect(200)).body,
     );
     expect(details.events).toMatchObject([{ fromStatus: null, toStatus: 'UPLOADED' }]);
+    const app = appSchema.parse(
+      (await request(t.http).get(`/api/apps/${appId}`).set(auth).expect(200)).body,
+    );
+    expect(app.latestRelease).toMatchObject({ id: release.id, number: 1, status: 'UPLOADED' });
   });
 
   it('cancels the open release of the app and queues the closing of its PR', async () => {

@@ -46,7 +46,7 @@ Le déploiement (approbation, merge, commit de la CR `App`) est M5 : M4 s'arrêt
   Vérif : tests d'intégration avec des payloads signés et mal signés, rejoués, et la course merge / fermeture.
 - [x] 6. `feat(chart,operator): tenant images and cluster reads` : `imagePullSecrets` dans le builder Deployment de l'opérateur (+ `chart-sync`), `ClusterExternalSecret` du pull secret des tenants, ServiceAccount de l'API + ClusterRole en lecture sur `ingresses`, `ExternalSecret` des clés GitHub, `emptyDir` de travail du worker. Branche homelab : `external-secrets.io/ClusterExternalSecret` dans la whitelist de l'AppProject `khoster`, tags des images.
   Vérif : dry-run serveur sur le homelab ; `kubectl -n tenant-test get secret ghcr-pull-secret` après déploiement.
-- [ ] 7. `feat(web): apps` : cartes des apps (design system), formulaire de création (nom, type, `outputDir` pour React, variables de build), page d'une app avec zone de dépôt et timeline de la release (rafraîchie toutes les 5 s via TanStack Query).
+- [x] 7. `feat(web): apps` : cartes des apps (design system), formulaire de création (nom, type, `outputDir` pour React, variables de build), page d'une app avec zone de dépôt et timeline de la release (rafraîchie toutes les 5 s via TanStack Query).
   Vérif : tests Testing Library du formulaire (validation Zod partagée) ; comparaison à l'œil avec `docs/design/reference.html`.
 - [ ] 8. Vérification sur le cluster (avec l'utilisateur) : nouveau compte → `tenant-<slug>` apparaît ; zip React d'exemple → PR, image GHCR, release `AWAITING_APPROVAL` ; zip-slip → `INVALID`.
 
