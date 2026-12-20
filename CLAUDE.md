@@ -31,6 +31,7 @@ Avant une tâche, lire la spec qui la concerne (pas toutes). Les specs font foi 
 - Sous-agents : déléguer à un sous-agent les tâches unitaires et bien bornées (exploration large, revue, écriture de tests isolés) pour garder le contexte principal léger.
 - Une décision d'architecture nouvelle ou modifiée donne un nouvel ADR dans `docs/adr/`.
 - Toute logique non triviale (transition, validation, autorisation) arrive avec son test dans la même PR.
+- Un échec se journalise toujours, pas seulement le succès : `warn` s'il est attendu ou réessayé, `error` s'il est définitif, avec de quoi identifier l'opération (job, ressource, appel sortant). Tout appel réseau sortant a un timeout explicite. Détails par app dans leurs conventions.
 - Jamais de secret dans Git ni dans les logs. Le `.env` est gitignoré, `.env.example` liste toutes les variables avec des valeurs factices.
 
 ## Commandes
