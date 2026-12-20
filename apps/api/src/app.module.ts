@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
+import { AppsModule } from './apps/apps.module';
 import { AuditModule } from './audit/audit.service';
 import { AuthModule } from './auth/auth.module';
+import { ClusterModule } from './cluster/cluster.service';
 import { HttpExceptionFilter } from './common/http-exception.filter';
 import { ConfigModule } from './config';
 import { HealthController } from './health/health.controller';
@@ -23,6 +25,8 @@ import { UsersModule } from './users/users.module';
     AuthModule,
     UsersModule,
     InvitationsModule,
+    ClusterModule,
+    AppsModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_FILTER, useClass: HttpExceptionFilter }],
