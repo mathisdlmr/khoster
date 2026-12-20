@@ -22,7 +22,11 @@ const envSchema = z.object({
   // GitHub App (Infisical /khoster/github/*). Optional so that dev runs without it: jobs that need
   // GitHub then fail with a clear error. One installation covers khoster-builds and khoster-gitops.
   GITHUB_APP_ID: z.string().optional(),
-  GITHUB_INSTALLATION_ID: z.coerce.number().int().positive().optional(),
+  // Empty in .env.example: unset, not 0 (z.coerce turns "" into 0).
+  GITHUB_INSTALLATION_ID: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.coerce.number().int().positive().optional(),
+  ),
   /** PEM. Literal "\n" sequences are accepted (single-line env files). */
   GITHUB_PRIVATE_KEY: z.string().optional(),
   GITHUB_WEBHOOK_SECRET: z.string().optional(),
