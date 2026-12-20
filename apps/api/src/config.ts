@@ -19,6 +19,8 @@ const envSchema = z.object({
   JWT_SECRET: z.string().min(32),
   /** Access token lifetime in seconds (15 min; shortened in end-to-end tests). */
   JWT_ACCESS_TTL: z.coerce.number().int().positive().default(900),
+  /** Read the cluster (Ingress hosts) before accepting a hostname. Off in dev and tests: no cluster. */
+  CLUSTER_CHECKS: z.stringbool().default(true),
 });
 
 export type Config = z.infer<typeof envSchema>;
