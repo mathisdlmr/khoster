@@ -38,7 +38,7 @@ spec:
   retentionPolicy: {{ .Values.postgres.backup.retention | quote }}
   configuration:
     destinationPath: s3://{{ .Values.postgres.backup.bucket }}/
-    endpointURL: {{ .Values.postgres.backup.endpoint }}
+    endpointURL: {{ .Values.garage.endpoint }}
     s3AddressingStyle: path
     s3Credentials:
       accessKeyId:
