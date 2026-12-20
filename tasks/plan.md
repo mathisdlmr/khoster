@@ -34,7 +34,7 @@ Le déploiement (approbation, merge, commit de la CR `App`) est M5 : M4 s'arrêt
 
 ## Tâches
 
-- [ ] 1. `feat(api): apps` : migration Prisma (`apps`, `env_vars`, `releases`, `release_events`, `webhook_deliveries`, voir `04-data-model.md`), CRUD des apps avec contrôle de propriété, validation du slug et du hostname, limite de 4 apps, schémas Zod dans `contracts`.
+- [x] 1. `feat(api): apps` : migration Prisma (`apps`, `env_vars`, `releases`, `release_events`, `webhook_deliveries`, voir `04-data-model.md`), CRUD des apps avec contrôle de propriété, validation du slug et du hostname, limite de 4 apps, schémas Zod dans `contracts`.
   Vérif : tests d'intégration, dont la matrice anonyme / autre utilisateur / propriétaire / admin, un hostname réservé ou déjà pris, la 5e app refusée.
 - [ ] 2. `feat(worker): tenant provisioning` : module GitHub (App, token d'installation, faux Octokit), file `gitops`, job `create-tenant` déclenché à l'inscription, CLI `backfill-tenants`.
   Vérif : tests avec le faux Octokit (contenu du `tenant.yaml`, pas de commit si inchangé) ; en dev avec l'App `khoster-dev`, une inscription crée le fichier dans `khoster-gitops-dev`.

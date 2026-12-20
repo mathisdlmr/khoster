@@ -33,6 +33,8 @@ src/
   users/             UsersService (toSessionUser, createAdmin), admin : liste, désactivation
   invitations/       invitations (admin) et inscription par token (public)
   audit/             AuditService.log() (module global)
+  apps/              apps : CRUD, propriétaire ou admin, limite de 4, hostname vérifié contre le cluster
+  cluster/           ClusterService : lecture seule de l'API Kubernetes (ServiceAccount du pod), coupée par CLUSTER_CHECKS=false
   queue.ts           connexion BullMQ (REDIS_URL)
   notifications/     file `notifications` : NotificationsService (producteur, api) et processor send-email (worker)
   generated/prisma/  client Prisma généré (gitignoré)
@@ -52,7 +54,7 @@ test/app.ts          l'app complète sur Postgres + Redis jetables (startTestApp
 ## Auth
 
 - Toute route exige un access token (`JwtAuthGuard` global). Une route publique porte `@Public()` et doit figurer dans `05-security.md` ; aujourd'hui : health et health/ready (probes), login, refresh, logout, forgot-password, reset-password, invitation (détails), register.
-- `@Roles('ADMIN')` pour l'admin (`RolesGuard` global). La propriété d'une ressource (`ownerId === user.id`, sauf admin) se vérifie dans le service, avec `@CurrentUser()`.
+- `@Roles('ADMIN')` pour l'admin (`RolesGuard` global). La propriété d'une ressource (`ownerId === user.id`, sauf admin) se vérifie dans le service, avec `@CurrentUser()`. La ressource d'un autre utilisateur répond 404, pas 403 : son existence n'est pas révélée (`AppsService.findOwned`).
 - **Jamais de CORS sur l'API** : les sites des tenants sont same-site, l'absence d'en-têtes CORS est ce qui les empêche de lire une réponse d'auth (ADR 0014).
 - Les contrôleurs `@Controller('auth')` portent `@UseGuards(SameOriginGuard)` : `Sec-Fetch-Site` doit valoir `same-origin` (ou être absent). Toute nouvelle route qui lit le cookie de refresh ou ouvre une session doit l'avoir.
 - Refresh token : `__Host-khoster_rt`, `Path=/` (ADR 0014). Rotation à chaque refresh ; un token déjà tourné révoque toute la famille (`auth.service.ts`).
@@ -64,6 +66,7 @@ test/app.ts          l'app complète sur Postgres + Redis jetables (startTestApp
 
 - Prisma 7 : `prisma.config.ts` (charge `../../.env` si `DATABASE_URL` est absent), générateur `prisma-client` en `cjs`, adaptateur `@prisma/adapter-pg`. Importer depuis `../generated/prisma/client`, pas depuis `@prisma/client`.
 - `snake_case` en base via `@map`/`@@map`, `camelCase` côté TypeScript. Clés primaires `uuidv7()` natif : **Postgres 18 minimum**, y compris pour le Cluster CloudNativePG.
+- Index partiels : `@@unique([...], where: raw("..."))` (preview `partialIndexes`). Écrire le prédicat comme Postgres le normalise (`pg_indexes.indexdef`), sinon Prisma voit une dérive à chaque migration. Vérifier : `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` doit donner une migration vide.
 - Une extension ou du SQL que Prisma ne sait pas exprimer : `migrate dev --create-only`, éditer le SQL, puis `migrate dev`. Ensuite, `migrate dev --create-only` doit produire une migration vide (pas de dérive) ; la supprimer.
 - Test d'intégration : `startPostgres()` une fois par fichier dans un `beforeAll` (timeout 120 s), puis `new PrismaService({ DATABASE_URL: url } as Config)`.
 
