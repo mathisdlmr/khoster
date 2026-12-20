@@ -16,9 +16,14 @@ export class GitopsService {
   async createTenant(userId: string): Promise<void> {
     const data: CreateTenantJob = { userId };
     // A fixed id: one pending job per user, however often it is requested.
-    await this.queue.add('create-tenant', data, {
-      ...gitopsJobOptions,
-      jobId: `create-tenant-${userId}`,
-    });
+    const jobId = `create-tenant-${userId}`;
+    // A failed job is kept a week and would make add() a silent no-op: run it again instead.
+    const failed = await this.queue.getJob(jobId);
+    if (failed && (await failed.isFailed())) {
+      this.logger.log({ jobId, userId }, 'Retrying a failed create-tenant job');
+      await failed.retry();
+      return;
+    }
+    await this.queue.add('create-tenant', data, { ...gitopsJobOptions, jobId });
   }
 }
