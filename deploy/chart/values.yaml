@@ -84,5 +84,30 @@ postgres:
     endpoint: http://garage.infra.svc.cluster.local:3900
     bucket: khoster-pg
 
+# Admin UIs, behind Cloudflare Access (application "Homelab admin", hosts added by hand there).
+# The "khoster" slug is reserved, so no tenant can take a <app>-khoster.mdlmr.fr hostname.
+# Off by default: enable it in the homelab values only once both hosts are in Cloudflare Access
+# (RedisInsight has no login) and /khoster/pgadmin/* exists in Infisical.
+adminTools:
+  enabled: false
+  pgadmin:
+    hostname: pgadmin-khoster.mdlmr.fr
+    image: dpage/pgadmin4:9.20.0@sha256:be5b963a2c81bef2aef121e88d0258842b9594f096d83eb95ab6b11f071e1077
+    resources:
+      requests:
+        cpu: 10m
+        memory: 256Mi
+      limits:
+        memory: 512Mi
+  redisinsight:
+    hostname: redis-khoster.mdlmr.fr
+    image: redis/redisinsight:3.12.0@sha256:5a3015f1e220c8e3ffe9c4cab0677e118880a885ca584244fcc8c90a74b0e13f
+    resources:
+      requests:
+        cpu: 10m
+        memory: 128Mi
+      limits:
+        memory: 512Mi
+
 serviceMonitor:
   enabled: true
