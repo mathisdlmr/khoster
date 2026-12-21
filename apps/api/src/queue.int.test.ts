@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
 import type { Job, Queue } from 'bullmq';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { registry } from './metrics';
 import { LoggedWorkerHost, redisConnection } from './queue';
 
 @Processor('flaky')
@@ -62,4 +63,9 @@ it('logs every failed attempt, then an error naming the queue and job once retri
     }),
     expect.stringContaining('giving up'),
   );
+  const failures = await registry.getSingleMetricAsString('khoster_job_failures_total');
+  const series = (final: boolean) =>
+    `khoster_job_failures_total{queue="flaky",job="send-email",template="invitation",final="${final}"} 1`;
+  expect(failures).toContain(series(false));
+  expect(failures).toContain(series(true));
 });
