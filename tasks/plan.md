@@ -43,7 +43,7 @@ C'est la version de démonstration. Le rollback, les secrets et les logs sont en
 
 - [x] 1. `feat(api): approve and reject releases` : routes admin `POST /api/releases/:id/approve` et `/reject` (commentaire obligatoire, schémas Zod dans `contracts`), job `approve-release`, refus.
   Vérif : tests avec le faux Octokit (appels de merge, tag, fichier GitOps attendu) ; rejeu sur une PR déjà mergée et un tag existant ; matrice d'accès (seul l'admin approuve) ; course approbation / nouvel upload.
-- [ ] 2. `feat(worker): track deployments` : lecture de la CR `App`, client ArgoCD (refresh, appelé aussi par `approve-release`), job répétable `reconcile-releases`, transitions `LIVE` / `SUPERSEDED` / `DEPLOY_FAILED`, rattrapage des `BUILDING` et relance des `approve-release` en échec.
+- [x] 2. `feat(worker): track deployments` : lecture de la CR `App`, client ArgoCD (refresh, appelé aussi par `approve-release`), job répétable `reconcile-releases`, transitions `LIVE` / `SUPERSEDED` / `DEPLOY_FAILED`, rattrapage des `BUILDING` et relance des `approve-release` en échec.
   Vérif : tests table-driven de la décision à partir d'un statut d'App (prête, image ancienne, `RolloutFailed`, délai dépassé, CR absente) ; test d'intégration du passage `LIVE` avec la release précédente `SUPERSEDED`.
 - [ ] 3. `feat(api): runtime variables` : scope `RUNTIME` dans le CRUD des variables et dans la CR écrite par `approve-release`.
   Vérif : le fichier GitOps contient les variables `RUNTIME` et jamais les `BUILD` ; validation du nom (`^[A-Z_][A-Z0-9_]*$`, comme la CRD).
