@@ -29,6 +29,9 @@ Accepté explicitement : les sites des tenants partagent le domaine `mdlmr.fr` a
 - Logout : révocation de la famille courante. « Déconnecter toutes les sessions » révoque toutes les familles de l'utilisateur.
 - Désactiver un compte révoque ses refresh tokens ; l'access token expire dans les 15 min.
 - Rate limiting (Redis) : 5 tentatives de login par minute par IP et par email, 3 demandes de reset par heure par email. La réponse est identique, que l'email existe ou non.
+- Uploads : 20 par heure et par utilisateur, et au plus 300 fichiers binaires par release. Chaque fichier binaire coûte un appel `createBlob`, et le quota GitHub (environ 500 créations de contenu par heure) est partagé par tous les tenants.
+- Un compte désactivé ou supprimé garde son access token jusqu'à 15 min : il peut encore lire, mais toute requête qui écrit vérifie son statut en base et répond 401 `ACCOUNT_DISABLED`.
+- Le dashboard et l'API refusent d'être affichés dans un cadre (`X-Frame-Options: DENY`, `frame-ancestors 'none'`) : les sites des tenants sont same-site, un cadre porterait la session de l'admin (clickjacking).
 - IP client (clé du rate limiting, journal d'audit) : la requête passe par Cloudflare, cloudflared (pod) puis Traefik (pod). Traefik fait confiance au `X-Forwarded-For` venant du CIDR des pods (`forwardedHeaders.trustedIPs`, réglé côté homelab) et y ajoute l'IP de cloudflared ; l'API (`trust proxy` = `loopback, linklocal, uniquelocal`) retient le premier saut non privé en partant de la droite, donc l'IP ajoutée par Cloudflare. Une valeur forgée par le client reste à gauche et n'est pas lue. Seuls des pods peuvent écrire ces en-têtes, et ceux des tenants ne joignent pas Traefik directement (leur CiliumNetworkPolicy n'autorise que le monde et le DNS). Le cas est testé dans `health.controller.test.ts`.
 - Premier admin : commande CLI `pnpm --filter api cli create-admin --email ...`, lancée une fois à la main. Pas d'auto-inscription.
 
@@ -76,7 +79,8 @@ Les valeurs secrètes saisies par un utilisateur sont écrites dans le projet In
 
 - Renovate sur le monorepo, sans auto-merge, comme dans le homelab.
 - gitleaks en CI sur l'historique complet (même workflow que le homelab).
-- Images de la plateforme : bases officielles minimales (`node:<lts>-slim` ou distroless, `gcr.io/distroless/static` pour l'opérateur), utilisateur non-root, scan Trivy en CI (échec sur une vulnérabilité `CRITICAL` corrigeable).
+- Images de la plateforme : bases officielles minimales (`node:<lts>-slim` ou distroless, `gcr.io/distroless/static` pour l'opérateur), utilisateur non-root, sans npm à l'exécution. Trivy en CI : échec sur toute vulnérabilité `HIGH` ou `CRITICAL` corrigeable d'une image, et sur toute erreur de configuration `HIGH` ou `CRITICAL` des charts. Les exceptions acceptées sont dans `.trivyignore.yaml`, chacune avec sa raison.
+- Actions GitHub épinglées par SHA, workflow en lecture seule par défaut (un job qui écrit le déclare).
 - Les images des tenants utilisent des bases épinglées par digest dans `templates/`, mises à jour par Renovate dans `khoster-builds`.
 
 ## Signalement d'incident
