@@ -38,9 +38,9 @@ src/
   cluster/           ClusterService : lecture seule de l'API Kubernetes (ServiceAccount du pod), coupée par CLUSTER_CHECKS=false
   queue.ts           connexion BullMQ (REDIS_URL), LoggedWorkerHost
   github/            GitHubService : seul client GitHub (App khoster, token d'installation), timeout de 30 s par appel
-  gitops/            file `gitops` (concurrence 1) : tous les commits dans khoster-gitops ; job create-tenant
+  gitops/            file `gitops` (concurrence 1) : tous les commits dans khoster-gitops ; jobs create-tenant et approve-release (merge, tag, CR `App`)
   storage/           StorageService : zips déposés dans Garage (S3), seul client S3
-  releases/          upload (flux vers Garage), table de transitions, file `releases` : process-upload (validation, PR) et close-release
+  releases/          upload (flux vers Garage), approbation et refus (admin), table de transitions, file `releases` : process-upload (validation, PR) et close-release (PR d'une release annulée ou refusée)
   webhooks/          POST /api/webhooks/github : signature HMAC sur le corps brut, dédoublonnage par X-GitHub-Delivery
   notifications/     file `notifications` : NotificationsService (producteur, api) et processor send-email (worker)
   generated/prisma/  client Prisma généré (gitignoré)
@@ -87,6 +87,8 @@ test/fixtures/sites/ un site d'exemple par type (static, react, nextjs), constru
 - GitHub : `GitHubService.octokit`. Les paquets Octokit sont ESM seulement, chargés par `require()` (Node 22.12 minimum). Les tests remplacent le service par `FakeGitHub` ; y ajouter les appels Octokit qu'un nouveau code utilise.
 - Un statut de release ne change que par `transition()` (`releases/transitions.ts`) : conditionnelle au statut lu, elle écrit l'événement de timeline dans la même transaction et lève `TransitionConflict` si un autre acteur est passé avant (annulation pendant un job). Nouvelle transition : l'ajouter à `TRANSITIONS` et au tableau du test.
 - Une seule release ouverte par app (index partiel) : l'upload verrouille la ligne de l'app (`FOR UPDATE`), annule la release ouverte et crée la suivante dans la même transaction.
+- Approbation : `AWAITING_APPROVAL → APPROVED` dans la requête, le job `approve-release` ne fait que `APPROVED → DEPLOYING`. Il merge avec `sha: headSha` (jamais un commit poussé après le build) et accepte une PR déjà mergée au même commit (rejeu, merge à la main).
+- Un job à id fixe (`create-tenant-<user>`, `approve-release-<release>`) passe par `addOnce` de `GitopsService` : un job en échec est gardé une semaine et bloquerait silencieusement un nouvel `add()`, il est relancé à la place.
 - `process-upload` relit le statut avant d'agir et peut être rejoué : la branche est déplacée (`force`) et la PR ouverte réutilisée. Un zip refusé (`InvalidUpload`, message en français montré tel quel) donne `INVALID` sans erreur de job ; une erreur de plateforme est réessayée, puis `INVALID` à la dernière tentative.
 - Garage : `forcePathStyle` et checksums `WHEN_REQUIRED`. Avec les valeurs par défaut du SDK, tout téléchargement d'un objet multipart échoue (CRC32 de l'objet entier contre checksum par parties).
 - Pas de donnée personnelle dans khoster-builds (lu par la CI, peut devenir public) : ni nom affiché ni email dans un commit, une PR ou un commentaire, seulement les slugs.

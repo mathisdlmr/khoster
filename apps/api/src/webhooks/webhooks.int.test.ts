@@ -200,12 +200,13 @@ describe('pull_request closed', () => {
     expect(after.events[0]!.message).toBe('PR fermée sur GitHub.');
   });
 
-  it('ignores a merged PR and a release already approved or cancelled', async () => {
+  it('ignores a merged PR and a release already approved, rejected or cancelled', async () => {
     const merged = await release('AWAITING_APPROVAL');
     await send('pull_request', prClosed(merged, true)).expect(204);
     expect((await merged.get()).status).toBe('AWAITING_APPROVAL');
 
-    for (const status of ['APPROVED', 'DEPLOYING', 'CANCELLED'] as const) {
+    // REJECTED: close-release closes the PR, whose webhook follows.
+    for (const status of ['APPROVED', 'DEPLOYING', 'REJECTED', 'CANCELLED'] as const) {
       const r = await release(status);
       await send('pull_request', prClosed(r)).expect(204);
       expect((await r.get()).status).toBe(status);

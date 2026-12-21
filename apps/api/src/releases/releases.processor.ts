@@ -44,7 +44,7 @@ export class ReleasesProcessor extends LoggedWorkerHost {
 
   async process(job: Job): Promise<void> {
     const { releaseId } = job.data as ReleaseJob;
-    if (job.name === 'close-release') return this.cleanUpCancelled(releaseId);
+    if (job.name === 'close-release') return this.cleanUpClosed(releaseId);
     if (job.name === 'record-build') {
       try {
         return await this.recordBuild(job.data as RecordBuildJob);
@@ -259,13 +259,13 @@ export class ReleasesProcessor extends LoggedWorkerHost {
     }
   }
 
-  /** close-release: the zip and the PR of a cancelled release. Idempotent. */
-  private async cleanUpCancelled(releaseId: string): Promise<void> {
+  /** close-release: the zip and the PR of a cancelled or rejected release. Idempotent. */
+  private async cleanUpClosed(releaseId: string): Promise<void> {
     const release = await this.prisma.release.findUnique({ where: { id: releaseId } });
-    if (release?.status !== 'CANCELLED') {
+    if (release?.status !== 'CANCELLED' && release?.status !== 'REJECTED') {
       return void this.logger.warn(
         { releaseId, status: release?.status },
-        'close-release: not cancelled, skipped',
+        'close-release: neither cancelled nor rejected, skipped',
       );
     }
     if (release.archiveKey) {
@@ -278,7 +278,9 @@ export class ReleasesProcessor extends LoggedWorkerHost {
         this.github.builds,
         release.prNumber,
         release.branch,
-        CANCELLED_COMMENT,
+        release.status === 'REJECTED'
+          ? `Release refusée : ${release.reviewComment ?? ''}`
+          : CANCELLED_COMMENT,
       );
       this.logger.log({ releaseId, prNumber: release.prNumber }, `Closed PR #${release.prNumber}`);
     }

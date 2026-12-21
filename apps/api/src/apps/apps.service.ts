@@ -20,7 +20,7 @@ import { ClusterService } from '../cluster/cluster.service';
 import type { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
-const include = {
+export const appInclude = {
   owner: { select: { id: true, slug: true } },
   envVars: { where: { scope: 'BUILD' as const }, orderBy: { key: 'asc' as const } },
   releases: {
@@ -29,7 +29,7 @@ const include = {
     select: { id: true, number: true, status: true, updatedAt: true },
   },
 } satisfies Prisma.AppInclude;
-type AppRow = Prisma.AppGetPayload<{ include: typeof include }>;
+type AppRow = Prisma.AppGetPayload<{ include: typeof appInclude }>;
 
 export function toApp(app: AppRow): App {
   return {
@@ -68,7 +68,7 @@ export class AppsService {
   async list(user: AuthUser): Promise<App[]> {
     const apps = await this.prisma.app.findMany({
       where: { ownerId: user.id, deletedAt: null },
-      include,
+      include: appInclude,
       orderBy: { createdAt: 'asc' },
     });
     return apps.map(toApp);
@@ -76,7 +76,10 @@ export class AppsService {
 
   /** The app, if the user owns it or is admin. Another user's app is a 404: its existence is not revealed. */
   async findOwned(id: string, user: AuthUser): Promise<AppRow> {
-    const app = await this.prisma.app.findFirst({ where: { id, deletedAt: null }, include });
+    const app = await this.prisma.app.findFirst({
+      where: { id, deletedAt: null },
+      include: appInclude,
+    });
     if (!app || (app.ownerId !== user.id && user.role !== 'ADMIN')) throw notFound();
     return app;
   }
@@ -106,7 +109,7 @@ export class AppsService {
             outputDir: input.outputDir ?? null,
             envVars: { create: buildEnvRows(input.buildEnv) },
           },
-          include,
+          include: appInclude,
         });
       })
       .catch((error: unknown) => {
@@ -147,7 +150,7 @@ export class AppsService {
       return tx.app.update({
         where: { id },
         data: { name: input.name, outputDir: input.outputDir },
-        include,
+        include: appInclude,
       });
     });
     await this.audit.log({
