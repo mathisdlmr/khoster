@@ -16,7 +16,8 @@ spec:
       labels:
         {{- $labels | nindent 8 }}
     spec:
-      automountServiceAccountToken: false
+      serviceAccountName: khoster-api
+      automountServiceAccountToken: true # read-only App CRs (templates/api-rbac.yaml)
       enableServiceLinks: false
       securityContext:
         {{- include "khoster.podSecurityContext" . | nindent 8 }}
@@ -57,6 +58,15 @@ spec:
                   key: GITHUB_PRIVATE_KEY
             - name: WORK_DIR
               value: /work
+            - name: ARGOCD_URL
+              value: {{ .Values.argocd.url | quote }}
+            - name: ARGOCD_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: khoster-secrets
+                  key: ARGOCD_TOKEN
+                  # Without it the worker still runs: no refresh, ArgoCD syncs at its next poll.
+                  optional: true
           ports:
             - name: metrics # the worker's only port
               containerPort: 9464
