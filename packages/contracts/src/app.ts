@@ -136,3 +136,18 @@ export type PendingRelease = z.infer<typeof pendingReleaseSchema>;
 
 export const appHostname = (appSlug: string, userSlug: string) =>
   `${appSlug}-${userSlug}.${PLATFORM_DOMAIN}`;
+
+/** GET /api/apps/:id/logs: the most recent lines first, over a fixed window. */
+export const LOG_WINDOWS = ['15m', '1h', '6h', '24h'] as const;
+export const appLogsQuerySchema = z.object({
+  since: z.enum(LOG_WINDOWS).default('1h'),
+  limit: z.coerce.number().int().min(1).max(1000).default(200),
+});
+export type AppLogsQuery = z.infer<typeof appLogsQuerySchema>;
+
+export const logLineSchema = z.object({
+  at: z.string(),
+  pod: z.string(),
+  line: z.string(),
+});
+export type LogLine = z.infer<typeof logLineSchema>;
