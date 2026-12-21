@@ -58,20 +58,25 @@ export class GitopsProcessor extends LoggedWorkerHost {
       return;
     }
     const { prNumber, headSha, imageRef, imageDigest } = release;
-    if (!prNumber || !headSha || !imageRef || !imageDigest) {
-      throw new Error(`Release ${releaseId} is approved without a PR or an image`);
-    }
+    if (!imageRef || !imageDigest)
+      throw new Error(`Release ${releaseId} is approved without an image`);
     const tenant = release.app.owner.slug;
     const app = release.app.slug;
-    const tag = `${tenant}-${app}-r${release.number}`;
-
-    const mergeSha = await mergeRelease(this.github.octokit, this.github.builds, {
-      prNumber,
-      headSha,
-      branch: release.branch,
-      tag,
-      title: `${tenant}/${app}: release ${release.number}`,
-    });
+    const rollback = release.rollbackOf !== null;
+    // A rollback deploys an image already merged and tagged: it keeps the tag of its source.
+    let tag = release.gitTag;
+    let mergeSha: string | undefined;
+    if (!rollback) {
+      if (!prNumber || !headSha) throw new Error(`Release ${releaseId} is approved without a PR`);
+      tag = `${tenant}-${app}-r${release.number}`;
+      mergeSha = await mergeRelease(this.github.octokit, this.github.builds, {
+        prNumber,
+        headSha,
+        branch: release.branch,
+        tag,
+        title: `${tenant}/${app}: release ${release.number}`,
+      });
+    }
     const result = await putFile(
       this.github.octokit,
       this.github.gitops,
@@ -90,13 +95,15 @@ export class GitopsProcessor extends LoggedWorkerHost {
             ? Object.fromEntries(release.app.envVars.map((v) => [v.key, v.value ?? '']))
             : {},
       }),
-      `feat(apps): deploy ${tenant}/${app} release ${release.number}`,
+      rollback
+        ? `feat(apps): roll ${tenant}/${app} back with release ${release.number}`
+        : `feat(apps): deploy ${tenant}/${app} release ${release.number}`,
     );
     await this.argocd.refreshTenant(tenant);
     try {
       await this.prisma.$transaction((tx) =>
         transition(tx, releaseId, 'APPROVED', 'DEPLOYING', {
-          message: 'Validée, déploiement en cours.',
+          message: rollback ? 'Déploiement en cours.' : 'Validée, déploiement en cours.',
           data: { gitTag: tag },
         }),
       );
