@@ -169,3 +169,65 @@ export async function closeRelease(
       });
   }
 }
+
+export interface MergeRelease {
+  prNumber: number;
+  /** The commit that was built: GitHub refuses the merge if the branch moved since. */
+  headSha: string;
+  branch: string | null;
+  tag: string;
+  title: string;
+}
+
+/**
+ * Squash-merges the PR of an approved release, tags the merge commit and deletes the branch.
+ * Idempotent: a PR already merged (a replay, or merged by hand) goes on to the tag.
+ * Returns the merge commit.
+ */
+export async function mergeRelease(
+  octokit: Octokit,
+  repo: Repo,
+  input: MergeRelease,
+): Promise<string> {
+  const { data: pr } = await octokit.rest.pulls.get({ ...repo, pull_number: input.prNumber });
+  let sha: string;
+  if (pr.merged) {
+    // Merged with commits pushed after the build: the image would not match the merged code.
+    if (pr.head.sha !== input.headSha) {
+      throw new Error(
+        `PR #${input.prNumber} was merged at ${pr.head.sha}, not at the built commit ${input.headSha}`,
+      );
+    }
+    sha = pr.merge_commit_sha!;
+  } else {
+    if (pr.state !== 'open') throw new Error(`PR #${input.prNumber} is closed without merge`);
+    const { data } = await octokit.rest.pulls.merge({
+      ...repo,
+      pull_number: input.prNumber,
+      merge_method: 'squash',
+      sha: input.headSha,
+      commit_title: input.title,
+    });
+    sha = data.sha;
+  }
+
+  await octokit.rest.git
+    .createRef({ ...repo, ref: `refs/tags/${input.tag}`, sha })
+    .catch(async (error: { status?: number }) => {
+      if (error.status !== 422) throw error;
+      // Already there (a replay): fine if it points at this merge.
+      const { data } = await octokit.rest.git.getRef({ ...repo, ref: `tags/${input.tag}` });
+      if (data.object.sha !== sha) {
+        throw new Error(`Tag ${input.tag} exists on ${data.object.sha}, not on the merge ${sha}`);
+      }
+    });
+
+  if (input.branch) {
+    await octokit.rest.git
+      .deleteRef({ ...repo, ref: `heads/${input.branch}` })
+      .catch((error: { status?: number }) => {
+        if (error.status !== 422 && error.status !== 404) throw error; // already gone
+      });
+  }
+  return sha;
+}

@@ -7,6 +7,10 @@ export interface CreateTenantJob {
   userId: string;
 }
 
+export interface ApproveReleaseJob {
+  releaseId: string;
+}
+
 export const gitopsJobOptions: JobsOptions = {
   attempts: 5,
   backoff: { type: 'exponential', delay: 10_000 },
