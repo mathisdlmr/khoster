@@ -23,9 +23,13 @@ export class InfisicalService {
 
   constructor(@Inject(CONFIG) private readonly config: Config) {}
 
-  /** Off without INFISICAL_URL (dev, tests): secrets cannot be set. */
+  /** Off until fully configured (dev, tests, identity not created yet): secrets cannot be set. */
   get enabled(): boolean {
-    return Boolean(this.config.INFISICAL_URL);
+    const { INFISICAL_URL, INFISICAL_CLIENT_ID, INFISICAL_CLIENT_SECRET, INFISICAL_PROJECT_ID } =
+      this.config;
+    return Boolean(
+      INFISICAL_URL && INFISICAL_CLIENT_ID && INFISICAL_CLIENT_SECRET && INFISICAL_PROJECT_ID,
+    );
   }
 
   /** Creates or replaces a secret, creating the folders of the app first (ESO needs them). */

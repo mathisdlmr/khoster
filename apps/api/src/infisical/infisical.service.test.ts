@@ -44,6 +44,14 @@ function fakeInfisical(folders: Record<string, string[]>, status: Record<string,
 afterEach(() => vi.unstubAllGlobals());
 
 describe('InfisicalService', () => {
+  it('is off until fully configured', () => {
+    expect(new InfisicalService(config).enabled).toBe(true);
+    expect(new InfisicalService({ ...config, INFISICAL_PROJECT_ID: undefined }).enabled).toBe(
+      false,
+    );
+    expect(new InfisicalService({ ...config, INFISICAL_URL: undefined }).enabled).toBe(false);
+  });
+
   it('creates the missing folders, then upserts the secret in the app folder', async () => {
     const calls = fakeInfisical({ '/': ['alice'], '/alice': [] });
     await new InfisicalService(config).putSecret('alice', 'blog', 'TOKEN', 'v4lue');
