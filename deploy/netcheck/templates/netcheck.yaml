@@ -1,0 +1,99 @@
+{{- /* Workloads of the network isolation check, in the namespaces the operator builds for the
+       tenants netchecka and netcheckb (Tenant CRs of the platform chart, networkCheck.enabled).
+       PSS restricted and the tenant LimitRange apply, as for a site. */}}
+{{- $securityContext := dict "runAsNonRoot" true "runAsUser" 65534 "runAsGroup" 65534 "seccompProfile" (dict "type" "RuntimeDefault") }}
+{{- $containerSecurityContext := dict "allowPrivilegeEscalation" false "readOnlyRootFilesystem" true "capabilities" (dict "drop" (list "ALL")) }}
+{{- $resources := dict "requests" (dict "cpu" "10m" "memory" "16Mi") "limits" (dict "memory" "32Mi") }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: netcheck
+  namespace: tenant-netchecka
+data:
+  check.sh: |
+{{ .Files.Get "files/check.sh" | indent 4 }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: netcheck
+  namespace: tenant-netchecka
+spec:
+  schedule: {{ .Values.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 300
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext: {{- toYaml $securityContext | nindent 12 }}
+          containers:
+            - name: check
+              image: {{ .Values.image }}
+              command: ["sh", "/check/check.sh"]
+              env:
+                - name: HOST_IP
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: status.hostIP
+                - name: EXTRA_TARGETS
+                  value: {{ join " " .Values.extraTargets | quote }}
+              securityContext: {{- toYaml $containerSecurityContext | nindent 16 }}
+              resources: {{- toYaml $resources | nindent 16 }}
+              volumeMounts:
+                - name: check
+                  mountPath: /check
+          volumes:
+            - name: check
+              configMap:
+                name: netcheck
+---
+# The target of the cross-tenant probe: listens on the site port (8080), the one Traefik may reach.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: listener
+  namespace: tenant-netcheckb
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: netcheck-listener
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: netcheck-listener
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {{- toYaml $securityContext | nindent 8 }}
+      containers:
+        - name: listener
+          image: {{ .Values.image }}
+          command: ["sh", "-c", "while true; do nc -l -p 8080 -e echo ok; done"]
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe: # from the kubelet (host): allowed by tenant-isolation
+            tcpSocket:
+              port: http
+          securityContext: {{- toYaml $containerSecurityContext | nindent 12 }}
+          resources: {{- toYaml $resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: listener
+  namespace: tenant-netcheckb
+spec:
+  clusterIP: None # headless: the name resolves only while the listener is ready
+  selector:
+    app.kubernetes.io/name: netcheck-listener
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

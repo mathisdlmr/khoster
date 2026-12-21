@@ -1,0 +1,27 @@
+# Network isolation check (deploy/netcheck). Loaded only with networkCheck.enabled: without the
+# check, the missing CronJob would alert forever.
+groups:
+  - name: khoster.netcheck
+    rules:
+      - alert: KhosterNetworkIsolationBroken
+        # The latest run (by start time) failed: a forbidden target answered, or a control failed.
+        expr: |
+          max(kube_job_status_start_time{namespace="tenant-netchecka"}
+                * on (namespace, job_name) (kube_job_status_failed{namespace="tenant-netchecka"} > bool 0))
+            >= max(kube_job_status_start_time{namespace="tenant-netchecka"})
+        labels:
+          severity: critical
+        annotations:
+          summary: "Khoster : le test d'isolation réseau des tenants a échoué"
+          description: "Un tenant atteint une cible interdite, ou un contrôle du test a échoué. Les logs du dernier Job de tenant-netchecka (ou deploy/netcheck/run.sh) disent laquelle."
+
+      - alert: KhosterNetworkIsolationUnchecked
+        expr: |
+          time() - kube_cronjob_status_last_successful_time{namespace="tenant-netchecka", cronjob="netcheck"} > 26 * 3600
+          or absent(kube_cronjob_status_last_successful_time{namespace="tenant-netchecka", cronjob="netcheck"})
+        for: 2h
+        labels:
+          severity: warning
+        annotations:
+          summary: "Khoster : l'isolation réseau n'a pas été vérifiée depuis plus de 26 h"
+          description: "Le CronJob netcheck ne réussit plus ou ne tourne plus (Application khoster-netcheck non synchronisée, pod refusé, image absente)."
