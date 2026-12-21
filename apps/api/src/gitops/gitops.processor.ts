@@ -1,5 +1,6 @@
 import { Processor } from '@nestjs/bullmq';
 import type { Job } from 'bullmq';
+import { ArgoCdService } from '../argocd/argocd.service';
 import { GitHubService } from '../github/github.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { LoggedWorkerHost } from '../queue';
@@ -16,6 +17,7 @@ export class GitopsProcessor extends LoggedWorkerHost {
   constructor(
     private readonly prisma: PrismaService,
     private readonly github: GitHubService,
+    private readonly argocd: ArgoCdService,
   ) {
     super();
   }
@@ -33,8 +35,8 @@ export class GitopsProcessor extends LoggedWorkerHost {
 
   /**
    * APPROVED → DEPLOYING: squash merge and tag in khoster-builds, App CR in khoster-gitops.
-   * Every step can be replayed (spec 03, "Idempotence"). The ArgoCD refresh comes with the
-   * deployment tracking.
+   * Every step can be replayed (spec 03, "Idempotence"). reconcile-releases then follows the
+   * rollout to LIVE or DEPLOY_FAILED.
    */
   private async approveRelease({ releaseId }: ApproveReleaseJob): Promise<void> {
     const release = await this.prisma.release.findUnique({
@@ -78,6 +80,7 @@ export class GitopsProcessor extends LoggedWorkerHost {
       }),
       `feat(apps): deploy ${tenant}/${app} release ${release.number}`,
     );
+    await this.argocd.refreshTenant(tenant);
     try {
       await this.prisma.$transaction((tx) =>
         transition(tx, releaseId, 'APPROVED', 'DEPLOYING', {
