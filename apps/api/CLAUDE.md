@@ -20,6 +20,7 @@ docker build -f apps/api/Dockerfile -t khoster-api:dev .   # image (depuis la ra
 ```
 src/
   main.ts            point d'entrée API
+  tracing.ts         OpenTelemetry, importé en premier par main.ts et worker.ts (coupé si OTEL_EXPORTER_OTLP_ENDPOINT est vide)
   app.setup.ts       préfixe /api et trust proxy, partagés par main.ts et les tests
   cli.ts             commandes d'admin (create-admin)
   worker.ts          point d'entrée worker
@@ -114,6 +115,9 @@ Une image pour tout, seule la commande change : `node dist/main.js` (api), `node
 - Tester une modification de l'image comme en prod : `docker run --network host --read-only --cap-drop ALL --user 1000:1000 --tmpfs /tmp --env-file .env.example khoster-api:dev`.
 
 ## Pièges
+
+- Nest 12 et son Express sont des modules ES : les hooks `require` d'OpenTelemetry ne les voient pas, d'où l'absence des instrumentations Express et Nest (le span HTTP prend le motif de route dans `applyCustomAttributesOnSpan`). Une nouvelle instrumentation ne vaut que pour un paquet CommonJS (pg, ioredis, pino) ou un module de Node (http, fetch).
+- Les spans Redis n'enregistrent que la commande : les clés du rate limiting contiennent emails et IP.
 
 - Vitest passe par `unplugin-swc` (`vitest.config.ts`) : esbuild n'émet pas les métadonnées de décorateurs, sans quoi l'injection de dépendances Nest reçoit `undefined`.
 - `@khoster/contracts` est consommé compilé (`dist/`). Après un changement de schéma : `pnpm --filter @khoster/contracts build`, puis relancer `pnpm dev`.
