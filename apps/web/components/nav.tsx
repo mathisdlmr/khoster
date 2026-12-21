@@ -12,6 +12,7 @@ const links = [{ href: '/', label: 'Mes apps' }];
 const adminLinks = [
   { href: '/admin/releases', label: 'Relecture' },
   { href: '/admin/users', label: 'Utilisateurs' },
+  { href: '/admin/audit', label: 'Journal' },
 ];
 
 /** Floating pill nav (07-design-system.md). Links and the search label hide below 880 px. */
