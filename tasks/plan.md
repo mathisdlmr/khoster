@@ -1,62 +1,64 @@
-# Plan : M4 de l'upload au build
+# Plan : M5 de l'approbation au site en ligne
 
-Source : `docs/specs/08-roadmap.md` (M4), `03-build-pipeline.md` (la lire en entier), `04-data-model.md`, `05-security.md` (webhook, zips), `02-operator.md`. Les plans précédents sont dans `tasks/archive/`.
+Source : `docs/specs/08-roadmap.md` (M5), `03-build-pipeline.md` (« Approbation et refus », « Cycle de vie d'une release »), `01-architecture.md` (parcours d'une release, flux réseau), `02-operator.md` (statut des CRs), `00-prd.md` (notifications). Les plans précédents sont dans `tasks/archive/`.
 
 Fini quand :
-- la création d'un compte fait apparaître le namespace `tenant-<slug>` sans action manuelle ;
-- un zip React passe de l'upload à `AWAITING_APPROVAL`, avec une PR dans `khoster-builds` et une image dans GHCR ;
-- un zip piégé (zip-slip) finit en `INVALID` avec un motif lisible.
+- une release passe de `AWAITING_APPROVAL` à `LIVE` depuis l'UI, sans `kubectl`, en moins de 2 minutes, et l'utilisateur reçoit l'email ;
+- un refus finit en `REJECTED` et un déploiement cassé en `DEPLOY_FAILED`, chacun avec son email.
 
-Le déploiement (approbation, merge, commit de la CR `App`) est M5 : M4 s'arrête à `AWAITING_APPROVAL`.
+C'est la version de démonstration. Le rollback, les secrets et les logs sont en M6.
 
 ## Prérequis utilisateur
 
-- Bloc 5 du TODO : GitHub App `khoster` (installée sur `khoster-builds` et `khoster-gitops`, clés dans Infisical `/khoster/github/*`) et l'App de dev `khoster-dev` sur `khoster-builds-dev` / `khoster-gitops-dev` avec un webhook smee.io. Nécessaire avant la tâche 2.
-- Le PAT `read:packages` existe déjà (`/khoster/ghcr/PULL_TOKEN`, utilisé par la plateforme depuis M3) : il sert aussi au pull des images des tenants.
+- Bloc 6 du TODO, étape 1 : générer le token du rôle ArgoCD, après le merge de la PR homelab de la tâche 5 et avant la tâche 7.
 
 ## Décisions
 
-- Un seul client GitHub (`src/github/`) : Octokit + `@octokit/auth-app`, token d'installation mis en cache jusqu'à son expiration. Les tests n'appellent jamais GitHub : faux Octokit en mémoire (règle du projet), qui enregistre les appels.
-- Tous les commits dans `khoster-gitops` passent par la file BullMQ `gitops`, concurrence 1 (spec 01, « Écritures concurrentes »). Un commit dont le contenu est identique au fichier existant n'est pas recréé.
-- Push du code d'un utilisateur dans `khoster-builds` : API Git Data, en une seule création de tree.
-  - `base_tree` = tree de `main` ; les fichiers de l'ancienne version du dossier `tenants/<u>/<a>/` absents de la nouvelle sont supprimés par des entrées `sha: null`.
-  - Les fichiers texte UTF-8 de moins de 100 Ko passent en `content` dans le tree, sans appel `createBlob` : sinon un projet de quelques milliers de fichiers épuise les 5000 requêtes/heure du token d'installation. Les binaires passent par `createBlob`.
-  - Si cette approche bute (taille de la requête, limites), écrire un ADR avant de changer de méthode.
-- Upload : flux multipart lu avec busboy et envoyé tel quel vers Garage (`@aws-sdk/lib-storage`), jamais gardé en mémoire ni sur le disque de l'API. Pas de `FileInterceptor` multer.
-- Décompression : `yauzl` (lecture entrée par entrée, attributs externes pour détecter les liens symboliques), en comptant les octets réellement écrits. Répertoire de travail du worker sur un `emptyDir` dédié (`sizeLimit` 512 Mi).
-- Machine à états des releases : une table de transitions dans le code (`releases/transitions.ts`), seule porte d'entrée pour changer un statut, qui écrit aussi la ligne `release_events`. Testée unitairement transition par transition.
-- Vérification du hostname : liste de noms réservés dans `packages/contracts` + hosts des Ingress existants du cluster, lus par l'API (ClusterRole en lecture seule sur `ingresses`). Désactivable en dev (`CLUSTER_CHECKS=false`).
-- Limite de 4 apps par utilisateur (PRD), vérifiée côté API.
-- Tenants : job `create-tenant` à l'inscription, et commande CLI `backfill-tenants` pour les comptes créés avant M4 (dont l'admin). Le `tenant.yaml` reprend le format de `khoster-gitops/tenants/test/tenant.yaml` (annotation de sync wave `-1`).
-- Pull des images des tenants : `ClusterExternalSecret` (chart) qui crée `ghcr-pull-secret` dans tout namespace portant le label `khoster.mdlmr.fr/tenant`, même modèle que `templates/image-pull-external-secret.yaml`. L'opérateur ajoute `imagePullSecrets` aux Deployments des Apps.
-- Variables de build seulement en M4 (scope `BUILD`, en clair, écrites dans `khoster.json`). Les variables runtime arrivent avec le déploiement (M5), les secrets en M6.
-- Pas encore d'emails ni de job `reconcile-releases` : M5.
+- Refresh ArgoCD par l'API ArgoCD, avec un rôle dédié (choix de l'utilisateur : pas de droit `patch` sur les Applications du namespace `argocd`).
+  - Rôle `khoster-worker` dans l'AppProject `khoster-tenants`, policy `p, proj:khoster-tenants:khoster-worker, applications, get, khoster-tenants/*, allow`. Il ne voit que les Applications `tenant-*`.
+  - Le refresh est un `GET /api/v1/applications/tenant-<slug>?refresh=normal` sur `argocd-server.argocd.svc` : `get` suffit. La spec prévoyait `get` et `sync`, on ne donne que `get`.
+  - Token dans Infisical `/khoster/argocd/TOKEN`, lu par le worker via `khoster-secrets` (`ARGOCD_TOKEN`). Désactivable en dev et dans les tests (`ARGOCD_URL` vide : pas d'appel).
+  - Application absente (404, tenant tout neuf) : warning journalisé, le job continue ; l'ApplicationSet la créera et la synchronisera à son passage suivant.
+- Pas de watch dans l'API (écart à la spec 01). Le job répétable `reconcile-releases` du worker, toutes les 15 s, suit les déploiements et rattrape les webhooks perdus :
+  - `DEPLOYING` : lit la CR `App`. Condition `Ready` vraie et `status.observedImage` égale à l'image de la release → `LIVE`. Raison `RolloutFailed`, ou plus de 10 min en `DEPLOYING` → `DEPLOY_FAILED` avec le motif.
+  - `BUILDING` depuis plus de 15 min : interroge le run GitHub Actions de la PR et applique le même traitement que le webhook (fonction partagée, pas de copie).
+  - Un seul mécanisme, sans connexion longue à maintenir ni à relancer ; 15 s reste très en dessous des 2 min du PRD.
+- Lecture des CRs : le worker monte le ServiceAccount `khoster-api` (lecture seule), dont le ClusterRole gagne `get` et `list` sur `apps.khoster.mdlmr.fr`. `ClusterService` (déjà là) gagne la lecture d'une `App`.
+- `LIVE` dans une seule transaction : la release `LIVE` précédente passe à `SUPERSEDED`, `apps.current_release_id` pointe sur la nouvelle.
+- `approve-release` (file `gitops`, concurrence 1), idempotent à chaque étape (spec 03) :
+  1. merge squash de la PR (déjà mergée : on continue) ;
+  2. tag Git `<user>-<app>-r<n>` sur `khoster-builds` (déjà présent : on continue) ;
+  3. écriture de `tenants/<user>/apps/<app>.yaml` dans `khoster-gitops`, au format de `khoster-gitops/tenants/test/apps/hello.yaml` : image épinglée par digest, `release`, hostname, variables `RUNTIME` (pas de commit si contenu identique) ;
+  4. refresh ArgoCD ;
+  5. `APPROVED` puis `DEPLOYING`.
+- Refus : commentaire obligatoire, posté sur la PR qui est fermée, release `REJECTED`. Le webhook `pull_request` fermée qui suit est déjà ignoré pour une release au-delà d'`AWAITING_APPROVAL` (M4) : le vérifier pour `REJECTED`.
+- Variables `RUNTIME` en clair dans la CR `App` (`spec.env`). Les secrets restent en M6 (ADR 0009).
+- Emails (PRD) : release à valider (à l'admin), release en ligne, refusée avec le motif, build en échec avec le lien du run, déploiement en échec. Templates dans `packages/emails`, sur le modèle de `invitation.tsx`, envoyés par la file de notifications existante.
+- Specs à corriger dans la même PR que le code concerné : `01-architecture.md` (parcours étape 6 et flux « api → Kubernetes » : plus de watch ; flux « worker → ArgoCD » : `get` seul), `03-build-pipeline.md` (`reconcile-releases` toutes les 15 s), `05-security.md` si la ligne du token change.
 
 ## Tâches
 
-- [x] 1. `feat(api): apps` : migration Prisma (`apps`, `env_vars`, `releases`, `release_events`, `webhook_deliveries`, voir `04-data-model.md`), CRUD des apps avec contrôle de propriété, validation du slug et du hostname, limite de 4 apps, schémas Zod dans `contracts`.
-  Vérif : tests d'intégration, dont la matrice anonyme / autre utilisateur / propriétaire / admin, un hostname réservé ou déjà pris, la 5e app refusée.
-- [x] 2. `feat(worker): tenant provisioning` : module GitHub (App, token d'installation, faux Octokit), file `gitops`, job `create-tenant` déclenché à l'inscription, CLI `backfill-tenants`.
-  Vérif : tests avec le faux Octokit (contenu du `tenant.yaml`, pas de commit si inchangé) ; en dev avec l'App `khoster-dev`, une inscription crée le fichier dans `khoster-gitops-dev`.
-- [x] 3. Repo `khoster-builds` (clone local `~/Code/khoster/khoster-builds`, encore vide) : `templates/{static,react,nextjs}/Dockerfile`, `templates/nginx/default.conf`, `.github/workflows/build.yaml`, README. Bases épinglées par digest, label `org.opencontainers.image.source` sur les images. Trois petits projets d'exemple dans `apps/api/test/fixtures/sites/` (monorepo).
-  Vérif : chaque exemple, construit en local avec son template, tourne avec le contexte de sécurité de l'opérateur (`docker run --read-only --cap-drop ALL --user <uid> --tmpfs` sur les répertoires de `02-operator.md`) et répond en 200 sur le port 8080. L'utilisateur pousse le repo.
-- [x] 4. `feat(api): upload and validation` : route d'upload en flux vers Garage, table de transitions, job `process-upload` (validation, nettoyage, `khoster.json`, branche + PR via Git Data, annulation de la release ouverte précédente et fermeture de sa PR, suppression du zip).
-  Vérif : fixtures malveillantes (zip-slip, zip bomb, lien symbolique, `index.html` absent, lockfile absent) → `INVALID` avec motif ; un zip valide produit un seul `createTree` avec les suppressions attendues (faux Octokit) ; test de chaque transition autorisée et refusée.
-- [x] 5. `feat(api): github webhook` : corps brut, signature HMAC à temps constant, dédoublonnage par `X-GitHub-Delivery`, `workflow_run` réussi → artefact `digest` → `AWAITING_APPROVAL` ; échoué → `BUILD_FAILED` avec le lien du run ; `pull_request` fermée sans merge → `CANCELLED` (ignorée si `merged: true` ou si la release est déjà `APPROVED` ou au-delà).
-  Vérif : tests d'intégration avec des payloads signés et mal signés, rejoués, et la course merge / fermeture.
-- [x] 6. `feat(chart,operator): tenant images and cluster reads` : `imagePullSecrets` dans le builder Deployment de l'opérateur (+ `chart-sync`), `ClusterExternalSecret` du pull secret des tenants, ServiceAccount de l'API + ClusterRole en lecture sur `ingresses`, `ExternalSecret` des clés GitHub, `emptyDir` de travail du worker. Branche homelab : `external-secrets.io/ClusterExternalSecret` dans la whitelist de l'AppProject `khoster`, tags des images.
-  Vérif : dry-run serveur sur le homelab ; `kubectl -n tenant-test get secret ghcr-pull-secret` après déploiement.
-- [x] 7. `feat(web): apps` : cartes des apps (design system), formulaire de création (nom, type, `outputDir` pour React, variables de build), page d'une app avec zone de dépôt et timeline de la release (rafraîchie toutes les 5 s via TanStack Query).
-  Vérif : tests Testing Library du formulaire (validation Zod partagée) ; comparaison à l'œil avec `docs/design/reference.html`.
-- [ ] 8. Vérification sur le cluster (avec l'utilisateur) : nouveau compte → `tenant-<slug>` apparaît ; zip React d'exemple → PR, image GHCR, release `AWAITING_APPROVAL` ; zip-slip → `INVALID`.
+- [ ] 1. `feat(api): approve and reject releases` : routes admin `POST /api/releases/:id/approve` et `/reject` (commentaire obligatoire, schémas Zod dans `contracts`), job `approve-release`, refus.
+  Vérif : tests avec le faux Octokit (appels de merge, tag, fichier GitOps attendu) ; rejeu sur une PR déjà mergée et un tag existant ; matrice d'accès (seul l'admin approuve) ; course approbation / nouvel upload.
+- [ ] 2. `feat(worker): track deployments` : lecture de la CR `App`, client ArgoCD (refresh), job répétable `reconcile-releases`, transitions `LIVE` / `SUPERSEDED` / `DEPLOY_FAILED`, rattrapage des `BUILDING`.
+  Vérif : tests table-driven de la décision à partir d'un statut d'App (prête, image ancienne, `RolloutFailed`, délai dépassé, CR absente) ; test d'intégration du passage `LIVE` avec la release précédente `SUPERSEDED`.
+- [ ] 3. `feat(api): runtime variables` : scope `RUNTIME` dans le CRUD des variables et dans la CR écrite par `approve-release`.
+  Vérif : le fichier GitOps contient les variables `RUNTIME` et jamais les `BUILD` ; validation du nom (`^[A-Z_][A-Z0-9_]*$`, comme la CRD).
+- [ ] 4. `feat(emails): release notifications` : les 5 templates et leurs déclencheurs dans les transitions.
+  Vérif : tests de rendu dans `packages/emails` ; un test par transition qui vérifie le job de notification mis en file.
+- [ ] 5. `feat(chart)` + branche homelab : le worker monte le SA `khoster-api` (`automountServiceAccountToken: true`) ; `get`/`list` sur `apps.khoster.mdlmr.fr` dans le ClusterRole de l'API ; `ARGOCD_TOKEN` dans l'`ExternalSecret` ; sortie du namespace `khoster` vers `argocd-server` dans la CiliumNetworkPolicy. Homelab : rôle `khoster-worker` dans l'AppProject `khoster-tenants`.
+  Vérif : `helm template` validé en dry-run serveur sur le homelab, sans avertissement PSS ; après le merge de l'utilisateur, `argocd proj role list khoster-tenants` montre le rôle.
+- [ ] 6. `feat(web): approval queue` : file d'approbation admin (lien du diff de la PR, lien du run CI, digest et taille de l'image, fichiers retirés, variables de build, type), refus avec commentaire, variables `RUNTIME` dans le formulaire de l'app, statut `LIVE` et URL sur la carte.
+  Vérif : tests Testing Library de l'écran d'approbation et du refus ; comparaison à l'œil avec `docs/design/reference.html`.
+- [ ] 7. Vérification sur le cluster (avec l'utilisateur) : approuver le React d'exemple → site en ligne en moins de 2 min et email reçu ; un refus → `REJECTED` et email ; une image qui ne démarre pas → `DEPLOY_FAILED` et email, l'ancienne version continue de servir.
 
 ## Risques
 
 | Risque | Mitigation |
 |---|---|
-| Un tenant créé automatiquement : ArgoCD tente l'App avant que l'opérateur ait créé le namespace | Le tenant `test` est passé sans aide en M2. Si un nouveau tenant reste bloqué sur `namespaces "tenant-x" not found` : `CreateNamespace=true` dans l'ApplicationSet, avec `managedNamespaceMetadata` portant `app.kubernetes.io/managed-by: khoster-operator` et `khoster.mdlmr.fr/tenant: <slug>` (sinon `ensure()` refuse le namespace), et `Namespace` dans la whitelist de `khoster-tenants` |
-| Quota de requêtes de la GitHub App (5000/h) | Contenu texte inline dans le tree, un seul `createTree` par release, journaliser `x-ratelimit-remaining` |
-| Minutes Actions d'un repo privé (2000 min/mois en gratuit) | Cache de dépendances dans `build.yaml`, journaliser la durée des builds |
-| Webhook perdu : release bloquée en `BUILDING` | Accepté jusqu'à M5 (`reconcile-releases`) ; en attendant, GitHub permet de rejouer une livraison depuis les réglages de l'App |
-| Le code non relu tourne dans la CI | Workflow sans secret, `GITHUB_TOKEN` limité à `contents: read` + `packages: write`, Dockerfiles lus depuis `main` (spec 03) |
-| Images privées des tenants | `ClusterExternalSecret` + `imagePullSecrets` (tâche 6) avant tout déploiement en M5 |
+| Une politique réseau bloque le worker vers `argocd-server` (CNP de `khoster` ou du namespace `argocd`) | `curl` vers `argocd-server.argocd.svc` depuis le pod worker juste après le merge de la tâche 5, avant la tâche 7 |
+| Fuite du token ArgoCD | Rôle limité à `get` sur `khoster-tenants/*` ; révocable avec `argocd proj role delete-token` |
+| `DEPLOY_FAILED` : `khoster-gitops` pointe sur une image cassée | L'ancien pod continue de servir (`maxUnavailable: 0`). Accepté jusqu'au rollback (M6) |
+| Tenant tout neuf : Application ArgoCD absente au moment du refresh | 404 toléré ; l'ApplicationSet crée l'Application à son passage suivant (environ 3 min), et le délai de 10 min avant `DEPLOY_FAILED` le couvre |
+| `reconcile-releases` toutes les 15 s charge l'API Kubernetes | Une requête par release `DEPLOYING` seulement ; aucune requête quand rien n'est en cours |
+| Deux `reconcile-releases` en parallèle (plusieurs workers) | Job répétable BullMQ (une seule planification) et transitions conditionnelles sur le statut lu |
