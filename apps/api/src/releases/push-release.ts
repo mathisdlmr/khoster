@@ -7,6 +7,21 @@ import { projectPath } from './unzip';
 const INLINE_MAX_BYTES = 100 * 1024;
 const utf8 = new TextDecoder('utf-8', { fatal: true });
 
+/**
+ * Each binary file costs a createBlob call, and GitHub allows about 500 content creations an hour
+ * for the whole platform: a zip of 10,000 tiny binaries would block every tenant for an hour.
+ */
+export const MAX_BINARY_FILES = 300;
+
+/** How many files of the project would go through createBlob. */
+export async function binaryFileCount(dir: string, files: string[]): Promise<number> {
+  let count = 0;
+  for (const file of files) {
+    if (inlineText(await readFile(projectPath(dir, file))) === undefined) count++;
+  }
+  return count;
+}
+
 function inlineText(content: Buffer): string | undefined {
   if (content.length > INLINE_MAX_BYTES || content.includes(0)) return undefined;
   try {
