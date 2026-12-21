@@ -21,6 +21,9 @@ const messages: Record<string, string> = {
   RELEASE_IN_PROGRESS:
     'Une release est en cours de déploiement : attends la fin avant d’en déposer une autre.',
   RELEASE_NOT_CANCELLABLE: 'Cette release ne peut plus être annulée.',
+  RELEASE_NOT_AWAITING_APPROVAL:
+    'Cette release n’attend plus de relecture : elle a été annulée ou déjà traitée.',
+  RUNTIME_ENV_NEXTJS_ONLY: 'Les variables d’exécution ne concernent que les apps Next.js.',
   UPLOAD_TOO_LARGE: 'Ton zip dépasse 50 Mo.',
   UPLOAD_MISSING: 'Aucun zip reçu. Réessaie.',
 };

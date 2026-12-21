@@ -76,7 +76,7 @@ const FAILED: ReleaseStatus[] = [
 
 /** The vertical timeline of a release, from its status and its events. */
 export function timeline(
-  release: Pick<ReleaseDetails, 'status' | 'events' | 'failureReason'>,
+  release: Pick<ReleaseDetails, 'status' | 'events' | 'failureReason' | 'reviewComment'>,
 ): Step[] {
   const reachedAt = new Map<number, string>();
   let before: ReleaseStatus = 'UPLOADED'; // last status before a cancellation
@@ -95,7 +95,11 @@ export function timeline(
   const finished = status !== 'CANCELLED' && position[status].done;
   const failed = FAILED.includes(status);
   const stopped =
-    status === 'CANCELLED' ? 'Annulée' : (release.failureReason ?? statusMeta[status].label);
+    status === 'CANCELLED'
+      ? 'Annulée'
+      : status === 'REJECTED' && release.reviewComment
+        ? `Refusée : ${release.reviewComment}`
+        : (release.failureReason ?? statusMeta[status].label);
 
   return STEPS.map((step, i) => {
     let state: StepState = 'todo';
