@@ -2,6 +2,7 @@ import { Global, Inject, Injectable, Logger, Module } from '@nestjs/common';
 import { readFile } from 'node:fs/promises';
 import { request } from 'node:https';
 import { CONFIG, type Config } from '../config';
+import type { AppCr } from '../releases/deployment';
 
 const SA_DIR = '/var/run/secrets/kubernetes.io/serviceaccount';
 
@@ -24,7 +25,17 @@ export class ClusterService {
     return new Set(list.items.flatMap((i) => i.spec?.rules?.map((r) => r.host ?? '') ?? []));
   }
 
-  private async get<T>(path: string): Promise<T> {
+  /** An App CR, undefined if it does not exist (not synced by ArgoCD yet). */
+  async getApp(namespace: string, name: string): Promise<AppCr | undefined> {
+    return this.get<AppCr>(
+      `/apis/khoster.mdlmr.fr/v1alpha1/namespaces/${namespace}/apps/${name}`,
+      true,
+    );
+  }
+
+  private get<T>(path: string): Promise<T>;
+  private get<T>(path: string, optional: true): Promise<T | undefined>;
+  private async get<T>(path: string, optional = false): Promise<T | undefined> {
     // The token is re-read on each call: projected ServiceAccount tokens are rotated.
     const [token, ca] = await Promise.all([
       readFile(`${SA_DIR}/token`, 'utf8'),
@@ -32,7 +43,7 @@ export class ClusterService {
     ]);
     const host = process.env.KUBERNETES_SERVICE_HOST;
     const port = process.env.KUBERNETES_SERVICE_PORT ?? '443';
-    return new Promise<T>((resolve, reject) => {
+    return new Promise<T | undefined>((resolve, reject) => {
       const req = request(
         { host, port, path, ca, headers: { Authorization: `Bearer ${token}` }, timeout: 5_000 },
         (res) => {
@@ -41,6 +52,7 @@ export class ClusterService {
           res.on('data', (chunk: string) => (body += chunk));
           res.on('end', () => {
             if (res.statusCode === 200) return resolve(JSON.parse(body) as T);
+            if (res.statusCode === 404 && optional) return resolve(undefined);
             this.logger.error({ path, status: res.statusCode }, 'Kubernetes API request failed');
             reject(new Error(`Kubernetes API ${path}: HTTP ${res.statusCode}`));
           });

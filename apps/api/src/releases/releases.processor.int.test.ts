@@ -6,8 +6,10 @@ import { startPostgres } from '../../test/postgres';
 import { makeZip, type ZipEntry } from '../../test/zip';
 import type { Config } from '../config';
 import type { AppType, ReleaseStatus } from '../generated/prisma/client';
+import type { ArgoCdService } from '../argocd/argocd.service';
 import { GitopsProcessor } from '../gitops/gitops.processor';
 import { PrismaService } from '../prisma/prisma.service';
+import type { ReleaseReconciler } from './reconcile';
 import { ReleasesProcessor } from './releases.processor';
 
 let prisma: PrismaService;
@@ -34,7 +36,13 @@ async function setup(
 ) {
   const github = new FakeGitHub();
   const storage = new FakeStorage();
-  const processor = new ReleasesProcessor(prisma, github.asService(), storage.asService(), config);
+  const processor = new ReleasesProcessor(
+    prisma,
+    github.asService(),
+    storage.asService(),
+    config,
+    {} as ReleaseReconciler, // reconcile-releases is tested in reconcile.int.test.ts
+  );
   const slug = `tenant${++seq}`;
   const user = await prisma.user.create({
     data: { email: `${slug}@example.com`, slug, displayName: 'Alice Doe', passwordHash: 'x' },
@@ -357,6 +365,10 @@ describe('close-release', () => {
 
 describe('approve-release', () => {
   const digest = `sha256:${'b'.repeat(64)}`;
+  const refreshed: string[] = [];
+  const argocd = {
+    refreshTenant: async (tenant: string) => void refreshed.push(tenant),
+  } as unknown as ArgoCdService;
 
   /** A release pushed by process-upload, built, then approved by the admin. */
   async function approved() {
@@ -370,7 +382,7 @@ describe('approve-release', () => {
         imageDigest: digest,
       },
     });
-    const gitops = new GitopsProcessor(prisma, t.github.asService());
+    const gitops = new GitopsProcessor(prisma, t.github.asService(), argocd);
     const approve = () =>
       gitops.process({ id: '1', name: 'approve-release', data: { releaseId: t.releaseId } } as Job);
     const appCr = () => t.github.read(t.github.gitops, `tenants/${t.slug}/apps/site.yaml`);
@@ -407,6 +419,7 @@ spec:
 `);
     const release = await t.release();
     expect(release).toMatchObject({ status: 'DEPLOYING', gitTag: tag });
+    expect(refreshed).toContain(t.slug);
     expect(release.events.at(-1)).toMatchObject({ fromStatus: 'APPROVED', toStatus: 'DEPLOYING' });
   });
 
