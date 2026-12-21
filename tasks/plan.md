@@ -36,7 +36,7 @@ C'est la version de démonstration. Le rollback, les secrets et les logs sont en
 - `GET /api/releases/pending` (admin) : la file d'approbation, ajoutée à la tâche 1 pour l'écran de la tâche 6. La taille de l'image n'est enregistrée nulle part (spec 03, écran d'approbation) : non affichée, à décider.
 - Refus : commentaire obligatoire, posté sur la PR qui est fermée, release `REJECTED`. Le webhook `pull_request` fermée qui suit est déjà ignoré pour une release au-delà d'`AWAITING_APPROVAL` (M4) : le vérifier pour `REJECTED`.
 - Variables `RUNTIME` en clair dans la CR `App` (`spec.env`), Next.js seulement, prises au moment de l'approbation (une modification s'applique à la release suivante). `HOME`, `NODE_ENV` et `PATH` sont réservés : l'image Next.js en dépend (`HOME=/tmp`, seul dossier inscriptible). Les secrets restent en M6 (ADR 0009).
-- Emails (PRD) : release à valider (à l'admin), release en ligne, refusée avec le motif, build en échec avec le lien du run, déploiement en échec. Templates dans `packages/emails`, sur le modèle de `invitation.tsx`, envoyés par la file de notifications existante.
+- Emails (PRD) : release à valider (aux admins actifs), release en ligne, refusée avec le motif, build en échec avec le lien du run, déploiement en échec. Un seul template `release` à cinq variantes (`kind`) dans `packages/emails`, envoyé par la file de notifications existante. La file d'approbation du web sera sur `/admin/releases` (lien des emails aux admins).
 - Specs à corriger dans la même PR que le code concerné : `01-architecture.md` (parcours étape 6 et flux « api → Kubernetes » : plus de watch ; flux « worker → ArgoCD » : `get` seul), `03-build-pipeline.md` (`reconcile-releases` toutes les 15 s), `05-security.md` si la ligne du token change.
 
 ## Tâches
@@ -47,7 +47,7 @@ C'est la version de démonstration. Le rollback, les secrets et les logs sont en
   Vérif : tests table-driven de la décision à partir d'un statut d'App (prête, image ancienne, `RolloutFailed`, délai dépassé, CR absente) ; test d'intégration du passage `LIVE` avec la release précédente `SUPERSEDED`.
 - [x] 3. `feat(api): runtime variables` : scope `RUNTIME` dans le CRUD des variables et dans la CR écrite par `approve-release`.
   Vérif : le fichier GitOps contient les variables `RUNTIME` et jamais les `BUILD` ; validation du nom (`^[A-Z_][A-Z0-9_]*$`, comme la CRD).
-- [ ] 4. `feat(emails): release notifications` : les 5 templates et leurs déclencheurs dans les transitions.
+- [x] 4. `feat(emails): release notifications` : les 5 templates et leurs déclencheurs dans les transitions.
   Vérif : tests de rendu dans `packages/emails` ; un test par transition qui vérifie le job de notification mis en file.
 - [ ] 5. `feat(chart)` + branche homelab : le worker monte le SA `khoster-api` (`automountServiceAccountToken: true`) ; `get`/`list` sur `apps.khoster.mdlmr.fr` dans le ClusterRole de l'API ; `ARGOCD_TOKEN` dans l'`ExternalSecret` ; sortie du namespace `khoster` vers `argocd-server` dans la CiliumNetworkPolicy. Homelab : rôle `khoster-worker` dans l'AppProject `khoster-tenants`.
   Vérif : `helm template` validé en dry-run serveur sur le homelab, sans avertissement PSS ; après le merge de l'utilisateur, `argocd proj role list khoster-tenants` montre le rôle.
