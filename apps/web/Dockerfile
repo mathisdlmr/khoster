@@ -22,6 +22,8 @@ RUN pnpm --filter @khoster/contracts build && pnpm --filter web build && \
     rm -f apps/web/.next/standalone/apps/web/.env*
 
 FROM ${NODE_IMAGE}
+# npm is never run in the image, and its bundled dependencies carry CVEs (Trivy).
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
