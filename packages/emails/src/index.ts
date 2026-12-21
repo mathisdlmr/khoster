@@ -6,10 +6,14 @@ import {
   passwordResetSubject,
   type PasswordResetProps,
 } from './password-reset';
+import { ReleaseEmail, type ReleaseProps, releaseSubject } from './release';
+
+export type { ReleaseEmailKind, ReleaseProps } from './release';
 
 export interface EmailTemplates {
   invitation: InvitationProps;
   passwordReset: PasswordResetProps;
+  release: ReleaseProps;
 }
 export type EmailName = keyof EmailTemplates;
 
@@ -21,6 +25,7 @@ const templates: {
 } = {
   invitation: { component: InvitationEmail, subject: invitationSubject },
   passwordReset: { component: PasswordResetEmail, subject: passwordResetSubject },
+  release: { component: ReleaseEmail, subject: releaseSubject },
 };
 
 export interface RenderedEmail {
