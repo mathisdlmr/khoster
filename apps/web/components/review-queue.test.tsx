@@ -39,6 +39,7 @@ const pending: PendingRelease = {
     outputDir: null,
     buildEnv: { NEXT_PUBLIC_TITLE: 'Recettes' },
     runtimeEnv: { API_URL: 'https://api.example' },
+    secretKeys: [],
     owner: { id: '01a29480-0000-7000-8000-000000000003', slug: 'paule' },
     currentReleaseId: null,
     latestRelease: null,
