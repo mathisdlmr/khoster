@@ -31,6 +31,9 @@ C'est la version de démonstration. Le rollback, les secrets et les logs sont en
   3. écriture de `tenants/<user>/apps/<app>.yaml` dans `khoster-gitops`, au format de `khoster-gitops/tenants/test/apps/hello.yaml` : image épinglée par digest, `release`, hostname, variables `RUNTIME` (pas de commit si contenu identique) ;
   4. refresh ArgoCD ;
   5. `APPROVED` puis `DEPLOYING`.
+- Approbation : la release passe à `APPROVED` dans la requête HTTP, pas dans le job (décidé pendant la tâche 1). Un upload ou une annulation simultanés reçoivent un 409 ; sinon une release annulée après le merge finirait dans gitops. Le job `approve-release` fait `APPROVED → DEPLOYING`.
+- Une release bloquée en `APPROVED` (job `approve-release` en échec après ses 5 tentatives) bloque les uploads de l'app : `reconcile-releases` (tâche 2) relance le job en échec.
+- `GET /api/releases/pending` (admin) : la file d'approbation, ajoutée à la tâche 1 pour l'écran de la tâche 6. La taille de l'image n'est enregistrée nulle part (spec 03, écran d'approbation) : non affichée, à décider.
 - Refus : commentaire obligatoire, posté sur la PR qui est fermée, release `REJECTED`. Le webhook `pull_request` fermée qui suit est déjà ignoré pour une release au-delà d'`AWAITING_APPROVAL` (M4) : le vérifier pour `REJECTED`.
 - Variables `RUNTIME` en clair dans la CR `App` (`spec.env`). Les secrets restent en M6 (ADR 0009).
 - Emails (PRD) : release à valider (à l'admin), release en ligne, refusée avec le motif, build en échec avec le lien du run, déploiement en échec. Templates dans `packages/emails`, sur le modèle de `invitation.tsx`, envoyés par la file de notifications existante.
@@ -38,9 +41,9 @@ C'est la version de démonstration. Le rollback, les secrets et les logs sont en
 
 ## Tâches
 
-- [ ] 1. `feat(api): approve and reject releases` : routes admin `POST /api/releases/:id/approve` et `/reject` (commentaire obligatoire, schémas Zod dans `contracts`), job `approve-release`, refus.
+- [x] 1. `feat(api): approve and reject releases` : routes admin `POST /api/releases/:id/approve` et `/reject` (commentaire obligatoire, schémas Zod dans `contracts`), job `approve-release`, refus.
   Vérif : tests avec le faux Octokit (appels de merge, tag, fichier GitOps attendu) ; rejeu sur une PR déjà mergée et un tag existant ; matrice d'accès (seul l'admin approuve) ; course approbation / nouvel upload.
-- [ ] 2. `feat(worker): track deployments` : lecture de la CR `App`, client ArgoCD (refresh), job répétable `reconcile-releases`, transitions `LIVE` / `SUPERSEDED` / `DEPLOY_FAILED`, rattrapage des `BUILDING`.
+- [ ] 2. `feat(worker): track deployments` : lecture de la CR `App`, client ArgoCD (refresh, appelé aussi par `approve-release`), job répétable `reconcile-releases`, transitions `LIVE` / `SUPERSEDED` / `DEPLOY_FAILED`, rattrapage des `BUILDING` et relance des `approve-release` en échec.
   Vérif : tests table-driven de la décision à partir d'un statut d'App (prête, image ancienne, `RolloutFailed`, délai dépassé, CR absente) ; test d'intégration du passage `LIVE` avec la release précédente `SUPERSEDED`.
 - [ ] 3. `feat(api): runtime variables` : scope `RUNTIME` dans le CRUD des variables et dans la CR écrite par `approve-release`.
   Vérif : le fichier GitOps contient les variables `RUNTIME` et jamais les `BUILD` ; validation du nom (`^[A-Z_][A-Z0-9_]*$`, comme la CRD).

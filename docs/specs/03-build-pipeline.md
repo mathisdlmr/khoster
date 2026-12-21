@@ -104,8 +104,8 @@ Un job répétable `reconcile-releases` (toutes les 5 min) rattrape les webhooks
 
 L'écran d'approbation affiche le lien vers le diff de la PR, le lien vers le run CI, le digest et la taille de l'image, les fichiers retirés, les variables de build et le type.
 
-- Approuver : file `gitops`, concurrence 1. Merge squash de la PR, tag, écriture de la CR `App`, refresh ArgoCD. Release `APPROVED` puis `DEPLOYING`.
-- Refuser (commentaire obligatoire) : la PR est fermée avec le commentaire, la release passe à `REJECTED` et l'utilisateur est notifié avec le motif.
+- Approuver : la release passe à `APPROVED` dans la requête même (un nouvel upload ou une annulation simultanés reçoivent un conflit, jamais l'inverse), puis le job `approve-release` de la file `gitops` (concurrence 1) fait le merge squash de la PR au commit construit, le tag `<user>-<app>-r<n>`, l'écriture de la CR `App` et le refresh ArgoCD, et passe la release à `DEPLOYING`.
+- Refuser (commentaire obligatoire) : la release passe à `REJECTED`, puis `close-release` ferme la PR avec le commentaire ; l'utilisateur est notifié avec le motif.
 
 ## Cycle de vie d'une release
 
