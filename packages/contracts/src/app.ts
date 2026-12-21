@@ -151,3 +151,23 @@ export const logLineSchema = z.object({
   line: z.string(),
 });
 export type LogLine = z.infer<typeof logLineSchema>;
+
+/** GET /api/apps/:id/activity: CPU, memory and traffic of the site, read in Prometheus. */
+export const ACTIVITY_WINDOWS = ['1h', '6h', '24h', '7d'] as const;
+export const appActivityQuerySchema = z.object({
+  since: z.enum(ACTIVITY_WINDOWS).default('6h'),
+});
+export type AppActivityQuery = z.infer<typeof appActivityQuerySchema>;
+
+/** One point: time in ms since the epoch, value. */
+const pointsSchema = z.array(z.tuple([z.number(), z.number()]));
+export const appActivitySchema = z.object({
+  /** CPU used by all the pods of the app, in cores. */
+  cpu: pointsSchema,
+  /** Working set memory of all the pods, in bytes. */
+  memory: pointsSchema,
+  /** Requests per second served by the site, and those answered 5xx. */
+  requests: pointsSchema,
+  errors: pointsSchema,
+});
+export type AppActivity = z.infer<typeof appActivitySchema>;
