@@ -1,5 +1,6 @@
 import type { Logger } from '@nestjs/common';
 import type { Queue } from 'bullmq';
+import type { ReleaseNotifier } from '../notifications/release-notifier';
 import type { PrismaService } from '../prisma/prisma.service';
 import { type RecordBuildJob, releaseJobOptions } from './releases.queue';
 import { transition, TransitionConflict } from './transitions';
@@ -21,7 +22,7 @@ export interface BuildRun {
  * the release fails with the run link. Shared by the webhook and reconcile-releases (lost webhook).
  */
 export async function recordBuildRun(
-  deps: { prisma: PrismaService; queue: Queue; logger: Logger },
+  deps: { prisma: PrismaService; queue: Queue; logger: Logger; notifier: ReleaseNotifier },
   releaseId: string,
   run: BuildRun,
 ): Promise<void> {
@@ -45,11 +46,12 @@ export async function recordBuildRun(
           },
         }),
       );
-      deps.logger.log(log, `Build of release ${releaseId} failed`);
     } catch (err) {
       if (!(err instanceof TransitionConflict)) throw err;
-      deps.logger.log(log, 'Release moved meanwhile, build result ignored');
+      return void deps.logger.log(log, 'Release moved meanwhile, build result ignored');
     }
+    deps.logger.log(log, `Build of release ${releaseId} failed`);
+    await deps.notifier.notify(releaseId, 'buildFailed');
   } else {
     deps.logger.log(log, 'Build run conclusion ignored');
   }

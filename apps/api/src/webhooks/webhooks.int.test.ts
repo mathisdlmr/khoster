@@ -67,7 +67,7 @@ async function release(status: ReleaseStatus = 'BUILDING') {
   });
   const get = () =>
     t.prisma.release.findUniqueOrThrow({ where: { id: row.id }, include: { events: true } });
-  return { ...row, branch, get };
+  return { ...row, branch, get, ownerEmail: user.email };
 }
 
 const workflowRun = (
@@ -159,6 +159,11 @@ describe('workflow_run', () => {
     expect(after.status).toBe('BUILD_FAILED');
     expect(after.buildRunUrl).toContain('/actions/runs/');
     expect(after.failureReason).toMatch(/logs du run/);
+    expect(t.emails).toContainEqual({
+      to: r.ownerEmail,
+      template: 'release',
+      props: expect.objectContaining({ kind: 'buildFailed', runUrl: after.buildRunUrl }),
+    });
   });
 
   it('ignores a run of an older push, of another workflow, or for a release that moved on', async () => {

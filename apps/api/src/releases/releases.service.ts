@@ -26,6 +26,7 @@ import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/decorators';
 import { CONFIG, type Config } from '../config';
 import { GitopsService } from '../gitops/gitops.service';
+import { ReleaseNotifier } from '../notifications/release-notifier';
 import type { Prisma, ReleaseStatus } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
@@ -82,6 +83,7 @@ export class ReleasesService {
     private readonly audit: AuditService,
     @Inject(CONFIG) private readonly config: Config,
     private readonly gitops: GitopsService,
+    private readonly notifier: ReleaseNotifier,
     @InjectQueue(RELEASES_QUEUE) private readonly queue: Queue,
   ) {
     queue.on('error', (err) => this.logger.error({ err }, 'Releases queue error'));
@@ -288,6 +290,7 @@ export class ReleasesService {
       ip,
     });
     await this.enqueue('close-release', id);
+    await this.notifier.notify(id, 'rejected');
     return this.toRelease(await this.prisma.release.findUniqueOrThrow({ where: { id } }));
   }
 
