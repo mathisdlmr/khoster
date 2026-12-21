@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { releaseStatusSchema } from './release';
+import { releaseSchema, releaseStatusSchema } from './release';
 
 // User-facing messages are in French: the web forms show them as is.
 
@@ -93,6 +93,10 @@ export const appSchema = z.object({
   updatedAt: z.string(),
 });
 export type App = z.infer<typeof appSchema>;
+
+/** A release waiting for the admin, with its app (approval queue). */
+export const pendingReleaseSchema = releaseSchema.extend({ app: appSchema });
+export type PendingRelease = z.infer<typeof pendingReleaseSchema>;
 
 export const appHostname = (appSlug: string, userSlug: string) =>
   `${appSlug}-${userSlug}.${PLATFORM_DOMAIN}`;
