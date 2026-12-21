@@ -63,13 +63,14 @@ Règle : toute logique non triviale (transition, validation, autorisation) arriv
 | Métriques | `/metrics` (prom-client pour api et worker, controller-runtime pour l'opérateur), `ServiceMonitor` dans le chart |
 | Traces | OpenTelemetry SDK, OTLP vers `alloy.monitoring.svc:4317`, Tempo. Le contexte de trace est propagé dans les données des jobs BullMQ pour relier l'API au worker |
 | Dashboards | JSON dans le repo homelab (`grafana-dashboards/dashboards/Khoster/`) |
-| Alertes | `PrometheusRule` dans le repo homelab, vers Slack |
+| Alertes | `PrometheusRule` et dashboards dans le chart Khoster, alertes vers Slack par l'`AlertmanagerConfig` du homelab |
 
-Métriques métier à exposer :
-- `khoster_releases_total{status}` ;
-- `khoster_release_phase_duration_seconds{phase}` (validation, build, attente de relecture, déploiement) ;
-- `khoster_queue_jobs{queue,state}` ;
-- `khoster_github_api_errors_total` ;
+Métriques métier (préfixe `khoster_`, `apps/api/src/metrics.ts`) :
+- jobs BullMQ, par file, nom de job et template d'email : `jobs_completed_total`, `job_failures_total{final}` (`final="true"` : plus aucune tentative), `job_duration_seconds` ;
+- `queue_jobs{queue,state}` et `releases{status}`, `release_oldest_seconds{status}` (temps depuis le dernier changement), lus à chaque scrape par le worker seul ;
+- `release_phase_duration_seconds{phase}` : temps passé dans un statut, observé quand la release le quitte ;
+- `http_request_duration_seconds{method,route,status}` : le motif de route (`/api/apps/:id`), jamais l'URL brute ;
+- `github_api_errors_total{status}`, `github_rate_limit_remaining` ;
 - côté opérateur, `controller_runtime_reconcile_errors_total` (fournie).
 
 Alertes v1 :
