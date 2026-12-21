@@ -9,10 +9,12 @@ import {
 } from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { AppTile, typeLabels } from '@/components/app-tile';
 import { DropZone } from '@/components/drop-zone';
+import { Field } from '@/components/field';
 import { ReleaseChip } from '@/components/release-chip';
 import { Timeline } from '@/components/timeline';
 import { Button } from '@/components/ui/button';
@@ -149,6 +151,54 @@ function History({ appId }: { appId: string }) {
   );
 }
 
+/** Typing the name is the confirmation: the site goes offline and its history with it. */
+function DeleteApp({ app }: { app: App }) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [typed, setTyped] = useState('');
+  const remove = useMutation({
+    mutationFn: () => apiJson<void>(`/api/apps/${app.id}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      toast.success(`${app.name} est supprimée, le site sera hors ligne dans quelques minutes`);
+      void queryClient.invalidateQueries({ queryKey: ['apps'] });
+      router.push('/');
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+  return (
+    <Box title="Supprimer l’app">
+      <p className="text-[13px] text-muted-foreground">
+        Le site {app.hostname} est retiré et son historique avec. Pour confirmer, tape le nom de
+        l’app.
+      </p>
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          remove.mutate();
+        }}
+      >
+        <div className="min-w-48 flex-1">
+          <Field
+            id="delete-app-name"
+            label={`Nom de l’app (${app.name})`}
+            value={typed}
+            autoComplete="off"
+            onChange={(event) => setTyped(event.target.value)}
+          />
+        </div>
+        <Button
+          type="submit"
+          variant="destructive"
+          disabled={typed !== app.name || remove.isPending}
+        >
+          Supprimer
+        </Button>
+      </form>
+    </Box>
+  );
+}
+
 export default function AppPage() {
   const { id } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
@@ -204,6 +254,7 @@ export default function AppPage() {
         <div className="grid gap-3">
           <DropZone busy={upload.isPending} onFile={(file) => upload.mutate(file)} />
           <History appId={a.id} />
+          <DeleteApp app={a} />
         </div>
       </div>
     </section>
