@@ -1,5 +1,5 @@
 import type { AdminUser } from '@khoster/contracts';
-import { Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Req } from '@nestjs/common';
+import { Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { type AuthUser, CurrentUser, Roles } from '../auth/decorators';
 import { UsersService } from './users.service';
@@ -22,6 +22,17 @@ export class UsersController {
     @Req() req: Request,
   ) {
     return this.users.setStatus(id, 'DISABLED', admin, req.ip);
+  }
+
+  /** Deletes the account, its apps, sites and secrets (spec 05). Not an admin account. */
+  @Delete(':id')
+  @HttpCode(204)
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() admin: AuthUser,
+    @Req() req: Request,
+  ): Promise<void> {
+    return this.users.remove(id, admin, req.ip);
   }
 
   @Post(':id/enable')

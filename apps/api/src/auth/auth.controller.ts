@@ -1,4 +1,5 @@
 import {
+  type ActiveSession,
   type AuthResponse,
   type ForgotPasswordRequest,
   forgotPasswordRequestSchema,
@@ -11,8 +12,11 @@ import {
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
+  Param,
+  ParseUUIDPipe,
   Post,
   Req,
   Res,
@@ -112,6 +116,21 @@ export class AuthController {
   ): Promise<void> {
     await this.auth.logoutAll(user.id, context(req));
     clearRefreshCookie(res);
+  }
+
+  @Get('sessions')
+  sessions(@CurrentUser() user: AuthUser, @Req() req: Request): Promise<ActiveSession[]> {
+    return this.auth.sessions(user.id, readRefreshCookie(req));
+  }
+
+  @Delete('sessions/:id')
+  @HttpCode(204)
+  revokeSession(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+    @Req() req: Request,
+  ): Promise<void> {
+    return this.auth.revokeSession(user.id, id, context(req));
   }
 
   @Get('me')
