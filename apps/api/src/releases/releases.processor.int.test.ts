@@ -9,6 +9,7 @@ import type { AppType, ReleaseStatus } from '../generated/prisma/client';
 import type { ArgoCdService } from '../argocd/argocd.service';
 import { GitopsProcessor } from '../gitops/gitops.processor';
 import { PrismaService } from '../prisma/prisma.service';
+import type { ReleaseNotifier } from '../notifications/release-notifier';
 import type { ReleaseReconciler } from './reconcile';
 import { ReleasesProcessor } from './releases.processor';
 
@@ -36,12 +37,17 @@ async function setup(
 ) {
   const github = new FakeGitHub();
   const storage = new FakeStorage();
+  const notified: { releaseId: string; kind: string }[] = [];
+  const notifier = {
+    notify: async (releaseId: string, kind: string) => void notified.push({ releaseId, kind }),
+  } as unknown as ReleaseNotifier;
   const processor = new ReleasesProcessor(
     prisma,
     github.asService(),
     storage.asService(),
     config,
     {} as ReleaseReconciler, // reconcile-releases is tested in reconcile.int.test.ts
+    notifier,
   );
   const slug = `tenant${++seq}`;
   const user = await prisma.user.create({
@@ -87,7 +93,19 @@ async function setup(
       where: { id },
       include: { events: { orderBy: { createdAt: 'asc' } } },
     });
-  return { github, storage, builds, slug, folder, releaseId, run, release, newRelease, app };
+  return {
+    github,
+    storage,
+    builds,
+    slug,
+    folder,
+    releaseId,
+    run,
+    release,
+    newRelease,
+    app,
+    notified,
+  };
 }
 
 const staticSite: ZipEntry[] = [
@@ -300,6 +318,7 @@ describe('record-build', () => {
     });
     await t.record(); // replay: nothing more
     expect((await t.release()).events).toHaveLength(3);
+    expect(t.notified).toEqual([{ releaseId: t.releaseId, kind: 'awaitingApproval' }]);
   });
 
   it('refuses an artifact that is not a digest', async () => {
@@ -317,6 +336,7 @@ describe('record-build', () => {
       status: 'BUILD_FAILED',
       failureReason: expect.stringMatching(/illisible/),
     });
+    expect(t.notified).toEqual([{ releaseId: t.releaseId, kind: 'buildFailed' }]);
   });
 });
 

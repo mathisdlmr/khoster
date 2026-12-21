@@ -3,6 +3,7 @@ import { Injectable, Module, type OnApplicationBootstrap } from '@nestjs/common'
 import type { Queue } from 'bullmq';
 import { AppsModule } from '../apps/apps.module';
 import { GitopsModule } from '../gitops/gitops.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { ReleasesController } from './releases.controller';
 import { RECONCILE_EVERY_MS, ReleaseReconciler } from './reconcile';
 import { ReleasesProcessor } from './releases.processor';
@@ -12,7 +13,7 @@ import { ReleasesService } from './releases.service';
 const queue = BullModule.registerQueue({ name: RELEASES_QUEUE });
 
 @Module({
-  imports: [queue, AppsModule, GitopsModule],
+  imports: [queue, AppsModule, GitopsModule, NotificationsModule],
   controllers: [ReleasesController],
   providers: [ReleasesService],
 })
@@ -33,7 +34,7 @@ class ReconcileScheduler implements OnApplicationBootstrap {
 }
 
 @Module({
-  imports: [queue, GitopsModule],
+  imports: [queue, GitopsModule, NotificationsModule],
   providers: [ReleasesProcessor, ReleaseReconciler, ReconcileScheduler],
 })
 export class ReleasesWorkerModule {}

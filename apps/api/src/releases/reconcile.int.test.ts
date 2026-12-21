@@ -6,6 +6,7 @@ import type { ClusterService } from '../cluster/cluster.service';
 import type { Config } from '../config';
 import type { ReleaseStatus } from '../generated/prisma/client';
 import type { GitopsService } from '../gitops/gitops.service';
+import type { ReleaseNotifier } from '../notifications/release-notifier';
 import { PrismaService } from '../prisma/prisma.service';
 import type { AppCr } from './deployment';
 import { ReleaseReconciler } from './reconcile';
@@ -63,6 +64,10 @@ async function setup(options: { clusterChecks?: boolean } = {}) {
   } as unknown as Queue;
   const github = new FakeGitHub();
   const config = { CLUSTER_CHECKS: options.clusterChecks ?? true } as Config;
+  const notified: { releaseId: string; kind: string }[] = [];
+  const notifier = {
+    notify: async (releaseId: string, kind: string) => void notified.push({ releaseId, kind }),
+  } as unknown as ReleaseNotifier;
   const reconciler = new ReleaseReconciler(
     prisma,
     cluster,
@@ -70,6 +75,7 @@ async function setup(options: { clusterChecks?: boolean } = {}) {
     gitops,
     config,
     queue,
+    notifier,
   );
 
   let number = 0;
@@ -112,7 +118,7 @@ async function setup(options: { clusterChecks?: boolean } = {}) {
     },
   });
   const setCr = (value: AppCr | Error) => crs.set(`tenant-${slug}/site1`, value);
-  return { app, newApp, slug, reconciler, release, cr, setCr, approvals, queued, github };
+  return { app, newApp, slug, reconciler, release, cr, setCr, approvals, queued, github, notified };
 }
 
 describe('reconcile-releases', () => {
@@ -133,6 +139,9 @@ describe('reconcile-releases', () => {
     expect((await previous.get()).status).toBe('SUPERSEDED');
     const app = await prisma.app.findUniqueOrThrow({ where: { id: t.app.id } });
     expect(app.currentReleaseId).toBe(next.id);
+    expect(t.notified).toEqual([{ releaseId: next.id, kind: 'live' }]);
+    await t.reconciler.reconcile(); // already LIVE: no second email
+    expect(t.notified).toHaveLength(1);
   });
 
   it('fails a release whose rollout failed and keeps the app on the previous one', async () => {
@@ -151,6 +160,7 @@ describe('reconcile-releases', () => {
     expect((await previous.get()).status).toBe('LIVE');
     const app = await prisma.app.findUniqueOrThrow({ where: { id: t.app.id } });
     expect(app.currentReleaseId).toBe(previous.id);
+    expect(t.notified).toEqual([{ releaseId: next.id, kind: 'deployFailed' }]);
   });
 
   it('waits on a rollout in progress, fails it after 10 minutes', async () => {
@@ -224,6 +234,7 @@ describe('reconcile-releases', () => {
       runUrl: 'https://run/2',
     });
     expect(recorded.map((d) => (d as { releaseId: string }).releaseId)).not.toContain(fresh.id);
+    expect(t.notified).toContainEqual({ releaseId: failed.id, kind: 'buildFailed' });
     expect(await failed.get()).toMatchObject({
       status: 'BUILD_FAILED',
       buildRunUrl: 'https://run/4',

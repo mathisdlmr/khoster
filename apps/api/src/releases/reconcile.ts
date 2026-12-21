@@ -6,6 +6,7 @@ import { CONFIG, type Config } from '../config';
 import type { Prisma } from '../generated/prisma/client';
 import { GitHubService } from '../github/github.service';
 import { GitopsService } from '../gitops/gitops.service';
+import { ReleaseNotifier } from '../notifications/release-notifier';
 import { PrismaService } from '../prisma/prisma.service';
 import { recordBuildRun } from './build-run';
 import { decideDeployment } from './deployment';
@@ -40,6 +41,7 @@ export class ReleaseReconciler {
     private readonly gitops: GitopsService,
     @Inject(CONFIG) private readonly config: Config,
     @InjectQueue(RELEASES_QUEUE) private readonly queue: Queue,
+    private readonly notifier: ReleaseNotifier,
   ) {}
 
   async reconcile(now = new Date()): Promise<void> {
@@ -76,7 +78,7 @@ export class ReleaseReconciler {
     const decision = decideDeployment(cr, image, release.updatedAt, now);
     if ('wait' in decision) return;
     if (decision.to === 'LIVE') return this.live(release);
-    await this.move(() =>
+    const moved = await this.move(() =>
       this.prisma.$transaction((tx) =>
         transition(tx, release.id, 'DEPLOYING', 'DEPLOY_FAILED', {
           message: decision.reason,
@@ -84,12 +86,14 @@ export class ReleaseReconciler {
         }),
       ),
     );
+    if (!moved) return;
     this.logger.warn({ releaseId: release.id, reason: decision.reason }, 'Release deploy failed');
+    await this.notifier.notify(release.id, 'deployFailed');
   }
 
   /** DEPLOYING → LIVE; the previous LIVE release of the app → SUPERSEDED, in one transaction. */
   private async live(release: Row): Promise<void> {
-    await this.move(() =>
+    const moved = await this.move(() =>
       this.prisma.$transaction(async (tx) => {
         const previous = await tx.release.findFirst({
           where: { appId: release.appId, status: 'LIVE' },
@@ -106,7 +110,9 @@ export class ReleaseReconciler {
         });
       }),
     );
+    if (!moved) return;
     this.logger.log({ releaseId: release.id }, `Release ${release.id} is live`);
+    await this.notifier.notify(release.id, 'live');
   }
 
   /** The webhook of a finished run may have been lost: ask GitHub for the run of the release head. */
@@ -125,18 +131,21 @@ export class ReleaseReconciler {
       'Build finished without its webhook, catching up',
     );
     await recordBuildRun(
-      { prisma: this.prisma, queue: this.queue, logger: this.logger },
+      { prisma: this.prisma, queue: this.queue, logger: this.logger, notifier: this.notifier },
       release.id,
       run,
     );
   }
 
-  private async move(apply: () => Promise<unknown>): Promise<void> {
+  /** False when another actor moved the release first. */
+  private async move(apply: () => Promise<unknown>): Promise<boolean> {
     try {
       await apply();
+      return true;
     } catch (err) {
       if (!(err instanceof TransitionConflict)) throw err;
       this.logger.log('Release moved meanwhile, reconcile step skipped');
+      return false;
     }
   }
 }

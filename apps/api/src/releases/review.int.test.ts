@@ -183,6 +183,14 @@ describe('POST /api/releases/:id/reject', () => {
       reviewComment: 'Le site affiche une page vide.',
     });
     expect(await queued('close-release', id)).toBe(true);
+    expect(t.emails).toContainEqual({
+      to: owner.user.email,
+      template: 'release',
+      props: expect.objectContaining({
+        kind: 'rejected',
+        reason: 'Le site affiche une page vide.',
+      }),
+    });
     const details = await request(t.http).get(`/api/releases/${id}`).set(owner.auth).expect(200);
     expect(details.body.events.at(-1)).toMatchObject({
       toStatus: 'REJECTED',
