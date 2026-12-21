@@ -22,5 +22,5 @@ Source : `docs/specs/08-roadmap.md` (M7), specs 01, 05, 06. Branches empilées, 
 - [x] 5. `test(operator): network isolation` : CronJob quotidien entre deux tenants factices, alerte sur échec, script manuel.
 - [x] 6. `ci: trivy` et revue de sécurité (`security-auditor`), corrections.
 - [x] 7. `docs` : schéma d'architecture final, README (focus par app, intégrations GitHub et cluster).
-  Revue de sécurité : M2 (hostname d'une CR `App`) déjà couvert par l'opérateur (`InvalidHostname`). Corrigés : clickjacking, quota GitHub, écritures d'un compte désactivé, ports ouverts à `monitoring`, actions non épinglées.
+  Revue de sécurité : M2 (hostname d'une CR `App`) déjà couvert par l'opérateur (`InvalidHostname`). Corrigés : clickjacking, quota GitHub (réduit : plafond et budget horaire par utilisateur), écritures d'un compte désactivé, ports ouverts à `monitoring`, actions non épinglées.
 - [ ] 8. Vérification sur le cluster (avec l'utilisateur).
