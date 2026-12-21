@@ -33,7 +33,7 @@ src/
   auth/              login, refresh, logout, guards globaux, rate limiter, cookie de refresh
   users/             UsersService (toSessionUser, createAdmin), admin : liste, désactivation
   invitations/       invitations (admin) et inscription par token (public)
-  audit/             AuditService.log() (module global)
+  audit/             AuditService.log() (module global), GET /api/audit (admin, pagination par curseur sur l'id)
   apps/              apps : CRUD, propriétaire ou admin, limite de 4, hostname vérifié contre le cluster
   argocd/            ArgoCdService : refresh d'une Application de tenant (worker), coupé si ARGOCD_URL est vide
   logs/              LogsService : logs d'un site lus dans Loki, requête construite par l'API seule (`logQuery`), coupé si LOKI_URL est vide
