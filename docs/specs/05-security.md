@@ -55,12 +55,13 @@ Interfaces d'admin de la plateforme : pgAdmin (`pgadmin-khoster.mdlmr.fr`, rôle
 | Identifiants SMTP Resend | `/khoster/smtp/*` | worker |
 | Clés Garage | `/khoster/garage/*` | api, worker, CNPG |
 | Token du rôle `khoster-worker` du projet ArgoCD `khoster-tenants` (`get` seul) | `/khoster/argocd/TOKEN` | worker |
-| Identité machine Infisical (écriture sur `/khoster/tenants`) | `/khoster/infisical/*` | api |
+| Identité machine de l'API sur le projet `khoster-tenants` (écriture, ADR 0016) et id du projet | `/khoster/infisical/*` | api |
+| Identité machine d'ESO sur le projet `khoster-tenants` (lecture) | `/khoster/infisical-eso/*` | `ClusterSecretStore` `infisical-tenants` |
 | Login de pgAdmin (`PGADMIN_DEFAULT_EMAIL`, `PGADMIN_DEFAULT_PASSWORD`) | `/khoster/pgadmin/*` | pgAdmin |
 | PAT de pull GHCR | `/khoster/ghcr/PULL_TOKEN` | ClusterExternalSecret vers les namespaces tenants |
 | Secrets runtime des apps | `/khoster/tenants/<user>/<app>/<KEY>` | ExternalSecret dans `tenant-<user>` |
 
-Les valeurs secrètes saisies par un utilisateur sont écrites dans Infisical par l'API, puis ne sont plus jamais renvoyées au front (affichage masqué, remplacement possible).
+Les valeurs secrètes saisies par un utilisateur sont écrites dans le projet Infisical `khoster-tenants` par l'API, pendant la requête (jamais par une file : elles ne passent pas par Redis), puis ne sont plus jamais renvoyées au front (seuls les noms sont affichés, remplacement et suppression possibles). Le champ `value` des requêtes est masqué dans les logs.
 
 ## Protection des données
 
