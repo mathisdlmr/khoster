@@ -2,6 +2,9 @@ import {
   type App,
   type CreateAppRequest,
   createAppRequestSchema,
+  type PutSecretRequest,
+  putSecretRequestSchema,
+  secretKeySchema,
   type UpdateAppRequest,
   updateAppRequestSchema,
 } from '@khoster/contracts';
@@ -15,6 +18,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Req,
 } from '@nestjs/common';
 import type { Request } from 'express';
@@ -44,6 +48,27 @@ export class AppsController {
   @Get(':id')
   async get(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser): Promise<App> {
     return toApp(await this.apps.findOwned(id, user));
+  }
+
+  @Put(':id/secrets/:key')
+  putSecret(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('key', new ZodValidationPipe(secretKeySchema)) key: string,
+    @Body(new ZodValidationPipe(putSecretRequestSchema)) body: PutSecretRequest,
+    @CurrentUser() user: AuthUser,
+    @Req() req: Request,
+  ): Promise<App> {
+    return this.apps.putSecret(id, key, body.value, user, req.ip);
+  }
+
+  @Delete(':id/secrets/:key')
+  deleteSecret(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('key', new ZodValidationPipe(secretKeySchema)) key: string,
+    @CurrentUser() user: AuthUser,
+    @Req() req: Request,
+  ): Promise<App> {
+    return this.apps.deleteSecret(id, key, user, req.ip);
   }
 
   @Patch(':id')

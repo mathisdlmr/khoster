@@ -103,6 +103,7 @@ export class GitopsProcessor extends LoggedWorkerHost {
         title: `${tenant}/${app}: release ${release.number}`,
       });
     }
+    const nextjs = release.app.type === 'NEXTJS';
     const result = await putFile(
       this.github.octokit,
       this.github.gitops,
@@ -115,11 +116,14 @@ export class GitopsProcessor extends LoggedWorkerHost {
         imageDigest,
         release: release.number,
         hostname: release.app.hostname,
-        // Variables as they are at the approval: changing one takes a new release.
-        env:
-          release.app.type === 'NEXTJS'
-            ? Object.fromEntries(release.app.envVars.map((v) => [v.key, v.value ?? '']))
-            : {},
+        // Variables as they are at the approval: changing one takes a new release. A secret
+        // never goes in env: an empty env entry would shadow its envFrom value.
+        env: nextjs
+          ? Object.fromEntries(
+              release.app.envVars.filter((v) => !v.isSecret).map((v) => [v.key, v.value ?? '']),
+            )
+          : {},
+        secretsRef: nextjs && release.app.envVars.some((v) => v.isSecret),
       }),
       rollback
         ? `feat(apps): roll ${tenant}/${app} back with release ${release.number}`
