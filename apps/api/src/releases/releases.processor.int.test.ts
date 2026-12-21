@@ -529,6 +529,27 @@ spec:
     expect(t.github.calls.filter((c) => c.method === 'deleteFile')).toHaveLength(1);
   });
 
+  it('keeps the CR when a new app took the slug of the deleted one', async () => {
+    const t = await approved();
+    await t.approve();
+    await prisma.app.update({ where: { id: t.app.id }, data: { deletedAt: new Date() } });
+    await prisma.app.create({
+      data: {
+        ownerId: t.app.ownerId,
+        slug: 'site',
+        name: 'Site again',
+        type: 'STATIC',
+        hostname: `site-${t.slug}.example`,
+      },
+    });
+    await new GitopsProcessor(prisma, t.github.asService(), argocd).process({
+      id: '4',
+      name: 'delete-app',
+      data: { appId: t.app.id },
+    } as Job);
+    expect(t.appCr()).toBeDefined();
+  });
+
   it('removes the tenant of a deleted account, then the account, keeping an anonymous audit', async () => {
     const t = await approved();
     await t.approve();
