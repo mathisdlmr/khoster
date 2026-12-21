@@ -95,6 +95,10 @@ argocd:
 loki:
   url: http://loki.monitoring.svc:3100
 
+# Activity of the sites (CPU, memory, Traefik traffic), read by the API. Empty: no activity panel.
+prometheus:
+  url: http://kube-prometheus-stack-prometheus.monitoring.svc:9090
+
 # Traces of the api and the worker, sent to Alloy then Tempo. Empty: no traces.
 tracing:
   otlpEndpoint: http://alloy.monitoring.svc:4318
