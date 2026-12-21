@@ -11,7 +11,9 @@ Fini quand :
 
 ## Prérequis utilisateur
 
-- Projet Infisical `khoster-tenants`, deux identités machine (écriture pour l'API, lecture pour ESO), identifiants rangés dans Infisical. Avant la tâche 3 sur le cluster.
+- Projet Infisical `khoster-tenants` (environnement `prod`) et deux identités machine sur ce projet seulement : celle de l'API en écriture (secrets et dossiers), celle d'ESO en lecture.
+- Dans le projet du homelab : `/khoster/infisical/CLIENT_ID`, `CLIENT_SECRET`, `PROJECT_ID` (API) et `/khoster/infisical-eso/CLIENT_ID`, `CLIENT_SECRET` (ESO). Avant le déploiement : une clé absente fait échouer toute la synchro de `khoster-secrets`.
+- Branche homelab `feat/khoster-m6` : remplacer le `projectSlug` provisoire du store par le slug donné par Infisical avant le merge.
 
 ## Décisions
 
