@@ -3,7 +3,10 @@ import type { Job } from 'bullmq';
 import { GitHubService } from '../github/github.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { LoggedWorkerHost } from '../queue';
-import { type CreateTenantJob, GITOPS_QUEUE } from './gitops.queue';
+import { mergeRelease } from '../releases/push-release';
+import { transition, TransitionConflict } from '../releases/transitions';
+import { appManifest, appPath } from './app-manifest';
+import { type ApproveReleaseJob, type CreateTenantJob, GITOPS_QUEUE } from './gitops.queue';
 import { putFile } from './repo-files';
 import { tenantManifest, tenantPath } from './tenant-manifest';
 
@@ -19,11 +22,78 @@ export class GitopsProcessor extends LoggedWorkerHost {
 
   async process(job: Job): Promise<void> {
     if (job.name === 'create-tenant') return this.createTenant(job.data as CreateTenantJob);
+    if (job.name === 'approve-release') return this.approveRelease(job.data as ApproveReleaseJob);
     throw new Error(`Unknown job ${job.name}`);
   }
 
   protected describe(job: Job) {
-    return { userId: (job.data as Partial<CreateTenantJob>).userId };
+    const data = job.data as Partial<CreateTenantJob & ApproveReleaseJob>;
+    return { userId: data.userId, releaseId: data.releaseId };
+  }
+
+  /**
+   * APPROVED → DEPLOYING: squash merge and tag in khoster-builds, App CR in khoster-gitops.
+   * Every step can be replayed (spec 03, "Idempotence"). The ArgoCD refresh comes with the
+   * deployment tracking.
+   */
+  private async approveRelease({ releaseId }: ApproveReleaseJob): Promise<void> {
+    const release = await this.prisma.release.findUnique({
+      where: { id: releaseId },
+      include: { app: { include: { owner: { select: { slug: true } } } } },
+    });
+    if (release?.status !== 'APPROVED') {
+      this.logger.warn(
+        { releaseId, status: release?.status },
+        'approve-release: release not approved, nothing to do',
+      );
+      return;
+    }
+    const { prNumber, headSha, imageRef, imageDigest } = release;
+    if (!prNumber || !headSha || !imageRef || !imageDigest) {
+      throw new Error(`Release ${releaseId} is approved without a PR or an image`);
+    }
+    const tenant = release.app.owner.slug;
+    const app = release.app.slug;
+    const tag = `${tenant}-${app}-r${release.number}`;
+
+    const mergeSha = await mergeRelease(this.github.octokit, this.github.builds, {
+      prNumber,
+      headSha,
+      branch: release.branch,
+      tag,
+      title: `${tenant}/${app}: release ${release.number}`,
+    });
+    const result = await putFile(
+      this.github.octokit,
+      this.github.gitops,
+      appPath(tenant, app),
+      appManifest({
+        tenant,
+        app,
+        type: release.app.type,
+        imageRef,
+        imageDigest,
+        release: release.number,
+        hostname: release.app.hostname,
+      }),
+      `feat(apps): deploy ${tenant}/${app} release ${release.number}`,
+    );
+    try {
+      await this.prisma.$transaction((tx) =>
+        transition(tx, releaseId, 'APPROVED', 'DEPLOYING', {
+          message: 'Validée, déploiement en cours.',
+          data: { gitTag: tag },
+        }),
+      );
+    } catch (err) {
+      if (!(err instanceof TransitionConflict)) throw err;
+      this.logger.warn({ releaseId }, 'approve-release: release moved meanwhile');
+      return;
+    }
+    this.logger.log(
+      { releaseId, prNumber, mergeSha, tag, appCr: result },
+      `Release ${releaseId}: merged, tagged ${tag}, App CR ${result}`,
+    );
   }
 
   /** The Tenant CR, from which the operator creates tenant-<slug> (ArgoCD ApplicationSet). */

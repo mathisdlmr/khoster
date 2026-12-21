@@ -1,7 +1,12 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, Logger } from '@nestjs/common';
 import type { Queue } from 'bullmq';
-import { type CreateTenantJob, GITOPS_QUEUE, gitopsJobOptions } from './gitops.queue';
+import {
+  type ApproveReleaseJob,
+  type CreateTenantJob,
+  GITOPS_QUEUE,
+  gitopsJobOptions,
+} from './gitops.queue';
 
 /** Producer side (api, CLI): the worker commits. */
 @Injectable()
@@ -13,17 +18,28 @@ export class GitopsService {
   }
 
   /** Idempotent: the job writes the tenant only if it is missing or different. */
-  async createTenant(userId: string): Promise<void> {
-    const data: CreateTenantJob = { userId };
-    // A fixed id: one pending job per user, however often it is requested.
-    const jobId = `create-tenant-${userId}`;
+  createTenant(userId: string): Promise<void> {
+    return this.addOnce('create-tenant', `create-tenant-${userId}`, { userId });
+  }
+
+  /** Merge, tag and App CR of a release the admin approved (APPROVED → DEPLOYING). */
+  approveRelease(releaseId: string): Promise<void> {
+    return this.addOnce('approve-release', `approve-release-${releaseId}`, { releaseId });
+  }
+
+  /** A fixed id: one pending job per target, however often it is requested. */
+  private async addOnce(
+    name: string,
+    jobId: string,
+    data: CreateTenantJob | ApproveReleaseJob,
+  ): Promise<void> {
     // A failed job is kept a week and would make add() a silent no-op: run it again instead.
     const failed = await this.queue.getJob(jobId);
     if (failed && (await failed.isFailed())) {
-      this.logger.log({ jobId, userId }, 'Retrying a failed create-tenant job');
+      this.logger.log({ jobId }, `Retrying a failed ${name} job`);
       await failed.retry();
       return;
     }
-    await this.queue.add('create-tenant', data, { ...gitopsJobOptions, jobId });
+    await this.queue.add(name, data, { ...gitopsJobOptions, jobId });
   }
 }
