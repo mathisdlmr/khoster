@@ -24,12 +24,15 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	khosterv1alpha1 "github.com/mathisdlmr/khoster/apps/operator/api/v1alpha1"
+	"github.com/mathisdlmr/khoster/apps/operator/internal/resources"
 )
 
 // Valid digests: the CRD rejects anything else.
@@ -102,6 +105,50 @@ var _ = Describe("App controller", func() {
 		Expect(deploy.Spec.Template.Spec.Containers[0].Image).To(Equal(imageV2))
 		Expect(k8sClient.Get(ctx, key, svc)).To(Succeed())
 		Expect(svc.Spec.ClusterIP).To(Equal(ip))
+	})
+
+	It("mounts the secrets of the app while secretsRef is set, and drops them after", func() {
+		secretsKey := types.NamespacedName{Name: "hello-secrets", Namespace: ns}
+		es := func() *unstructured.Unstructured {
+			u := &unstructured.Unstructured{}
+			u.SetGroupVersionKind(resources.ExternalSecretGVK)
+			return u
+		}
+		setSecretsRef := func(on bool) {
+			app := &khosterv1alpha1.App{}
+			Expect(k8sClient.Get(ctx, key, app)).To(Succeed())
+			app.Spec.SecretsRef = on
+			Expect(k8sClient.Update(ctx, app)).To(Succeed())
+			reconcileApp(key)
+		}
+
+		setSecretsRef(true)
+		got := es()
+		Expect(k8sClient.Get(ctx, secretsKey, got)).To(Succeed())
+		finds, _, _ := unstructured.NestedSlice(got.Object, "spec", "dataFrom")
+		Expect(finds).To(HaveLen(1))
+		path, _, _ := unstructured.NestedString(finds[0].(map[string]any), "find", "path")
+		Expect(path).To(Equal("/carol/hello"))
+		app := &khosterv1alpha1.App{}
+		Expect(k8sClient.Get(ctx, key, app)).To(Succeed())
+		Expect(metav1.IsControlledBy(got, app)).To(BeTrue())
+		deploy := &appsv1.Deployment{}
+		Expect(k8sClient.Get(ctx, key, deploy)).To(Succeed())
+		Expect(deploy.Spec.Template.Spec.Containers[0].EnvFrom[0].SecretRef.Name).To(Equal("hello-secrets"))
+
+		// A default filled in by ESO is no change: the next pass leaves the object alone.
+		Expect(unstructured.SetNestedField(finds[0].(map[string]any), "Default", "find", "conversionStrategy")).To(Succeed())
+		Expect(unstructured.SetNestedSlice(got.Object, finds, "spec", "dataFrom")).To(Succeed())
+		Expect(k8sClient.Update(ctx, got)).To(Succeed())
+		version := got.GetResourceVersion()
+		reconcileApp(key)
+		Expect(k8sClient.Get(ctx, secretsKey, got)).To(Succeed())
+		Expect(got.GetResourceVersion()).To(Equal(version))
+
+		setSecretsRef(false)
+		Expect(apierrors.IsNotFound(k8sClient.Get(ctx, secretsKey, es()))).To(BeTrue())
+		Expect(k8sClient.Get(ctx, key, deploy)).To(Succeed())
+		Expect(deploy.Spec.Template.Spec.Containers[0].EnvFrom).To(BeEmpty())
 	})
 
 	It("refuses an App outside a tenant namespace", func() {
