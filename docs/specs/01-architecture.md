@@ -50,7 +50,7 @@ Le webhook GitHub est un module de l'API, pas un service séparé. Il n'y a pas 
 |---|---|
 | ArgoCD | Synchronise `khoster-gitops` via un ApplicationSet |
 | Traefik + wildcard `*.mdlmr.fr` | Exposition de la plateforme et des sites, sans certificat supplémentaire |
-| External Secrets + Infisical | Secrets de la plateforme (`/khoster`) et secrets runtime des apps (`/khoster/tenants/...`) |
+| External Secrets + Infisical | Secrets de la plateforme (`/khoster` du projet du homelab) et secrets runtime des apps (projet `khoster-tenants`, `/<user>/<app>/`, ADR 0016) |
 | Garage S3 | Bucket `khoster-uploads` (zips temporaires), bucket `khoster-pg` (backups CNPG) |
 | Prometheus, Grafana, Loki, Tempo, Alloy | Métriques, logs et traces de la plateforme ; logs des sites |
 | Longhorn | PVC de Postgres et Redis |
@@ -166,6 +166,8 @@ L'API marque la ligne supprimée (soft delete) et annule une release en attente 
 | GitHub → api | Webhooks signés (`X-Hub-Signature-256`) |
 | worker → ArgoCD | API ArgoCD interne (`http://argocd-server.argocd.svc`, le serveur tourne en `server.insecure`), token du rôle `khoster-worker` du projet `khoster-tenants`, limité à `get` : un refresh est un `GET ?refresh=normal` |
 | api, worker → Kubernetes | Lecture seule (ServiceAccount `khoster-api`) : `list` des `ingresses` (vérification des hostnames), `get` des `apps.khoster.mdlmr.fr` (`reconcile-releases`) |
+| api → Infisical | API REST (`eu.infisical.com`, timeout 10 s), identité de l'API sur le projet `khoster-tenants` : écriture des secrets des apps pendant la requête (ADR 0016) |
+| ESO → Infisical | `ClusterSecretStore` `infisical-tenants`, limité aux namespaces des tenants ; `ExternalSecret` créé par l'opérateur |
 | api → Loki | LogQL HTTP avec `{namespace="tenant-<user>"}` imposé côté serveur |
 | ArgoCD → cluster | Application des CRs depuis `khoster-gitops` |
 | operator → Kubernetes | controller-runtime |
