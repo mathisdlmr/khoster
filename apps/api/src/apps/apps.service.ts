@@ -21,6 +21,7 @@ import type { AuthUser } from '../auth/decorators';
 import { ClusterService } from '../cluster/cluster.service';
 import type { EnvScope, Prisma } from '../generated/prisma/client';
 import { GitopsService } from '../gitops/gitops.service';
+import { InfisicalService } from '../infisical/infisical.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RELEASES_QUEUE, releaseJobOptions } from '../releases/releases.queue';
 import { transition } from '../releases/transitions';
@@ -47,6 +48,7 @@ export function toApp(app: AppRow): App {
     outputDir: app.outputDir,
     buildEnv: envOf(app.envVars, 'BUILD'),
     runtimeEnv: envOf(app.envVars, 'RUNTIME'),
+    secretKeys: app.envVars.filter((v) => v.isSecret).map((v) => v.key),
     owner: app.owner,
     currentReleaseId: app.currentReleaseId,
     latestRelease: app.releases[0]
@@ -60,8 +62,24 @@ export function toApp(app: AppRow): App {
 const notFound = () => new NotFoundException({ code: 'APP_NOT_FOUND', message: 'App not found' });
 const envRows = (env: Record<string, string>, scope: EnvScope) =>
   Object.entries(env).map(([key, value]) => ({ key, value, scope }));
-const envOf = (rows: { key: string; value: string | null; scope: EnvScope }[], scope: EnvScope) =>
-  Object.fromEntries(rows.filter((v) => v.scope === scope).map((v) => [v.key, v.value ?? '']));
+/** Plain variables of a scope: secrets have no value here, they are listed apart (secretKeys). */
+const envOf = (
+  rows: { key: string; value: string | null; scope: EnvScope; isSecret: boolean }[],
+  scope: EnvScope,
+) =>
+  Object.fromEntries(
+    rows.filter((v) => v.scope === scope && !v.isSecret).map((v) => [v.key, v.value ?? '']),
+  );
+const nextjsOnly = () =>
+  new BadRequestException({
+    code: 'RUNTIME_ENV_NEXTJS_ONLY',
+    message: 'Runtime variables and secrets only apply to Next.js apps',
+  });
+const keyTaken = (key: string) =>
+  new ConflictException({
+    code: 'ENV_KEY_TAKEN',
+    message: `${key} is already a secret or a runtime variable of this app`,
+  });
 
 @Injectable()
 export class AppsService {
@@ -72,6 +90,7 @@ export class AppsService {
     private readonly audit: AuditService,
     private readonly cluster: ClusterService,
     private readonly gitops: GitopsService,
+    private readonly infisical: InfisicalService,
     @InjectQueue(RELEASES_QUEUE) private readonly releases: Queue,
   ) {}
 
@@ -156,18 +175,20 @@ export class AppsService {
       });
     }
     if (input.runtimeEnv && Object.keys(input.runtimeEnv).length > 0 && app.type !== 'NEXTJS') {
-      throw new BadRequestException({
-        code: 'RUNTIME_ENV_NEXTJS_ONLY',
-        message: 'runtimeEnv only applies to Next.js apps',
-      });
+      throw nextjsOnly();
     }
+    const secret = Object.keys(input.runtimeEnv ?? {}).find((key) =>
+      app.envVars.some((v) => v.isSecret && v.key === key),
+    );
+    if (secret) throw keyTaken(secret);
     const updated = await this.prisma.$transaction(async (tx) => {
       for (const [scope, env] of [
         ['BUILD', input.buildEnv],
         ['RUNTIME', input.runtimeEnv],
       ] as const) {
         if (!env) continue;
-        await tx.envVar.deleteMany({ where: { appId: id, scope } });
+        // Secrets are set one by one (putSecret), never replaced with the plain variables.
+        await tx.envVar.deleteMany({ where: { appId: id, scope, isSecret: false } });
         await tx.envVar.createMany({
           data: envRows(env, scope).map((row) => ({ ...row, appId: id })),
         });
@@ -198,12 +219,88 @@ export class AppsService {
    * Soft delete: frees the slug and hostname. ponytail: the site itself (App CR, image) is not
    * removed yet, that comes with deployments in M5.
    */
+  /** Creates or replaces a secret variable: the value goes to Infisical, only the name stays here. */
+  async putSecret(
+    id: string,
+    key: string,
+    value: string,
+    user: AuthUser,
+    ip?: string,
+  ): Promise<App> {
+    const app = await this.findOwned(id, user);
+    if (app.type !== 'NEXTJS') throw nextjsOnly();
+    if (app.envVars.some((v) => v.scope === 'RUNTIME' && !v.isSecret && v.key === key)) {
+      throw keyTaken(key);
+    }
+    await this.secrets('set', app.id, key, () =>
+      this.infisical.putSecret(app.owner.slug, app.slug, key, value),
+    );
+    await this.prisma.envVar.upsert({
+      where: { appId_scope_key: { appId: id, scope: 'RUNTIME', key } },
+      create: { appId: id, scope: 'RUNTIME', key, isSecret: true, value: null },
+      update: {}, // updatedAt moves anyway: the value changed in Infisical
+    });
+    await this.audit.log({
+      actorId: user.id,
+      action: 'app.secret_set',
+      targetType: 'app',
+      targetId: id,
+      metadata: { key },
+      ip,
+    });
+    return toApp(await this.findOwned(id, user));
+  }
+
+  async deleteSecret(id: string, key: string, user: AuthUser, ip?: string): Promise<App> {
+    const app = await this.findOwned(id, user);
+    if (!app.envVars.some((v) => v.isSecret && v.key === key)) {
+      throw new NotFoundException({ code: 'SECRET_NOT_FOUND', message: 'Secret not found' });
+    }
+    await this.secrets('delete', app.id, key, () =>
+      this.infisical.deleteSecret(app.owner.slug, app.slug, key),
+    );
+    await this.prisma.envVar.delete({
+      where: { appId_scope_key: { appId: id, scope: 'RUNTIME', key } },
+    });
+    await this.audit.log({
+      actorId: user.id,
+      action: 'app.secret_deleted',
+      targetType: 'app',
+      targetId: id,
+      metadata: { key },
+      ip,
+    });
+    return toApp(await this.findOwned(id, user));
+  }
+
+  /** An Infisical call on behalf of the user: 503 when off or failing (the body is masked like any 5xx), logged without the value. */
+  private async secrets(
+    operation: string,
+    appId: string,
+    key: string,
+    call: () => Promise<void>,
+  ): Promise<void> {
+    if (!this.infisical.enabled) {
+      this.logger.warn({ appId, key }, `Cannot ${operation} secret ${key}: Infisical is off`);
+      throw new ServiceUnavailableException();
+    }
+    try {
+      await call();
+    } catch (err) {
+      this.logger.error(
+        { err, appId, key },
+        `Could not ${operation} secret ${key} of app ${appId}`,
+      );
+      throw new ServiceUnavailableException();
+    }
+  }
+
   /**
    * Soft delete, then the gitops queue removes the App CR (ArgoCD prunes it). A release waiting
    * is cancelled; one being deployed must finish first, or approve-release would write the CR back.
    */
   async remove(id: string, user: AuthUser, ip?: string): Promise<void> {
-    await this.findOwned(id, user);
+    const app = await this.findOwned(id, user);
     const cancelled = await this.prisma.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<unknown[]>`
         SELECT id FROM apps WHERE id = ${id}::uuid AND deleted_at IS NULL FOR UPDATE`;
@@ -233,6 +330,12 @@ export class AppsService {
       targetId: id,
       ip,
     });
+    if (app.envVars.some((v) => v.isSecret)) {
+      // The API holds the Infisical identity, not the worker: the folder goes here.
+      await this.infisical.deleteApp(app.owner.slug, app.slug).catch((err: unknown) => {
+        this.logger.error({ err, appId: id }, `Could not delete the secrets of deleted app ${id}`);
+      });
+    }
     try {
       if (cancelled) {
         await this.releases.add(

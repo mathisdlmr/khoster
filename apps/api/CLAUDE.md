@@ -36,6 +36,7 @@ src/
   audit/             AuditService.log() (module global)
   apps/              apps : CRUD, propriétaire ou admin, limite de 4, hostname vérifié contre le cluster
   argocd/            ArgoCdService : refresh d'une Application de tenant (worker), coupé si ARGOCD_URL est vide
+  infisical/         InfisicalService : secrets des apps dans le projet `khoster-tenants` (ADR 0016), api seulement, coupé si INFISICAL_URL est vide
   cluster/           ClusterService : lecture seule de l'API Kubernetes (ServiceAccount du pod : Ingresses, CR `App`), coupée par CLUSTER_CHECKS=false
   queue.ts           connexion BullMQ (REDIS_URL), LoggedWorkerHost
   github/            GitHubService : seul client GitHub (App khoster, token d'installation), timeout de 30 s par appel
@@ -98,6 +99,7 @@ test/fixtures/sites/ un site d'exemple par type (static, react, nextjs), constru
 - Webhook GitHub : `rawBody: true` à la création de l'app (`main.ts` et `test/app.ts`), la signature se vérifie sur `req.rawBody` avant de lire un seul champ. Content type `application/json` côté GitHub App, événements `workflow_run` et `pull_request`. Un événement arrive souvent pour une release qui a déjà avancé (PR fermée par close-release, run fini après une annulation) : relire le statut et ignorer, jamais d'erreur. Le digest se lit dans le worker (job `record-build`), pas dans la requête : GitHub coupe à 10 s.
 - Un email s'envoie toujours par la file : `notificationsService.sendEmail(to, 'invitation', props)` côté api, rendu et envoi SMTP par le worker. Jamais d'envoi direct depuis une requête HTTP.
 - Emails de release : `ReleaseNotifier.notify(releaseId, kind)` après une transition validée, jamais dans sa transaction ni après un `TransitionConflict` (l'autre acteur a déjà envoyé le sien). Il ne lève jamais : la release a déjà bougé.
+- Secrets des apps : la valeur va à Infisical pendant la requête (jamais par une file : Redis garde les jobs), seul le nom reste en base (`env_vars.is_secret`, scope `RUNTIME`, `value` null). Toute lecture des variables `RUNTIME` doit filtrer `isSecret` : un secret dans `env` de la CR masquerait sa valeur `envFrom`.
 - Nouveau template : un composant dans `packages/emails/src/`, ajouté à `EmailTemplates` et `templates` de son `index.ts`. Les props passent par JSON (dates en ISO 8601).
 - Les données d'un job peuvent contenir un lien à usage unique : pas de destinataire ni de lien dans les logs, et les options de `notifications.queue.ts` purgent les jobs terminés.
 - SMTP : Mailpit en dev (UI `:8025`), Resend en prod (port 465 = TLS implicite). Timeouts de 10 s (connexion) et 30 s (socket) : sans eux, nodemailer attend jusqu'à 10 min un serveur muet. `SMTP_USER`/`SMTP_PASSWORD` ne vont qu'au worker.
