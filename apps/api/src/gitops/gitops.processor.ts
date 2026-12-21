@@ -50,6 +50,16 @@ export class GitopsProcessor extends LoggedWorkerHost {
     if (!app?.deletedAt) {
       return void this.logger.warn({ appId }, 'delete-app: app not deleted, nothing to do');
     }
+    // A new app with the same slug owns the same CR path: a late retry must not delete its site.
+    const successor = await this.prisma.app.findFirst({
+      where: { ownerId: app.ownerId, slug: app.slug, deletedAt: null },
+    });
+    if (successor) {
+      return void this.logger.warn(
+        { appId, successorId: successor.id },
+        'delete-app: the slug belongs to a new app, CR kept',
+      );
+    }
     const tenant = app.owner.slug;
     const result = await deleteFile(
       this.github.octokit,
