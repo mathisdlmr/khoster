@@ -98,7 +98,11 @@ La GitHub App est abonnée à `workflow_run` (`completed`) et `pull_request` (`c
 - Build échoué : la release passe à `BUILD_FAILED`, avec le lien vers les logs du run. L'utilisateur est notifié.
 - PR fermée hors de Khoster : la release passe à `CANCELLED`. L'événement est ignoré si `merged: true` ou si la release est déjà `APPROVED` ou au-delà, parce que le merge fait par Khoster à l'approbation déclenche lui aussi `pull_request: closed`.
 
-Un job répétable `reconcile-releases` (toutes les 5 min) rattrape les webhooks perdus : il interroge GitHub pour les releases en `BUILDING` depuis plus de 15 min et Kubernetes pour celles en `DEPLOYING` depuis plus de 10 min.
+Un job répétable `reconcile-releases` (toutes les 15 s, dans le worker) suit les déploiements et rattrape ce qui s'est perdu :
+
+- `DEPLOYING` : lit la CR `App` et passe à `LIVE` ou `DEPLOY_FAILED` (10 min au plus) ;
+- `APPROVED` depuis plus d'une minute : remet `approve-release` en file (un job en échec est relancé) ;
+- `BUILDING` depuis plus de 15 min : interroge GitHub sur le run du commit de la release et applique le même traitement que le webhook `workflow_run`.
 
 ## Approbation et refus
 
