@@ -44,12 +44,14 @@ export function Nav({ user, onLogout }: { user?: SessionUser; onLogout?: () => v
       <ThemeToggle />
       {user && (
         <>
-          <span
+          <Link
+            href="/account"
             title={`${user.displayName} (${user.email})`}
-            className="grid size-[34px] place-items-center rounded-full bg-c3 font-semibold text-tile-fg"
+            aria-label="Mon compte"
+            className="grid size-[34px] place-items-center rounded-full bg-c3 font-semibold text-tile-fg hover:no-underline"
           >
             {user.displayName.charAt(0).toUpperCase()}
-          </span>
+          </Link>
           {onLogout && (
             <Button variant="secondary" size="icon" aria-label="Se déconnecter" onClick={onLogout}>
               <SignOutIcon weight="fill" aria-hidden />

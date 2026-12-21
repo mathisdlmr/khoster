@@ -9,6 +9,8 @@ const messages: Record<string, string> = {
   SLUG_TAKEN: 'Ce nom est déjà pris.',
   EMAIL_TAKEN: 'Un compte existe déjà avec cet email.',
   CANNOT_CHANGE_SELF: 'Tu ne peux pas modifier ton propre compte.',
+  CANNOT_DELETE_ADMIN: 'Un compte admin ne peut pas être supprimé.',
+  SESSION_NOT_FOUND: 'Cet appareil est déjà déconnecté.',
   INVITATION_NOT_FOUND: "Cette invitation n'existe plus.",
   USER_NOT_FOUND: "Ce compte n'existe plus.",
   CROSS_SITE_REQUEST: 'Requête refusée. Recharge la page.',
