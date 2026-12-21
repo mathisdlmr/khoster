@@ -60,6 +60,17 @@ export const runtimeEnvSchema = z
   );
 export type RuntimeEnv = z.infer<typeof runtimeEnvSchema>;
 
+/** Name of a secret variable (Next.js only): same rules as a runtime variable. */
+export const secretKeySchema = envKeySchema.refine((key) => !RESERVED_RUNTIME_KEYS.includes(key), {
+  message: `Noms réservés par la plateforme : ${RESERVED_RUNTIME_KEYS.join(', ')}`,
+});
+
+/** PUT /api/apps/:id/secrets/:key. The value goes to Infisical, never back to the browser. */
+export const putSecretRequestSchema = z.object({
+  value: z.string().min(1, 'La valeur est vide.').max(4096),
+});
+export type PutSecretRequest = z.infer<typeof putSecretRequestSchema>;
+
 export const createAppRequestSchema = z
   .object({
     name: appNameSchema,
@@ -101,6 +112,8 @@ export const appSchema = z.object({
   outputDir: z.string().nullable(),
   buildEnv: z.record(z.string(), z.string()),
   runtimeEnv: z.record(z.string(), z.string()),
+  /** Names of the secret variables; their values are never returned. */
+  secretKeys: z.array(z.string()),
   owner: z.object({ id: z.uuid(), slug: z.string() }),
   currentReleaseId: z.uuid().nullable(),
   /** The most recent release, whatever its status (app card, app page). */
@@ -123,3 +136,18 @@ export type PendingRelease = z.infer<typeof pendingReleaseSchema>;
 
 export const appHostname = (appSlug: string, userSlug: string) =>
   `${appSlug}-${userSlug}.${PLATFORM_DOMAIN}`;
+
+/** GET /api/apps/:id/logs: the most recent lines first, over a fixed window. */
+export const LOG_WINDOWS = ['15m', '1h', '6h', '24h'] as const;
+export const appLogsQuerySchema = z.object({
+  since: z.enum(LOG_WINDOWS).default('1h'),
+  limit: z.coerce.number().int().min(1).max(1000).default(200),
+});
+export type AppLogsQuery = z.infer<typeof appLogsQuerySchema>;
+
+export const logLineSchema = z.object({
+  at: z.string(),
+  pod: z.string(),
+  line: z.string(),
+});
+export type LogLine = z.infer<typeof logLineSchema>;

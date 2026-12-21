@@ -1,7 +1,13 @@
 import {
   type App,
+  type AppLogsQuery,
+  appLogsQuerySchema,
+  type LogLine,
   type CreateAppRequest,
   createAppRequestSchema,
+  type PutSecretRequest,
+  putSecretRequestSchema,
+  secretKeySchema,
   type UpdateAppRequest,
   updateAppRequestSchema,
 } from '@khoster/contracts';
@@ -15,17 +21,23 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
+  Query,
   Req,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { type AuthUser, CurrentUser } from '../auth/decorators';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import { LogsService } from '../logs/logs.service';
 import { AppsService, toApp } from './apps.service';
 
 /** The caller's apps. An admin can read and change any app by id. */
 @Controller('apps')
 export class AppsController {
-  constructor(private readonly apps: AppsService) {}
+  constructor(
+    private readonly apps: AppsService,
+    private readonly siteLogs: LogsService,
+  ) {}
 
   @Get()
   list(@CurrentUser() user: AuthUser): Promise<App[]> {
@@ -41,9 +53,41 @@ export class AppsController {
     return this.apps.create(body, user, req.ip);
   }
 
+  /** The site's logs from Loki, filtered on the app server-side (spec 05). */
+  @Get(':id/logs')
+  async logs(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query(new ZodValidationPipe(appLogsQuerySchema)) query: AppLogsQuery,
+    @CurrentUser() user: AuthUser,
+  ): Promise<LogLine[]> {
+    const app = await this.apps.findOwned(id, user);
+    return this.siteLogs.read(app.owner.slug, app.slug, query);
+  }
+
   @Get(':id')
   async get(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser): Promise<App> {
     return toApp(await this.apps.findOwned(id, user));
+  }
+
+  @Put(':id/secrets/:key')
+  putSecret(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('key', new ZodValidationPipe(secretKeySchema)) key: string,
+    @Body(new ZodValidationPipe(putSecretRequestSchema)) body: PutSecretRequest,
+    @CurrentUser() user: AuthUser,
+    @Req() req: Request,
+  ): Promise<App> {
+    return this.apps.putSecret(id, key, body.value, user, req.ip);
+  }
+
+  @Delete(':id/secrets/:key')
+  deleteSecret(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('key', new ZodValidationPipe(secretKeySchema)) key: string,
+    @CurrentUser() user: AuthUser,
+    @Req() req: Request,
+  ): Promise<App> {
+    return this.apps.deleteSecret(id, key, user, req.ip);
   }
 
   @Patch(':id')

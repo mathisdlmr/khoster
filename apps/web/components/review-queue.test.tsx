@@ -26,6 +26,7 @@ const pending: PendingRelease = {
   imageDigest: `sha256:${'a'.repeat(64)}`,
   failureReason: null,
   reviewComment: null,
+  rollbackOf: null,
   createdAt: '2026-12-20T10:00:00.000Z',
   updatedAt: '2026-12-20T10:05:00.000Z',
   app: {
@@ -38,6 +39,7 @@ const pending: PendingRelease = {
     outputDir: null,
     buildEnv: { NEXT_PUBLIC_TITLE: 'Recettes' },
     runtimeEnv: { API_URL: 'https://api.example' },
+    secretKeys: [],
     owner: { id: '01a29480-0000-7000-8000-000000000003', slug: 'paule' },
     currentReleaseId: null,
     latestRelease: null,

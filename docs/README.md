@@ -38,13 +38,14 @@ Chaque décision prise pendant le cadrage a son fichier dans [adr/](adr/). Une s
 | [0006](adr/0006-communication-entre-composants.md) | BullMQ entre processus Node, CRs Kubernetes entre l'API et l'opérateur |
 | [0007](adr/0007-auth-jwt.md) | Auth JWT maison avec refresh token rotatif |
 | [0008](adr/0008-email.md) | Resend en SMTP, templates React Email, Mailpit en local |
-| [0009](adr/0009-secrets-des-apps.md) | Secrets runtime des apps dans Infisical, lus par ESO |
+| [0009](adr/0009-secrets-des-apps.md) | Secrets runtime des apps dans Infisical, lus par ESO (remplacée par 0016) |
 | [0010](adr/0010-tenant-egal-utilisateur.md) | Un tenant = un utilisateur, pas d'organisations en v1 |
 | [0011](adr/0011-observabilite-existante.md) | Réutilisation de la stack d'observabilité du homelab |
 | [0012](adr/0012-deploiement-de-la-plateforme.md) | La plateforme est déployée par une Application du repo homelab |
 | [0013](adr/0013-garage-en-dev-local.md) | Garage plutôt que MinIO en dev local |
 | [0014](adr/0014-cookie-refresh-path.md) | Cookie de refresh `__Host-` en `Path=/` |
 | [0015](adr/0015-interfaces-admin-pgadmin-redisinsight.md) | pgAdmin et RedisInsight derrière Cloudflare Access |
+| [0016](adr/0016-projet-infisical-des-tenants.md) | Projet Infisical dédié aux secrets des tenants, `ClusterSecretStore` `infisical-tenants` |
 
 ## Capacité
 

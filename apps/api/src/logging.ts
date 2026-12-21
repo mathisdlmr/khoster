@@ -8,7 +8,12 @@ export const loggingModule = LoggerModule.forRootAsync({
     pinoHttp: {
       level: config.LOG_LEVEL,
       // Never log credentials: bearer tokens, refresh cookie.
-      redact: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'],
+      redact: [
+        'req.headers.authorization',
+        'req.headers.cookie',
+        'res.headers["set-cookie"]',
+        'req.body.value', // secret variables (PUT /api/apps/:id/secrets/:key)
+      ],
       autoLogging: {
         ignore: (req) => req.url === '/api/health' || req.url === '/api/health/ready',
       },

@@ -7,8 +7,14 @@ import { LoggedWorkerHost } from '../queue';
 import { mergeRelease } from '../releases/push-release';
 import { transition, TransitionConflict } from '../releases/transitions';
 import { appManifest, appPath } from './app-manifest';
-import { type ApproveReleaseJob, type CreateTenantJob, GITOPS_QUEUE } from './gitops.queue';
-import { putFile } from './repo-files';
+import {
+  type ApproveReleaseJob,
+  type CreateTenantJob,
+  type DeleteAccountJob,
+  type DeleteAppJob,
+  GITOPS_QUEUE,
+} from './gitops.queue';
+import { deleteFile, putFile } from './repo-files';
 import { tenantManifest, tenantPath } from './tenant-manifest';
 
 // ponytail: concurrency 1 holds with a single worker replica; several replicas would need a lock.
@@ -25,12 +31,82 @@ export class GitopsProcessor extends LoggedWorkerHost {
   async process(job: Job): Promise<void> {
     if (job.name === 'create-tenant') return this.createTenant(job.data as CreateTenantJob);
     if (job.name === 'approve-release') return this.approveRelease(job.data as ApproveReleaseJob);
+    if (job.name === 'delete-app') return this.deleteApp(job.data as DeleteAppJob);
+    if (job.name === 'delete-account') return this.deleteAccount(job.data as DeleteAccountJob);
     throw new Error(`Unknown job ${job.name}`);
   }
 
   protected describe(job: Job) {
-    const data = job.data as Partial<CreateTenantJob & ApproveReleaseJob>;
-    return { userId: data.userId, releaseId: data.releaseId };
+    const data = job.data as Partial<CreateTenantJob & ApproveReleaseJob & DeleteAppJob>;
+    return { userId: data.userId, releaseId: data.releaseId, appId: data.appId };
+  }
+
+  /** delete-app: the App CR of a deleted app leaves khoster-gitops. Replayable. */
+  private async deleteApp({ appId }: DeleteAppJob): Promise<void> {
+    const app = await this.prisma.app.findUnique({
+      where: { id: appId },
+      include: { owner: { select: { slug: true } } },
+    });
+    if (!app?.deletedAt) {
+      return void this.logger.warn({ appId }, 'delete-app: app not deleted, nothing to do');
+    }
+    // A new app with the same slug owns the same CR path: a late retry must not delete its site.
+    const successor = await this.prisma.app.findFirst({
+      where: { ownerId: app.ownerId, slug: app.slug, deletedAt: null },
+    });
+    if (successor) {
+      return void this.logger.warn(
+        { appId, successorId: successor.id },
+        'delete-app: the slug belongs to a new app, CR kept',
+      );
+    }
+    const tenant = app.owner.slug;
+    const result = await deleteFile(
+      this.github.octokit,
+      this.github.gitops,
+      appPath(tenant, app.slug),
+      `feat(apps): delete ${tenant}/${app.slug}`,
+    );
+    if (result === 'deleted') await this.argocd.refreshTenant(tenant);
+    this.logger.log({ appId, appCr: result }, `App ${tenant}/${app.slug}: CR ${result}`);
+  }
+
+  /**
+   * delete-account: the files of the tenant leave khoster-gitops (the ApplicationSet then deletes
+   * its Application, whose finalizer takes the CRs and the namespace), then the account goes:
+   * audit lines kept without IP nor email, everything else by cascade. Replayable.
+   */
+  private async deleteAccount({ userId }: DeleteAccountJob): Promise<void> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { apps: { select: { slug: true } } },
+    });
+    if (!user) return void this.logger.log({ userId }, 'delete-account: already deleted');
+    if (user.status !== 'DISABLED') {
+      return void this.logger.warn({ userId }, 'delete-account: account active again, kept');
+    }
+    // Every App CR this account ever had: soft-deleted apps included, their file may remain.
+    const paths = [
+      ...new Set(user.apps.map((app) => appPath(user.slug, app.slug))),
+      tenantPath(user.slug),
+    ];
+    for (const path of paths) {
+      await deleteFile(
+        this.github.octokit,
+        this.github.gitops,
+        path,
+        `feat(tenants): delete ${user.slug}`,
+      );
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await tx.auditLog.updateMany({ where: { actorId: userId }, data: { ip: null } });
+      await tx.$executeRaw`
+        UPDATE audit_logs SET metadata = metadata - 'email'
+        WHERE lower(metadata->>'email') = lower(${user.email}::text)`;
+      await tx.invitation.deleteMany({ where: { email: user.email } });
+      await tx.user.delete({ where: { id: userId } });
+    });
+    this.logger.log({ userId }, `Account ${userId} deleted, tenant ${user.slug} removed`);
   }
 
   /**
@@ -58,20 +134,26 @@ export class GitopsProcessor extends LoggedWorkerHost {
       return;
     }
     const { prNumber, headSha, imageRef, imageDigest } = release;
-    if (!prNumber || !headSha || !imageRef || !imageDigest) {
-      throw new Error(`Release ${releaseId} is approved without a PR or an image`);
-    }
+    if (!imageRef || !imageDigest)
+      throw new Error(`Release ${releaseId} is approved without an image`);
     const tenant = release.app.owner.slug;
     const app = release.app.slug;
-    const tag = `${tenant}-${app}-r${release.number}`;
-
-    const mergeSha = await mergeRelease(this.github.octokit, this.github.builds, {
-      prNumber,
-      headSha,
-      branch: release.branch,
-      tag,
-      title: `${tenant}/${app}: release ${release.number}`,
-    });
+    const rollback = release.rollbackOf !== null;
+    // A rollback deploys an image already merged and tagged: it keeps the tag of its source.
+    let tag = release.gitTag;
+    let mergeSha: string | undefined;
+    if (!rollback) {
+      if (!prNumber || !headSha) throw new Error(`Release ${releaseId} is approved without a PR`);
+      tag = `${tenant}-${app}-r${release.number}`;
+      mergeSha = await mergeRelease(this.github.octokit, this.github.builds, {
+        prNumber,
+        headSha,
+        branch: release.branch,
+        tag,
+        title: `${tenant}/${app}: release ${release.number}`,
+      });
+    }
+    const nextjs = release.app.type === 'NEXTJS';
     const result = await putFile(
       this.github.octokit,
       this.github.gitops,
@@ -84,19 +166,24 @@ export class GitopsProcessor extends LoggedWorkerHost {
         imageDigest,
         release: release.number,
         hostname: release.app.hostname,
-        // Variables as they are at the approval: changing one takes a new release.
-        env:
-          release.app.type === 'NEXTJS'
-            ? Object.fromEntries(release.app.envVars.map((v) => [v.key, v.value ?? '']))
-            : {},
+        // Variables as they are at the approval: changing one takes a new release. A secret
+        // never goes in env: an empty env entry would shadow its envFrom value.
+        env: nextjs
+          ? Object.fromEntries(
+              release.app.envVars.filter((v) => !v.isSecret).map((v) => [v.key, v.value ?? '']),
+            )
+          : {},
+        secretsRef: nextjs && release.app.envVars.some((v) => v.isSecret),
       }),
-      `feat(apps): deploy ${tenant}/${app} release ${release.number}`,
+      rollback
+        ? `feat(apps): roll ${tenant}/${app} back with release ${release.number}`
+        : `feat(apps): deploy ${tenant}/${app} release ${release.number}`,
     );
     await this.argocd.refreshTenant(tenant);
     try {
       await this.prisma.$transaction((tx) =>
         transition(tx, releaseId, 'APPROVED', 'DEPLOYING', {
-          message: 'Validée, déploiement en cours.',
+          message: rollback ? 'Déploiement en cours.' : 'Validée, déploiement en cours.',
           data: { gitTag: tag },
         }),
       );

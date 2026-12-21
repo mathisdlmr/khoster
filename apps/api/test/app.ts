@@ -8,6 +8,7 @@ import { AppModule } from '../src/app.module';
 import { GitopsService } from '../src/gitops/gitops.service';
 import { configureApp } from '../src/app.setup';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { InfisicalService } from '../src/infisical/infisical.service';
 import { StorageService } from '../src/storage/storage.service';
 import { FakeStorage } from './fake-storage';
 import { startPostgres } from './postgres';
@@ -15,7 +16,7 @@ import { startPostgres } from './postgres';
 /**
  * The real app on throwaway Postgres and Redis containers. Start once per test file (beforeAll,
  * timeout 120 s). `controllers` adds test-only routes (e.g. an admin route for authz matrices).
- * Emails and gitops jobs are captured in `emails`, `tenantJobs` and `approveJobs` instead of being queued; uploads
+ * Emails and gitops jobs are captured in `emails`, `tenantJobs`, `approveJobs`, `deleteAppJobs` and `deleteAccountJobs` instead of being queued; uploads
  * go to the in-memory `storage`.
  */
 export async function startTestApp(options: { controllers?: Type[] } = {}) {
@@ -26,6 +27,19 @@ export async function startTestApp(options: { controllers?: Type[] } = {}) {
   const emails: SendEmailJob[] = [];
   const tenantJobs: string[] = [];
   const approveJobs: string[] = [];
+  const deleteAppJobs: string[] = [];
+  const deleteAccountJobs: string[] = [];
+  /** Fake Infisical: `/<user>/<app>/<KEY>` → value; `failing` makes every call throw. */
+  const infisical = {
+    secrets: new Map<string, string>(),
+    deletedApps: [] as string[],
+    deletedUsers: [] as string[],
+    failing: false,
+  };
+  const infisicalCall = async (apply: () => void) => {
+    if (infisical.failing) throw new Error('Infisical down');
+    apply();
+  };
   const storage = new FakeStorage();
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule],
@@ -40,6 +54,19 @@ export async function startTestApp(options: { controllers?: Type[] } = {}) {
     .useValue({
       createTenant: async (userId: string) => void tenantJobs.push(userId),
       approveRelease: async (releaseId: string) => void approveJobs.push(releaseId),
+      deleteApp: async (appId: string) => void deleteAppJobs.push(appId),
+      deleteAccount: async (userId: string) => void deleteAccountJobs.push(userId),
+    })
+    .overrideProvider(InfisicalService)
+    .useValue({
+      enabled: true,
+      putSecret: (user: string, app: string, key: string, value: string) =>
+        infisicalCall(() => infisical.secrets.set(`/${user}/${app}/${key}`, value)),
+      deleteSecret: (user: string, app: string, key: string) =>
+        infisicalCall(() => infisical.secrets.delete(`/${user}/${app}/${key}`)),
+      deleteApp: (user: string, app: string) =>
+        infisicalCall(() => infisical.deletedApps.push(`/${user}/${app}`)),
+      deleteUser: (user: string) => infisicalCall(() => infisical.deletedUsers.push(user)),
     })
     .overrideProvider(StorageService)
     .useValue(storage.asService())
@@ -57,6 +84,9 @@ export async function startTestApp(options: { controllers?: Type[] } = {}) {
     emails,
     tenantJobs,
     approveJobs,
+    deleteAppJobs,
+    deleteAccountJobs,
+    infisical,
     storage,
     prisma: app.get(PrismaService),
     stop: async () => {

@@ -97,7 +97,7 @@ func cnpPort(port, protocol string) map[string]any {
 func NetworkPolicy(t *khosterv1alpha1.Tenant) *unstructured.Unstructured {
 	u := &unstructured.Unstructured{Object: map[string]any{
 		"metadata": map[string]any{
-			"name":      NetworkPolicyName,
+			fieldName:   NetworkPolicyName,
 			"namespace": NamespaceName(t.Name),
 		},
 		"spec": map[string]any{

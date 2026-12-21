@@ -458,6 +458,135 @@ spec:
     expect(cr).not.toContain('VITE_API'); // the BUILD variable of setup()
   });
 
+  it('mounts the secrets with secretsRef and never writes them in env', async () => {
+    const t = await approved();
+    await prisma.app.update({
+      where: { id: t.app.id },
+      data: {
+        type: 'NEXTJS',
+        envVars: {
+          create: [
+            { key: 'API_URL', scope: 'RUNTIME', value: 'https://api.example' },
+            { key: 'DB_PASSWORD', scope: 'RUNTIME', isSecret: true, value: null },
+          ],
+        },
+      },
+    });
+    await t.approve();
+    const cr = t.appCr()!;
+    expect(cr).toContain('  secretsRef: true\n');
+    expect(cr).toContain('API_URL');
+    expect(cr).not.toContain('DB_PASSWORD');
+  });
+
+  it('deploys a rollback with the image and tag of its source, without merging anything', async () => {
+    const t = await approved();
+    await t.approve();
+    const source = await prisma.release.update({
+      where: { id: t.releaseId },
+      data: { status: 'SUPERSEDED' },
+    });
+    const rollback = await prisma.release.create({
+      data: {
+        appId: t.app.id,
+        number: 2,
+        status: 'APPROVED',
+        createdBy: source.createdBy,
+        rollbackOf: source.id,
+        imageRef: source.imageRef,
+        imageDigest: source.imageDigest,
+        gitTag: source.gitTag,
+      },
+    });
+    const merges = t.github.calls.filter((c) => c.method === 'pulls.merge').length;
+    await new GitopsProcessor(prisma, t.github.asService(), argocd).process({
+      id: '2',
+      name: 'approve-release',
+      data: { releaseId: rollback.id },
+    } as Job);
+
+    expect(t.github.calls.filter((c) => c.method === 'pulls.merge')).toHaveLength(merges);
+    expect(t.appCr()).toContain(`@${digest}"\n  release: 2\n`);
+    expect(await prisma.release.findUniqueOrThrow({ where: { id: rollback.id } })).toMatchObject({
+      status: 'DEPLOYING',
+      gitTag: `${t.slug}-site-r1`,
+    });
+  });
+
+  it('removes the App CR of a deleted app, once', async () => {
+    const t = await approved();
+    await t.approve();
+    const gitops = new GitopsProcessor(prisma, t.github.asService(), argocd);
+    const deleteApp = () =>
+      gitops.process({ id: '3', name: 'delete-app', data: { appId: t.app.id } } as Job);
+
+    await deleteApp(); // not deleted yet: nothing happens
+    expect(t.appCr()).toBeDefined();
+    await prisma.app.update({ where: { id: t.app.id }, data: { deletedAt: new Date() } });
+    await deleteApp();
+    expect(t.appCr()).toBeUndefined();
+    await deleteApp(); // replay
+    expect(t.github.calls.filter((c) => c.method === 'deleteFile')).toHaveLength(1);
+  });
+
+  it('keeps the CR when a new app took the slug of the deleted one', async () => {
+    const t = await approved();
+    await t.approve();
+    await prisma.app.update({ where: { id: t.app.id }, data: { deletedAt: new Date() } });
+    await prisma.app.create({
+      data: {
+        ownerId: t.app.ownerId,
+        slug: 'site',
+        name: 'Site again',
+        type: 'STATIC',
+        hostname: `site-${t.slug}.example`,
+      },
+    });
+    await new GitopsProcessor(prisma, t.github.asService(), argocd).process({
+      id: '4',
+      name: 'delete-app',
+      data: { appId: t.app.id },
+    } as Job);
+    expect(t.appCr()).toBeDefined();
+  });
+
+  it('removes the tenant of a deleted account, then the account, keeping an anonymous audit', async () => {
+    const t = await approved();
+    await t.approve();
+    const userId = t.app.ownerId;
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    const gitops = new GitopsProcessor(prisma, t.github.asService(), argocd);
+    const run = (name: string) => gitops.process({ id: name, name, data: { userId } } as Job);
+    await run('create-tenant');
+    const tenantFile = () => t.github.read(t.github.gitops, `tenants/${t.slug}/tenant.yaml`);
+    expect(tenantFile()).toBeDefined();
+    const own = await prisma.auditLog.create({
+      data: { actorId: userId, action: 'release.created', ip: '203.0.113.7' },
+    });
+    const invite = await prisma.auditLog.create({
+      data: { action: 'user.invited', metadata: { email: user.email.toUpperCase(), other: 1 } },
+    });
+
+    await run('delete-account'); // still active: kept
+    expect(await prisma.user.findUnique({ where: { id: userId } })).not.toBeNull();
+
+    await prisma.user.update({ where: { id: userId }, data: { status: 'DISABLED' } });
+    await run('delete-account');
+    expect(t.appCr()).toBeUndefined();
+    expect(tenantFile()).toBeUndefined();
+    expect(await prisma.user.findUnique({ where: { id: userId } })).toBeNull();
+    expect(await prisma.auditLog.findUniqueOrThrow({ where: { id: own.id } })).toMatchObject({
+      actorId: null,
+      ip: null,
+    });
+    expect(
+      (await prisma.auditLog.findUniqueOrThrow({ where: { id: invite.id } })).metadata,
+    ).toEqual({
+      other: 1,
+    });
+    await run('delete-account'); // replay
+  });
+
   it('is replayed without a second merge, tag or commit', async () => {
     const t = await approved();
     await t.approve();

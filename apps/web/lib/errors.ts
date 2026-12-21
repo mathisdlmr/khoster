@@ -9,6 +9,8 @@ const messages: Record<string, string> = {
   SLUG_TAKEN: 'Ce nom est déjà pris.',
   EMAIL_TAKEN: 'Un compte existe déjà avec cet email.',
   CANNOT_CHANGE_SELF: 'Tu ne peux pas modifier ton propre compte.',
+  CANNOT_DELETE_ADMIN: 'Un compte admin ne peut pas être supprimé.',
+  SESSION_NOT_FOUND: 'Cet appareil est déjà déconnecté.',
   INVITATION_NOT_FOUND: "Cette invitation n'existe plus.",
   USER_NOT_FOUND: "Ce compte n'existe plus.",
   CROSS_SITE_REQUEST: 'Requête refusée. Recharge la page.',
@@ -21,6 +23,9 @@ const messages: Record<string, string> = {
   RELEASE_IN_PROGRESS:
     'Une release est en cours de déploiement : attends la fin avant d’en déposer une autre.',
   RELEASE_NOT_CANCELLABLE: 'Cette release ne peut plus être annulée.',
+  ENV_KEY_TAKEN: 'Ce nom est déjà utilisé par une variable ou un secret de l’app.',
+  SECRET_NOT_FOUND: 'Ce secret n’existe plus.',
+  RELEASE_NOT_ROLLBACKABLE: 'Seule une version déjà remplacée peut être remise en ligne.',
   RELEASE_NOT_AWAITING_APPROVAL:
     'Cette release n’attend plus de relecture : elle a été annulée ou déjà traitée.',
   RUNTIME_ENV_NEXTJS_ONLY: 'Les variables d’exécution ne concernent que les apps Next.js.',

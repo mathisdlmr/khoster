@@ -56,6 +56,31 @@ spec:
                 secretKeyRef:
                   name: khoster-secrets
                   key: GITHUB_WEBHOOK_SECRET
+            - name: LOKI_URL # site logs (needs the monitoring ingress rule of the homelab)
+              value: {{ .Values.loki.url | quote }}
+            # Secret variables of the apps (ADR 0016): the API writes them in Infisical.
+            - name: INFISICAL_URL
+              value: {{ .Values.infisical.url | quote }}
+            - name: INFISICAL_ENVIRONMENT
+              value: {{ .Values.infisical.environment | quote }}
+            - name: INFISICAL_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: khoster-secrets
+                  key: INFISICAL_CLIENT_ID
+                  optional: true # missing: secrets unavailable (503), the API still runs
+            - name: INFISICAL_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: khoster-secrets
+                  key: INFISICAL_CLIENT_SECRET
+                  optional: true # missing: secrets unavailable (503), the API still runs
+            - name: INFISICAL_PROJECT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: khoster-secrets
+                  key: INFISICAL_PROJECT_ID
+                  optional: true # missing: secrets unavailable (503), the API still runs
           ports:
             - name: http
               containerPort: 3001

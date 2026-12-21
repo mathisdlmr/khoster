@@ -33,13 +33,15 @@ src/
   auth/              login, refresh, logout, guards globaux, rate limiter, cookie de refresh
   users/             UsersService (toSessionUser, createAdmin), admin : liste, désactivation
   invitations/       invitations (admin) et inscription par token (public)
-  audit/             AuditService.log() (module global)
+  audit/             AuditService.log() (module global), GET /api/audit (admin, pagination par curseur sur l'id)
   apps/              apps : CRUD, propriétaire ou admin, limite de 4, hostname vérifié contre le cluster
   argocd/            ArgoCdService : refresh d'une Application de tenant (worker), coupé si ARGOCD_URL est vide
+  logs/              LogsService : logs d'un site lus dans Loki, requête construite par l'API seule (`logQuery`), coupé si LOKI_URL est vide
+  infisical/         InfisicalService : secrets des apps dans le projet `khoster-tenants` (ADR 0016), api seulement, coupé si INFISICAL_URL est vide
   cluster/           ClusterService : lecture seule de l'API Kubernetes (ServiceAccount du pod : Ingresses, CR `App`), coupée par CLUSTER_CHECKS=false
   queue.ts           connexion BullMQ (REDIS_URL), LoggedWorkerHost
   github/            GitHubService : seul client GitHub (App khoster, token d'installation), timeout de 30 s par appel
-  gitops/            file `gitops` (concurrence 1) : tous les commits dans khoster-gitops ; jobs create-tenant et approve-release (merge, tag, CR `App`)
+  gitops/            file `gitops` (concurrence 1) : tous les commits dans khoster-gitops ; jobs create-tenant, approve-release (merge, tag, CR `App`), delete-app et delete-account (fichiers du tenant, audit anonymisé, ligne de l'utilisateur ; lancé 5 min après la requête)
   storage/           StorageService : zips déposés dans Garage (S3), seul client S3
   releases/          upload (flux vers Garage), approbation et refus (admin), table de transitions, file `releases` : process-upload (validation, PR) et close-release (PR d'une release annulée ou refusée)
   webhooks/          POST /api/webhooks/github : signature HMAC sur le corps brut, dédoublonnage par X-GitHub-Delivery
@@ -89,6 +91,7 @@ test/fixtures/sites/ un site d'exemple par type (static, react, nextjs), constru
 - Un statut de release ne change que par `transition()` (`releases/transitions.ts`) : conditionnelle au statut lu, elle écrit l'événement de timeline dans la même transaction et lève `TransitionConflict` si un autre acteur est passé avant (annulation pendant un job). Nouvelle transition : l'ajouter à `TRANSITIONS` et au tableau du test.
 - Une seule release ouverte par app (index partiel) : l'upload verrouille la ligne de l'app (`FOR UPDATE`), annule la release ouverte et crée la suivante dans la même transaction.
 - Approbation : `AWAITING_APPROVAL → APPROVED` dans la requête, le job `approve-release` ne fait que `APPROVED → DEPLOYING`. Il merge avec `sha: headSha` (jamais un commit poussé après le build) et accepte une PR déjà mergée au même commit (rejeu, merge à la main).
+- Rollback : une release `APPROVED` dès sa création, avec `rollbackOf`, l'image et le tag de sa source. `approve-release` ne merge ni ne tague rien pour elle, il réécrit seulement la CR.
 - Un job à id fixe (`create-tenant-<user>`, `approve-release-<release>`) passe par `addOnce` de `GitopsService` : un job en échec est gardé une semaine et bloquerait silencieusement un nouvel `add()`, il est relancé à la place.
 - `reconcile-releases` (file `releases`, planifié toutes les 15 s par `upsertJobScheduler` au démarrage du worker) : décision de déploiement dans `releases/deployment.ts` (fonction pure, testée cas par cas). Ne lire une condition de la CR que si son `observedGeneration` est la génération courante : celle de la release précédente dirait `Ready`. Un `workflow_run` terminé se traite par `recordBuildRun` (`releases/build-run.ts`), partagé avec le webhook.
 - `process-upload` relit le statut avant d'agir et peut être rejoué : la branche est déplacée (`force`) et la PR ouverte réutilisée. Un zip refusé (`InvalidUpload`, message en français montré tel quel) donne `INVALID` sans erreur de job ; une erreur de plateforme est réessayée, puis `INVALID` à la dernière tentative.
@@ -97,6 +100,7 @@ test/fixtures/sites/ un site d'exemple par type (static, react, nextjs), constru
 - Webhook GitHub : `rawBody: true` à la création de l'app (`main.ts` et `test/app.ts`), la signature se vérifie sur `req.rawBody` avant de lire un seul champ. Content type `application/json` côté GitHub App, événements `workflow_run` et `pull_request`. Un événement arrive souvent pour une release qui a déjà avancé (PR fermée par close-release, run fini après une annulation) : relire le statut et ignorer, jamais d'erreur. Le digest se lit dans le worker (job `record-build`), pas dans la requête : GitHub coupe à 10 s.
 - Un email s'envoie toujours par la file : `notificationsService.sendEmail(to, 'invitation', props)` côté api, rendu et envoi SMTP par le worker. Jamais d'envoi direct depuis une requête HTTP.
 - Emails de release : `ReleaseNotifier.notify(releaseId, kind)` après une transition validée, jamais dans sa transaction ni après un `TransitionConflict` (l'autre acteur a déjà envoyé le sien). Il ne lève jamais : la release a déjà bougé.
+- Secrets des apps : la valeur va à Infisical pendant la requête (jamais par une file : Redis garde les jobs), seul le nom reste en base (`env_vars.is_secret`, scope `RUNTIME`, `value` null). Toute lecture des variables `RUNTIME` doit filtrer `isSecret` : un secret dans `env` de la CR masquerait sa valeur `envFrom`.
 - Nouveau template : un composant dans `packages/emails/src/`, ajouté à `EmailTemplates` et `templates` de son `index.ts`. Les props passent par JSON (dates en ISO 8601).
 - Les données d'un job peuvent contenir un lien à usage unique : pas de destinataire ni de lien dans les logs, et les options de `notifications.queue.ts` purgent les jobs terminés.
 - SMTP : Mailpit en dev (UI `:8025`), Resend en prod (port 465 = TLS implicite). Timeouts de 10 s (connexion) et 30 s (socket) : sans eux, nodemailer attend jusqu'à 10 min un serveur muet. `SMTP_USER`/`SMTP_PASSWORD` ne vont qu'au worker.

@@ -66,7 +66,7 @@ spec:
   env:                    # variables runtime non secrètes (nextjs)
     - name: NEXT_PUBLIC_SITE_NAME
       value: Portfolio
-  # secretsRef (M6) : ExternalSecret vers Infisical /khoster/tenants/alice/portfolio
+  secretsRef: true        # ExternalSecret sur le projet Infisical khoster-tenants, dossier /alice/portfolio (ADR 0016)
 status:
   observedGeneration: 4
   observedImage: ghcr.io/...@sha256:...
@@ -93,7 +93,7 @@ L'utilisateur ne choisit jamais de valeurs Kubernetes brutes : il choisit un typ
 | `Deployment` | 1 réplique, image par digest, port 8080 nommé `http`, probes HTTP sur `/`, contexte de sécurité imposé (voir plus bas) |
 | `Service` | Port 80 → port nommé `http` |
 | `Ingress` | `ingressClassName: traefik`, annotation `traefik.ingress.kubernetes.io/router.tls: "true"`, host `spec.hostname`, pas de bloc `tls`, aucune priorité explicite (le catch-all du homelab est en priorité 1) |
-| `ExternalSecret` (M6) | Seulement si `secretsRef: true` ; Secret monté en `envFrom` |
+| `ExternalSecret` | Seulement si `secretsRef: true` : store `infisical-tenants`, `dataFrom.find.path` `/<tenant>/<app>` (déduit du namespace et du nom de la CR), rafraîchi toutes les 5 min. Secret `<app>-secrets` monté en `envFrom` (`deletionPolicy: Retain` : vider le dossier ne vide pas le Secret sous un pod en marche) ; supprimé avec l’`ExternalSecret` quand `secretsRef` repasse à faux |
 
 ### Ressources
 

@@ -131,3 +131,39 @@ func TestService(t *testing.T) {
 		t.Errorf("selector = %v", s.Spec.Selector)
 	}
 }
+
+func TestExternalSecret(t *testing.T) {
+	a := newApp(khosterv1alpha1.AppTypeNextJS)
+	es := ExternalSecret(a)
+	if es.GetName() != "portfolio-secrets" || es.GetNamespace() != "tenant-alice" {
+		t.Errorf("name = %s/%s", es.GetNamespace(), es.GetName())
+	}
+	spec := es.Object["spec"].(map[string]any)
+	store := spec["secretStoreRef"].(map[string]any)
+	if store["kind"] != "ClusterSecretStore" || store["name"] != "infisical-tenants" {
+		t.Errorf("store = %v", store)
+	}
+	target := spec["target"].(map[string]any)
+	if target["creationPolicy"] != "Owner" || target["deletionPolicy"] != "Retain" {
+		t.Errorf("target = %v, want an owned Secret kept when the folder empties", target)
+	}
+	find := spec["dataFrom"].([]any)[0].(map[string]any)["find"].(map[string]any)
+	if find["path"] != "/alice/portfolio" {
+		t.Errorf("path = %v, want the folder of the app only", find["path"])
+	}
+	if es.GetLabels()[ManagedByLabel] != ManagedByValue {
+		t.Error("ExternalSecret is not labelled as managed")
+	}
+}
+
+func TestDeploymentEnvFrom(t *testing.T) {
+	a := newApp(khosterv1alpha1.AppTypeNextJS)
+	if got := Deployment(a).Spec.Template.Spec.Containers[0].EnvFrom; got != nil {
+		t.Errorf("envFrom without secretsRef = %v", got)
+	}
+	a.Spec.SecretsRef = true
+	got := Deployment(a).Spec.Template.Spec.Containers[0].EnvFrom
+	if len(got) != 1 || got[0].SecretRef == nil || got[0].SecretRef.Name != "portfolio-secrets" {
+		t.Errorf("envFrom = %v", got)
+	}
+}

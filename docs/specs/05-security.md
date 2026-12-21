@@ -38,7 +38,7 @@ Interfaces d'admin de la plateforme : pgAdmin (`pgadmin-khoster.mdlmr.fr`, rôle
 
 - Guards NestJS : `JwtAuthGuard` global, `@Roles('ADMIN')` pour les routes admin, vérification de propriété (`app.owner_id == user.id`, sauf admin) dans chaque service. Pas de RBAC plus fin en v1.
 - Chaque route a un test d'autorisation : anonyme refusé, autre utilisateur refusé, propriétaire accepté, admin accepté.
-- Logs : l'API construit elle-même la requête LogQL avec `namespace="tenant-<slug>"` et `app="<app>"`. Aucun fragment de requête ne vient du client.
+- Logs : l'API construit elle-même la requête LogQL avec `namespace="tenant-<slug>"`, `container="app"` et `pod=~"<app>-[a-z0-9]+-[a-z0-9]+"` (Alloy ne pose pas de label `app` ; les deux segments générés du nom de pod n'ont pas de tiret, donc `blog` ne lit pas les pods de `blog-v2`). Le client ne choisit qu'une fenêtre parmi 15 min, 1 h, 6 h, 24 h et un nombre de lignes ; aucun fragment de requête ne vient de lui.
 
 ## Webhook GitHub
 
@@ -55,17 +55,19 @@ Interfaces d'admin de la plateforme : pgAdmin (`pgadmin-khoster.mdlmr.fr`, rôle
 | Identifiants SMTP Resend | `/khoster/smtp/*` | worker |
 | Clés Garage | `/khoster/garage/*` | api, worker, CNPG |
 | Token du rôle `khoster-worker` du projet ArgoCD `khoster-tenants` (`get` seul) | `/khoster/argocd/TOKEN` | worker |
-| Identité machine Infisical (écriture sur `/khoster/tenants`) | `/khoster/infisical/*` | api |
+| Identité machine de l'API sur le projet `khoster-tenants` (écriture, ADR 0016) et id du projet | `/khoster/infisical/*` | api |
+| Identité machine d'ESO sur le projet `khoster-tenants` (lecture) | `/khoster/infisical-eso/*` | `ClusterSecretStore` `infisical-tenants` |
 | Login de pgAdmin (`PGADMIN_DEFAULT_EMAIL`, `PGADMIN_DEFAULT_PASSWORD`) | `/khoster/pgadmin/*` | pgAdmin |
 | PAT de pull GHCR | `/khoster/ghcr/PULL_TOKEN` | ClusterExternalSecret vers les namespaces tenants |
 | Secrets runtime des apps | `/khoster/tenants/<user>/<app>/<KEY>` | ExternalSecret dans `tenant-<user>` |
 
-Les valeurs secrètes saisies par un utilisateur sont écrites dans Infisical par l'API, puis ne sont plus jamais renvoyées au front (affichage masqué, remplacement possible).
+Les valeurs secrètes saisies par un utilisateur sont écrites dans le projet Infisical `khoster-tenants` par l'API, pendant la requête (jamais par une file : elles ne passent pas par Redis), puis ne sont plus jamais renvoyées au front (seuls les noms sont affichés, remplacement et suppression possibles). Le champ `value` des requêtes est masqué dans les logs.
 
 ## Protection des données
 
 - Données personnelles stockées : email, nom affiché, IP dans `audit_logs`. Rétention de `audit_logs` : 1 an.
-- Supprimer un compte supprime ses apps (CRs, images GHCR en v2), ses secrets Infisical, anonymise ses lignes d'audit et supprime l'utilisateur.
+- Supprimer un compte (admin seulement, jamais un compte admin ni le sien) : dans la requête, le compte est désactivé et déconnecté, ses releases en attente annulées, ses apps masquées et son dossier Infisical supprimé. Cinq minutes plus tard (le temps que `close-release` ferme les PR), le job `delete-account` retire `tenants/<user>/` de `khoster-gitops` (l'ApplicationSet supprime l'Application, dont le finalizer emporte les CRs puis le namespace), efface l'IP de ses lignes d'audit et son email des métadonnées, supprime ses invitations reçues, puis l'utilisateur ; le reste part en cascade. Images GHCR en v2.
+- Sessions actives : chacun liste ses appareils connectés (familles de refresh tokens vivantes, user agent, première et dernière activité) et en déconnecte un, ou tous.
 - Backups Postgres chiffrés côté Garage, rétention 14 jours, restauration testée à chaque milestone d'exploitation.
 
 ## Dépendances et chaîne d'approvisionnement

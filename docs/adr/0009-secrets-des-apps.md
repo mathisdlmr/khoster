@@ -1,6 +1,6 @@
 # 0009 : secrets runtime des apps dans Infisical
 
-Statut : accepté (2026-12-16)
+Statut : remplacée par [ADR 0016](0016-projet-infisical-des-tenants.md) (2026-12-21)
 
 ## Contexte
 

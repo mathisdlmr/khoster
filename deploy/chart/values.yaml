@@ -91,6 +91,15 @@ postgres:
 argocd:
   url: http://argocd-server.argocd.svc
 
+# Site logs: the API queries Loki with the namespace and pods of the app forced server-side.
+loki:
+  url: http://loki.monitoring.svc:3100
+
+# Secret variables of the apps, in the khoster-tenants project (ADR 0016).
+infisical:
+  url: https://eu.infisical.com
+  environment: prod
+
 garage:
   endpoint: http://garage.infra.svc.cluster.local:3900
   uploadsBucket: khoster-uploads

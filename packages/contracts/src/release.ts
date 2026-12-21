@@ -73,6 +73,8 @@ export const releaseSchema = z.object({
   failureReason: z.string().nullable(),
   /** The admin's comment on a REJECTED release, shown to the user. */
   reviewComment: z.string().nullable(),
+  /** The release whose image a rollback deploys again. */
+  rollbackOf: z.uuid().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

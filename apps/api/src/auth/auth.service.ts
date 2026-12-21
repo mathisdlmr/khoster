@@ -1,5 +1,5 @@
-import type { AuthResponse, LoginRequest } from '@khoster/contracts';
-import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import type { ActiveSession, AuthResponse, LoginRequest } from '@khoster/contracts';
+import { Injectable, Logger, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { randomUUID } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
@@ -126,6 +126,49 @@ export class AuthService {
       action: 'auth.logout_all',
       targetType: 'user',
       targetId: userId,
+      ip: ctx.ip,
+    });
+  }
+
+  /** The live sessions of a user, the most recently used first. */
+  async sessions(userId: string, rawToken: string | undefined): Promise<ActiveSession[]> {
+    // A rotation spends the previous token: a live family has exactly one unrevoked token.
+    const live = await this.prisma.refreshToken.findMany({
+      where: { userId, revokedAt: null, expiresAt: { gt: new Date() } },
+      orderBy: { createdAt: 'desc' },
+    });
+    const started = await this.prisma.refreshToken.groupBy({
+      by: ['familyId'],
+      where: { familyId: { in: live.map((t) => t.familyId) } },
+      _min: { createdAt: true },
+    });
+    const currentHash = rawToken ? sha256(rawToken) : undefined;
+    return live.map((t) => ({
+      id: t.familyId,
+      userAgent: t.userAgent,
+      signedInAt: (
+        started.find((s) => s.familyId === t.familyId)?._min.createdAt ?? t.createdAt
+      ).toISOString(),
+      lastActiveAt: t.createdAt.toISOString(),
+      current: t.tokenHash === currentHash,
+    }));
+  }
+
+  /** Signs one of the user's devices out. Another user's session is a 404. */
+  async revokeSession(userId: string, familyId: string, ctx: RequestContext): Promise<void> {
+    const { count } = await this.prisma.refreshToken.updateMany({
+      where: { userId, familyId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    if (count === 0) {
+      throw new NotFoundException({ code: 'SESSION_NOT_FOUND', message: 'Session not found' });
+    }
+    await this.audit.log({
+      actorId: userId,
+      action: 'auth.session_revoked',
+      targetType: 'user',
+      targetId: userId,
+      metadata: { familyId },
       ip: ctx.ip,
     });
   }
