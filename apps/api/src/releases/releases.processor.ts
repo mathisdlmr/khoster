@@ -12,6 +12,7 @@ import { LoggedWorkerHost } from '../queue';
 import { StorageService } from '../storage/storage.service';
 import { checkProject } from './project-check';
 import { closeRelease, pushRelease } from './push-release';
+import { ReleaseReconciler } from './reconcile';
 import { RELEASES_QUEUE, type RecordBuildJob, type ReleaseJob } from './releases.queue';
 import { transition, TransitionConflict } from './transitions';
 import { extractZip, InvalidUpload, readZipEntry } from './unzip';
@@ -38,11 +39,13 @@ export class ReleasesProcessor extends LoggedWorkerHost {
     private readonly github: GitHubService,
     private readonly storage: StorageService,
     @Inject(CONFIG) private readonly config: Config,
+    private readonly reconciler: ReleaseReconciler,
   ) {
     super();
   }
 
   async process(job: Job): Promise<void> {
+    if (job.name === 'reconcile-releases') return this.reconciler.reconcile();
     const { releaseId } = job.data as ReleaseJob;
     if (job.name === 'close-release') return this.cleanUpClosed(releaseId);
     if (job.name === 'record-build') {
