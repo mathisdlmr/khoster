@@ -11,6 +11,8 @@ export interface AppManifest {
   hostname: string;
   /** RUNTIME variables (Next.js). BUILD variables never come here: they are in the image. */
   env?: Record<string, string>;
+  /** The app has secrets: the operator mounts its Infisical folder (ADR 0016). */
+  secretsRef?: boolean;
 }
 
 /** The App CR, same format as khoster-gitops/tenants/test/apps/hello.yaml. Deterministic. */
@@ -27,7 +29,7 @@ spec:
   image: ${q(`${m.imageRef}@${m.imageDigest}`)}
   release: ${m.release}
   hostname: ${q(m.hostname)}
-${envBlock(m.env ?? {})}`;
+${m.secretsRef ? '  secretsRef: true\n' : ''}${envBlock(m.env ?? {})}`;
 }
 
 /** Sorted by name: the same variables always give the same file (no commit when unchanged). */

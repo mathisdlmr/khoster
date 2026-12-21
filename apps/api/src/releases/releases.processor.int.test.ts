@@ -458,6 +458,27 @@ spec:
     expect(cr).not.toContain('VITE_API'); // the BUILD variable of setup()
   });
 
+  it('mounts the secrets with secretsRef and never writes them in env', async () => {
+    const t = await approved();
+    await prisma.app.update({
+      where: { id: t.app.id },
+      data: {
+        type: 'NEXTJS',
+        envVars: {
+          create: [
+            { key: 'API_URL', scope: 'RUNTIME', value: 'https://api.example' },
+            { key: 'DB_PASSWORD', scope: 'RUNTIME', isSecret: true, value: null },
+          ],
+        },
+      },
+    });
+    await t.approve();
+    const cr = t.appCr()!;
+    expect(cr).toContain('  secretsRef: true\n');
+    expect(cr).toContain('API_URL');
+    expect(cr).not.toContain('DB_PASSWORD');
+  });
+
   it('deploys a rollback with the image and tag of its source, without merging anything', async () => {
     const t = await approved();
     await t.approve();
