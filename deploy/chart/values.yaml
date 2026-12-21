@@ -86,6 +86,11 @@ postgres:
 
 # Garage on the NAS, path-style only (docs of the homelab repo). Region "garage". Same key
 # (/khoster/garage/*) for the uploads and the Postgres backups.
+# The worker refreshes a tenant's Application after a deployment commit. argocd-server runs with
+# server.insecure (TLS ends at Traefik): plain HTTP inside the cluster. Empty: no refresh.
+argocd:
+  url: http://argocd-server.argocd.svc
+
 garage:
   endpoint: http://garage.infra.svc.cluster.local:3900
   uploadsBucket: khoster-uploads

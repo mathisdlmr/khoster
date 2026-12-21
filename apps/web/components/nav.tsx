@@ -9,7 +9,10 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 
 const links = [{ href: '/', label: 'Mes apps' }];
-const adminLinks = [{ href: '/admin/users', label: 'Utilisateurs' }];
+const adminLinks = [
+  { href: '/admin/releases', label: 'Relecture' },
+  { href: '/admin/users', label: 'Utilisateurs' },
+];
 
 /** Floating pill nav (07-design-system.md). Links and the search label hide below 880 px. */
 export function Nav({ user, onLogout }: { user?: SessionUser; onLogout?: () => void }) {

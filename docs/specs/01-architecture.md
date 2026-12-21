@@ -145,7 +145,7 @@ Il reçoit un nouveau groupe `kubernetes/khoster/` : l'Application de la platefo
 3. La CI de `khoster-builds` build l'image et la pousse sur GHCR. Le webhook `workflow_run` arrive sur `POST /api/webhooks/github` (signature HMAC vérifiée). L'API enregistre le digest et passe la release à `AWAITING_APPROVAL`, puis le worker notifie l'admin.
 4. L'admin approuve (`POST /api/releases/:id/approve`). Un job `approve-release` sur une file de concurrence 1 merge la PR, pose le tag Git, écrit `apps/<app>.yaml` dans `khoster-gitops` avec l'image épinglée par digest, puis demande un refresh de l'Application ArgoCD du tenant. La release passe à `DEPLOYING`.
 5. ArgoCD synchronise la CR `App` et l'opérateur la réconcilie.
-6. L'API surveille les CRs `App` (watch en lecture seule). Quand `.status.observedImage` correspond au digest et que la condition `Ready` est vraie, la release passe à `LIVE`, la précédente à `SUPERSEDED`, et l'utilisateur reçoit un email.
+6. Le job répétable `reconcile-releases` du worker lit toutes les 15 s la CR `App` de chaque release `DEPLOYING` (lecture seule, pas de watch : un seul mécanisme, sans connexion longue à maintenir). Quand `.status.observedImage` correspond au digest et que la condition `Ready` de la génération courante est vraie, la release passe à `LIVE`, la précédente à `SUPERSEDED`, et l'utilisateur reçoit un email. Une raison `RolloutFailed` (ou un refus définitif de l'opérateur), ou 10 min sans aboutir, donne `DEPLOY_FAILED`.
 
 ### Rollback
 
@@ -164,8 +164,8 @@ L'API supprime `apps/<app>.yaml` de `khoster-gitops`. ArgoCD prune la CR `App`, 
 | api, worker → PostgreSQL | Prisma |
 | worker → GitHub | API REST (Octokit), token d'installation de la GitHub App |
 | GitHub → api | Webhooks signés (`X-Hub-Signature-256`) |
-| worker → ArgoCD | API ArgoCD interne (`argocd-server.argocd.svc`), token d'un rôle du projet `khoster-tenants` limité à `get` et `sync` |
-| api → Kubernetes | Watch en lecture seule sur `apps.khoster.mdlmr.fr` et `tenants.khoster.mdlmr.fr` |
+| worker → ArgoCD | API ArgoCD interne (`http://argocd-server.argocd.svc`, le serveur tourne en `server.insecure`), token du rôle `khoster-worker` du projet `khoster-tenants`, limité à `get` : un refresh est un `GET ?refresh=normal` |
+| api, worker → Kubernetes | Lecture seule (ServiceAccount `khoster-api`) : `list` des `ingresses` (vérification des hostnames), `get` des `apps.khoster.mdlmr.fr` (`reconcile-releases`) |
 | api → Loki | LogQL HTTP avec `{namespace="tenant-<user>"}` imposé côté serveur |
 | ArgoCD → cluster | Application des CRs depuis `khoster-gitops` |
 | operator → Kubernetes | controller-runtime |

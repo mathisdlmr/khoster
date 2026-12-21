@@ -67,7 +67,7 @@ async function release(status: ReleaseStatus = 'BUILDING') {
   });
   const get = () =>
     t.prisma.release.findUniqueOrThrow({ where: { id: row.id }, include: { events: true } });
-  return { ...row, branch, get };
+  return { ...row, branch, get, ownerEmail: user.email };
 }
 
 const workflowRun = (
@@ -159,6 +159,11 @@ describe('workflow_run', () => {
     expect(after.status).toBe('BUILD_FAILED');
     expect(after.buildRunUrl).toContain('/actions/runs/');
     expect(after.failureReason).toMatch(/logs du run/);
+    expect(t.emails).toContainEqual({
+      to: r.ownerEmail,
+      template: 'release',
+      props: expect.objectContaining({ kind: 'buildFailed', runUrl: after.buildRunUrl }),
+    });
   });
 
   it('ignores a run of an older push, of another workflow, or for a release that moved on', async () => {
@@ -200,12 +205,13 @@ describe('pull_request closed', () => {
     expect(after.events[0]!.message).toBe('PR fermée sur GitHub.');
   });
 
-  it('ignores a merged PR and a release already approved or cancelled', async () => {
+  it('ignores a merged PR and a release already approved, rejected or cancelled', async () => {
     const merged = await release('AWAITING_APPROVAL');
     await send('pull_request', prClosed(merged, true)).expect(204);
     expect((await merged.get()).status).toBe('AWAITING_APPROVAL');
 
-    for (const status of ['APPROVED', 'DEPLOYING', 'CANCELLED'] as const) {
+    // REJECTED: close-release closes the PR, whose webhook follows.
+    for (const status of ['APPROVED', 'DEPLOYING', 'REJECTED', 'CANCELLED'] as const) {
       const r = await release(status);
       await send('pull_request', prClosed(r)).expect(204);
       expect((await r.get()).status).toBe(status);

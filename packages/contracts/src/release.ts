@@ -71,6 +71,8 @@ export const releaseSchema = z.object({
   imageDigest: z.string().nullable(),
   /** User-facing reason of INVALID or BUILD_FAILED, in French. */
   failureReason: z.string().nullable(),
+  /** The admin's comment on a REJECTED release, shown to the user. */
+  reviewComment: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -78,3 +80,9 @@ export type Release = z.infer<typeof releaseSchema>;
 
 export const releaseDetailsSchema = releaseSchema.extend({ events: z.array(releaseEventSchema) });
 export type ReleaseDetails = z.infer<typeof releaseDetailsSchema>;
+
+/** Refusing a release: the comment is posted on the PR and shown to the user. */
+export const rejectReleaseSchema = z.object({
+  comment: z.string().trim().min(1, 'Explique pourquoi la release est refusée.').max(2000),
+});
+export type RejectReleaseRequest = z.infer<typeof rejectReleaseSchema>;

@@ -42,11 +42,11 @@ test('creates an app, uploads a zip and follows the release until the verdict', 
   await page.getByText('React', { exact: true }).click();
   await expect(page.getByLabel('Dossier de sortie du build (facultatif)')).toBeVisible();
   await page.getByRole('button', { name: 'Ajouter une variable' }).click();
-  await page.getByLabel('Nom de la variable 1').fill('not valid');
+  await page.getByLabel('Variables de build : nom 1').fill('not valid');
   await page.getByRole('button', { name: "Créer l'app" }).click();
   await expect(page.getByText('Majuscules, chiffres et _')).toBeVisible();
-  await page.getByLabel('Nom de la variable 1').fill('VITE_GREETING');
-  await page.getByLabel('Valeur de la variable 1').fill('Salut');
+  await page.getByLabel('Variables de build : nom 1').fill('VITE_GREETING');
+  await page.getByLabel('Variables de build : valeur 1').fill('Salut');
   await page.getByRole('button', { name: "Créer l'app" }).click();
 
   await expect(page.getByRole('heading', { name: 'Mon Portfolio !' })).toBeVisible();

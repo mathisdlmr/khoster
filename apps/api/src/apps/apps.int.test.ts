@@ -97,6 +97,9 @@ describe('creation', () => {
     [{ name: 'x', slug: 'site', type: 'REACT', outputDir: '../etc' }, 'outputDir'],
     [{ name: 'x', slug: 'site', type: 'STATIC', buildEnv: { 'bad-key': '1' } }, 'buildEnv'],
     [{ name: '', slug: 'site', type: 'STATIC' }, 'name'],
+    [{ name: 'x', slug: 'site', type: 'REACT', runtimeEnv: { API_KEY: '1' } }, 'runtimeEnv'],
+    [{ name: 'x', slug: 'site', type: 'NEXTJS', runtimeEnv: { 'bad-key': '1' } }, 'runtimeEnv'],
+    [{ name: 'x', slug: 'site', type: 'NEXTJS', runtimeEnv: { HOME: '/root' } }, 'runtimeEnv'],
   ])('rejects %j (%s)', async (body, field) => {
     const { auth } = await newUser();
     const res = await createApp(auth, body).expect(400);
@@ -104,6 +107,21 @@ describe('creation', () => {
     expect(res.body.error.details.map((d: { path: string }) => d.path.split('.')[0])).toContain(
       field,
     );
+  });
+
+  it('stores runtime variables of a Next.js app apart from its build variables', async () => {
+    const { auth } = await newUser();
+    const res = await createApp(auth, {
+      name: 'Blog',
+      slug: 'blog',
+      type: 'NEXTJS',
+      buildEnv: { NEXT_PUBLIC_TITLE: 'Blog' },
+      runtimeEnv: { API_URL: 'https://api.example' },
+    }).expect(201);
+    expect(appSchema.parse(res.body)).toMatchObject({
+      buildEnv: { NEXT_PUBLIC_TITLE: 'Blog' },
+      runtimeEnv: { API_URL: 'https://api.example' },
+    });
   });
 
   it('refuses a slug the user already has, accepts it again after deletion', async () => {
@@ -168,6 +186,35 @@ describe('update', () => {
       outputDir: 'out',
       buildEnv: { KEEP: '3' },
     });
+  });
+
+  it('replaces runtime variables without touching build variables', async () => {
+    const { auth } = await newUser();
+    const { body } = await createApp(auth, {
+      name: 'A',
+      slug: 'next',
+      type: 'NEXTJS',
+      buildEnv: { NEXT_PUBLIC_A: '1' },
+      runtimeEnv: { OLD: '1' },
+    });
+    const res = await request(t.http)
+      .patch(`/api/apps/${body.id as string}`)
+      .set(auth)
+      .send({ runtimeEnv: { NEW: '2' } })
+      .expect(200);
+    expect(res.body).toMatchObject({ buildEnv: { NEXT_PUBLIC_A: '1' }, runtimeEnv: { NEW: '2' } });
+    expect(res.body.runtimeEnv).not.toHaveProperty('OLD');
+  });
+
+  it('refuses runtime variables on an app without a server', async () => {
+    const { auth } = await newUser();
+    const { body } = await createApp(auth, { name: 'A', slug: 'rt', type: 'REACT' });
+    const res = await request(t.http)
+      .patch(`/api/apps/${body.id as string}`)
+      .set(auth)
+      .send({ runtimeEnv: { API_KEY: '1' } })
+      .expect(400);
+    expect(res.body.error.code).toBe('RUNTIME_ENV_NEXTJS_ONLY');
   });
 
   it('refuses outputDir on a non-React app', async () => {

@@ -98,14 +98,18 @@ La GitHub App est abonnée à `workflow_run` (`completed`) et `pull_request` (`c
 - Build échoué : la release passe à `BUILD_FAILED`, avec le lien vers les logs du run. L'utilisateur est notifié.
 - PR fermée hors de Khoster : la release passe à `CANCELLED`. L'événement est ignoré si `merged: true` ou si la release est déjà `APPROVED` ou au-delà, parce que le merge fait par Khoster à l'approbation déclenche lui aussi `pull_request: closed`.
 
-Un job répétable `reconcile-releases` (toutes les 5 min) rattrape les webhooks perdus : il interroge GitHub pour les releases en `BUILDING` depuis plus de 15 min et Kubernetes pour celles en `DEPLOYING` depuis plus de 10 min.
+Un job répétable `reconcile-releases` (toutes les 15 s, dans le worker) suit les déploiements et rattrape ce qui s'est perdu :
+
+- `DEPLOYING` : lit la CR `App` et passe à `LIVE` ou `DEPLOY_FAILED` (10 min au plus) ;
+- `APPROVED` depuis plus d'une minute : remet `approve-release` en file (un job en échec est relancé) ;
+- `BUILDING` depuis plus de 15 min : interroge GitHub sur le run du commit de la release et applique le même traitement que le webhook `workflow_run`.
 
 ## Approbation et refus
 
 L'écran d'approbation affiche le lien vers le diff de la PR, le lien vers le run CI, le digest et la taille de l'image, les fichiers retirés, les variables de build et le type.
 
-- Approuver : file `gitops`, concurrence 1. Merge squash de la PR, tag, écriture de la CR `App`, refresh ArgoCD. Release `APPROVED` puis `DEPLOYING`.
-- Refuser (commentaire obligatoire) : la PR est fermée avec le commentaire, la release passe à `REJECTED` et l'utilisateur est notifié avec le motif.
+- Approuver : la release passe à `APPROVED` dans la requête même (un nouvel upload ou une annulation simultanés reçoivent un conflit, jamais l'inverse), puis le job `approve-release` de la file `gitops` (concurrence 1) fait le merge squash de la PR au commit construit, le tag `<user>-<app>-r<n>`, l'écriture de la CR `App` et le refresh ArgoCD, et passe la release à `DEPLOYING`.
+- Refuser (commentaire obligatoire) : la release passe à `REJECTED`, puis `close-release` ferme la PR avec le commentaire ; l'utilisateur est notifié avec le motif.
 
 ## Cycle de vie d'une release
 
