@@ -168,7 +168,7 @@ L'API marque la ligne supprimée (soft delete) et annule une release en attente 
 | api, worker → Kubernetes | Lecture seule (ServiceAccount `khoster-api`) : `list` des `ingresses` (vérification des hostnames), `get` des `apps.khoster.mdlmr.fr` (`reconcile-releases`) |
 | api → Infisical | API REST (`eu.infisical.com`, timeout 10 s), identité de l'API sur le projet `khoster-tenants` : écriture des secrets des apps pendant la requête (ADR 0016) |
 | ESO → Infisical | `ClusterSecretStore` `infisical-tenants`, limité aux namespaces des tenants ; `ExternalSecret` créé par l'opérateur |
-| api → Loki | LogQL HTTP avec `{namespace="tenant-<user>"}` imposé côté serveur |
+| api → Loki | LogQL HTTP (`http://loki.monitoring.svc:3100`, timeout 10 s) avec le namespace et les pods de l'app imposés côté serveur ; règle `khoster-api-to-loki` du namespace `monitoring` côté homelab |
 | ArgoCD → cluster | Application des CRs depuis `khoster-gitops` |
 | operator → Kubernetes | controller-runtime |
 
