@@ -81,11 +81,11 @@ jobs:
       - name: Scan the charts (Trivy config, accepted findings in .trivyignore.yaml)
         working-directory: .
         run: >-
-          docker run --rm -v "$PWD:/repo:ro" -w /repo aquasec/trivy:0.77.0
+          docker run --rm -v "$PWD:/repo:ro" -w /repo aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
           config --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore.yaml deploy
       - name: Test the alert rules
         working-directory: deploy/chart/rules
-        run: docker run --rm -v "$PWD:/rules:ro" -w /rules --entrypoint promtool prom/prometheus:v3.5.0 test rules khoster.rules.test.yaml
+        run: docker run --rm -v "$PWD:/rules:ro" -w /rules --entrypoint promtool prom/prometheus:v3.5.0@sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996 test rules khoster.rules.test.yaml
 
   operator-image:
     name: Operator image
@@ -102,7 +102,7 @@ jobs:
         run: docker build -t "$IMAGE:sha-${GITHUB_SHA::7}" apps/operator
       - name: Scan (Trivy, fixable HIGH and CRITICAL fail the build)
         run: >-
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
           image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --scanners vuln --no-progress
           "$IMAGE:sha-${GITHUB_SHA::7}"
       - name: Push (main only)
@@ -130,7 +130,7 @@ jobs:
         run: docker build -f "apps/${{ matrix.app }}/Dockerfile" -t "$IMAGE:sha-${GITHUB_SHA::7}" .
       - name: Scan (Trivy, fixable HIGH and CRITICAL fail the build)
         run: >-
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
           image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --scanners vuln --no-progress
           "$IMAGE:sha-${GITHUB_SHA::7}"
       - name: Smoke test (read-only filesystem, no capabilities)
