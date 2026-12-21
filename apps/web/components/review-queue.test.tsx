@@ -26,6 +26,7 @@ const pending: PendingRelease = {
   imageDigest: `sha256:${'a'.repeat(64)}`,
   failureReason: null,
   reviewComment: null,
+  rollbackOf: null,
   createdAt: '2026-12-20T10:00:00.000Z',
   updatedAt: '2026-12-20T10:05:00.000Z',
   app: {
