@@ -1,7 +1,14 @@
-import type { Release, ReleaseDetails } from '@khoster/contracts';
-import { Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Req } from '@nestjs/common';
+import {
+  type PendingRelease,
+  type RejectReleaseRequest,
+  type Release,
+  type ReleaseDetails,
+  rejectReleaseSchema,
+} from '@khoster/contracts';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
-import { type AuthUser, CurrentUser } from '../auth/decorators';
+import { type AuthUser, CurrentUser, Roles } from '../auth/decorators';
+import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { ReleasesService } from './releases.service';
 
 @Controller()
@@ -27,6 +34,13 @@ export class ReleasesController {
     return this.releases.list(appId, user);
   }
 
+  /** Declared before releases/:id, which would take "pending" for an id. */
+  @Get('releases/pending')
+  @Roles('ADMIN')
+  pending(): Promise<PendingRelease[]> {
+    return this.releases.pending();
+  }
+
   @Get('releases/:id')
   get(
     @Param('id', ParseUUIDPipe) id: string,
@@ -43,5 +57,28 @@ export class ReleasesController {
     @Req() req: Request,
   ): Promise<Release> {
     return this.releases.cancel(id, user, req.ip);
+  }
+
+  @Post('releases/:id/approve')
+  @Roles('ADMIN')
+  @HttpCode(200)
+  approve(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() admin: AuthUser,
+    @Req() req: Request,
+  ): Promise<Release> {
+    return this.releases.approve(id, admin, req.ip);
+  }
+
+  @Post('releases/:id/reject')
+  @Roles('ADMIN')
+  @HttpCode(200)
+  reject(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(rejectReleaseSchema)) body: RejectReleaseRequest,
+    @CurrentUser() admin: AuthUser,
+    @Req() req: Request,
+  ): Promise<Release> {
+    return this.releases.reject(id, body.comment, admin, req.ip);
   }
 }
