@@ -3,6 +3,7 @@ import { Inject, Injectable, Logger, UnauthorizedException } from '@nestjs/commo
 import type { Queue } from 'bullmq';
 import { CONFIG, type Config } from '../config';
 import { Prisma, type ReleaseStatus } from '../generated/prisma/client';
+import { ReleaseNotifier } from '../notifications/release-notifier';
 import { PrismaService } from '../prisma/prisma.service';
 import { BUILD_WORKFLOW, recordBuildRun } from '../releases/build-run';
 import { RELEASES_QUEUE } from '../releases/releases.queue';
@@ -47,6 +48,7 @@ export class WebhooksService {
     private readonly prisma: PrismaService,
     @Inject(CONFIG) private readonly config: Config,
     @InjectQueue(RELEASES_QUEUE) private readonly queue: Queue,
+    private readonly notifier: ReleaseNotifier,
   ) {
     this.builds = `${config.GITHUB_OWNER}/${config.GITHUB_BUILDS_REPO}`.toLowerCase();
   }
@@ -144,7 +146,7 @@ export class WebhooksService {
       return;
     }
     await recordBuildRun(
-      { prisma: this.prisma, queue: this.queue, logger: this.logger },
+      { prisma: this.prisma, queue: this.queue, logger: this.logger, notifier: this.notifier },
       release.id,
       run,
     );

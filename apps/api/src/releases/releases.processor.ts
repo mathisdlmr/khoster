@@ -12,6 +12,7 @@ import { LoggedWorkerHost } from '../queue';
 import { StorageService } from '../storage/storage.service';
 import { checkProject } from './project-check';
 import { closeRelease, pushRelease } from './push-release';
+import { ReleaseNotifier } from '../notifications/release-notifier';
 import { ReleaseReconciler } from './reconcile';
 import { RELEASES_QUEUE, type RecordBuildJob, type ReleaseJob } from './releases.queue';
 import { transition, TransitionConflict } from './transitions';
@@ -40,6 +41,7 @@ export class ReleasesProcessor extends LoggedWorkerHost {
     private readonly storage: StorageService,
     @Inject(CONFIG) private readonly config: Config,
     private readonly reconciler: ReleaseReconciler,
+    private readonly notifier: ReleaseNotifier,
   ) {
     super();
   }
@@ -243,8 +245,8 @@ export class ReleasesProcessor extends LoggedWorkerHost {
       if (!(err instanceof TransitionConflict)) throw err;
       return void this.logger.log({ releaseId }, 'record-build: release moved meanwhile');
     }
-    // ponytail: the admin is not notified yet, the review screen comes with M5.
     this.logger.log({ releaseId, runId, digest }, `Release ${releaseId} awaits approval`);
+    await this.notifier.notify(releaseId, 'awaitingApproval');
   }
 
   /** Last record-build attempt failed: the image exists but Khoster cannot pin it. */
@@ -259,7 +261,9 @@ export class ReleasesProcessor extends LoggedWorkerHost {
       );
     } catch (err) {
       if (!(err instanceof TransitionConflict)) throw err;
+      return;
     }
+    await this.notifier.notify(releaseId, 'buildFailed');
   }
 
   /** close-release: the zip and the PR of a cancelled or rejected release. Idempotent. */

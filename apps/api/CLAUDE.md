@@ -43,7 +43,7 @@ src/
   storage/           StorageService : zips déposés dans Garage (S3), seul client S3
   releases/          upload (flux vers Garage), approbation et refus (admin), table de transitions, file `releases` : process-upload (validation, PR) et close-release (PR d'une release annulée ou refusée)
   webhooks/          POST /api/webhooks/github : signature HMAC sur le corps brut, dédoublonnage par X-GitHub-Delivery
-  notifications/     file `notifications` : NotificationsService (producteur, api) et processor send-email (worker)
+  notifications/     file `notifications` : NotificationsService (producteur), ReleaseNotifier (emails de release) et processor send-email (worker)
   generated/prisma/  client Prisma généré (gitignoré)
 prisma/
   schema.prisma      modèle (docs/specs/04-data-model.md)
@@ -96,6 +96,7 @@ test/fixtures/sites/ un site d'exemple par type (static, react, nextjs), constru
 - Pas de donnée personnelle dans khoster-builds (lu par la CI, peut devenir public) : ni nom affiché ni email dans un commit, une PR ou un commentaire, seulement les slugs.
 - Webhook GitHub : `rawBody: true` à la création de l'app (`main.ts` et `test/app.ts`), la signature se vérifie sur `req.rawBody` avant de lire un seul champ. Content type `application/json` côté GitHub App, événements `workflow_run` et `pull_request`. Un événement arrive souvent pour une release qui a déjà avancé (PR fermée par close-release, run fini après une annulation) : relire le statut et ignorer, jamais d'erreur. Le digest se lit dans le worker (job `record-build`), pas dans la requête : GitHub coupe à 10 s.
 - Un email s'envoie toujours par la file : `notificationsService.sendEmail(to, 'invitation', props)` côté api, rendu et envoi SMTP par le worker. Jamais d'envoi direct depuis une requête HTTP.
+- Emails de release : `ReleaseNotifier.notify(releaseId, kind)` après une transition validée, jamais dans sa transaction ni après un `TransitionConflict` (l'autre acteur a déjà envoyé le sien). Il ne lève jamais : la release a déjà bougé.
 - Nouveau template : un composant dans `packages/emails/src/`, ajouté à `EmailTemplates` et `templates` de son `index.ts`. Les props passent par JSON (dates en ISO 8601).
 - Les données d'un job peuvent contenir un lien à usage unique : pas de destinataire ni de lien dans les logs, et les options de `notifications.queue.ts` purgent les jobs terminés.
 - SMTP : Mailpit en dev (UI `:8025`), Resend en prod (port 465 = TLS implicite). Timeouts de 10 s (connexion) et 30 s (socket) : sans eux, nodemailer attend jusqu'à 10 min un serveur muet. `SMTP_USER`/`SMTP_PASSWORD` ne vont qu'au worker.
