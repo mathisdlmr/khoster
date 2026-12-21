@@ -1,3 +1,7 @@
+// First: instrumentations patch the modules required after them.
+import { startTracing } from './tracing';
+startTracing('khoster-api');
+
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Logger } from 'nestjs-pino';
