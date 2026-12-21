@@ -1,6 +1,7 @@
 import { BullModule, OnWorkerEvent, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import type { Job } from 'bullmq';
+import { BullMQOtel } from 'bullmq-otel';
 import { CONFIG, type Config } from './config';
 import { jobDuration, jobFailures, jobsCompleted } from './metrics';
 
@@ -35,7 +36,11 @@ export function redisConnection(url: string) {
 
 export const queueModule = BullModule.forRootAsync({
   inject: [CONFIG],
-  useFactory: (config: Config) => ({ connection: redisConnection(config.REDIS_URL) }),
+  useFactory: (config: Config) => ({
+    connection: redisConnection(config.REDIS_URL),
+    // Carries the trace context in each job: a trace runs from the API request to the worker.
+    telemetry: new BullMQOtel({ tracerName: 'khoster' }),
+  }),
 });
 
 /**

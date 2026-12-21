@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { createServer, type Server } from 'node:http';
+import { routePattern } from './tracing';
 import { collectDefaultMetrics, Counter, Gauge, Histogram, Registry } from 'prom-client';
 
 /** One registry per process: metrics are module singletons, created once whatever the imports. */
@@ -94,7 +95,7 @@ export const httpDuration = new Histogram({
 export function httpMetrics(req: Request, res: Response, next: NextFunction) {
   const end = httpDuration.startTimer();
   res.on('finish', () => {
-    const route = (req.route as { path?: string } | undefined)?.path ?? 'unmatched';
+    const route = routePattern(req) ?? 'unmatched';
     end({ method: req.method, route, status: String(res.statusCode) });
   });
   next();
