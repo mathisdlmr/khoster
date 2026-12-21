@@ -4,11 +4,10 @@ import type { Queue } from 'bullmq';
 import { CONFIG, type Config } from '../config';
 import { Prisma, type ReleaseStatus } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { RELEASES_QUEUE, type RecordBuildJob, releaseJobOptions } from '../releases/releases.queue';
+import { BUILD_WORKFLOW, recordBuildRun } from '../releases/build-run';
+import { RELEASES_QUEUE } from '../releases/releases.queue';
 import { canTransition, transition, TransitionConflict } from '../releases/transitions';
 import { validSignature } from './signature';
-
-export const BUILD_WORKFLOW = '.github/workflows/build.yaml';
 
 interface WorkflowRunEvent {
   action: string;
@@ -38,7 +37,6 @@ export interface Delivery {
 }
 
 /** Build conclusions that fail the release; others (skipped, neutral...) are left alone. */
-const FAILED = new Set(['failure', 'timed_out', 'startup_failure']);
 
 @Injectable()
 export class WebhooksService {
@@ -145,26 +143,11 @@ export class WebhooksService {
       );
       return;
     }
-    if (run.conclusion === 'success') {
-      // The digest is in an artifact: downloaded by the worker, not within GitHub's 10 s timeout.
-      const data: RecordBuildJob = { releaseId: release.id, runId: run.id, runUrl: run.html_url };
-      await this.queue.add('record-build', data, {
-        ...releaseJobOptions,
-        jobId: `record-build-${release.id}-${run.id}`,
-      });
-      this.logger.log(log, `Build of release ${release.id} succeeded`);
-    } else if (run.conclusion && FAILED.has(run.conclusion)) {
-      await this.move(release.id, release.status, 'BUILD_FAILED', {
-        message: 'Le build a échoué : les logs du run disent pourquoi.',
-        data: {
-          buildRunUrl: run.html_url,
-          failureReason: 'Le build a échoué. Consulte les logs du run.',
-        },
-      });
-      this.logger.log(log, `Build of release ${release.id} failed`);
-    } else {
-      this.logger.log(log, 'workflow_run conclusion ignored');
-    }
+    await recordBuildRun(
+      { prisma: this.prisma, queue: this.queue, logger: this.logger },
+      release.id,
+      run,
+    );
   }
 
   private async onPullRequest({ action, pull_request: pr }: PullRequestEvent): Promise<void> {
