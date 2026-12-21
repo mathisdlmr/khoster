@@ -29,5 +29,5 @@ Fini quand :
   Fait : filtre sur le nom des pods (Alloy ne pose pas de label `app`), règle `khoster-api-to-loki` dans la branche homelab. Onglet affiché dès qu'une release a été en ligne.
 - [x] 5. `feat(api,web): accounts` : sessions actives (liste, révocation, tout déconnecter) ; suppression d'un compte par l'admin (apps, secrets, tenant, audit anonymisé).
   Fait : page « Mon compte » (lien sur l'avatar). Pas d'IP dans les sessions : `refresh_tokens` ne la garde pas, le user agent suffit. Un compte admin ne se supprime pas (ses invitations et ses relectures appartiennent à l'historique des autres comptes).
-- [ ] 6. `feat(api,web): audit log` : `GET /api/audit` paginé et filtré, page `/admin/audit`.
+- [x] 6. `feat(api,web): audit log` : `GET /api/audit` paginé et filtré, page `/admin/audit`.
 - [ ] 7. Vérification sur le cluster (avec l'utilisateur).
