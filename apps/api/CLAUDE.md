@@ -37,6 +37,7 @@ src/
   audit/             AuditService.log() (module global), GET /api/audit (admin, pagination par curseur sur l'id)
   apps/              apps : CRUD, propriétaire ou admin, limite de 4, hostname vérifié contre le cluster
   argocd/            ArgoCdService : refresh d'une Application de tenant (worker), coupé si ARGOCD_URL est vide
+  activity/          ActivityService : activité d'un site (CPU, mémoire, requêtes, 5xx) lue dans Prometheus, requêtes construites par l'API seule (`activityQueries`), coupé si PROMETHEUS_URL est vide
   logs/              LogsService : logs d'un site lus dans Loki, requête construite par l'API seule (`logQuery`), coupé si LOKI_URL est vide
   infisical/         InfisicalService : secrets des apps dans le projet `khoster-tenants` (ADR 0016), api seulement, coupé si INFISICAL_URL est vide
   cluster/           ClusterService : lecture seule de l'API Kubernetes (ServiceAccount du pod : Ingresses, CR `App`), coupée par CLUSTER_CHECKS=false
