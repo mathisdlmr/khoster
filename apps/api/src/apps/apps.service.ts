@@ -1,7 +1,6 @@
 import {
   type App,
   appHostname,
-  type BuildEnv,
   type CreateAppRequest,
   MAX_APPS_PER_USER,
   type UpdateAppRequest,
@@ -17,19 +16,19 @@ import {
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/decorators';
 import { ClusterService } from '../cluster/cluster.service';
-import type { Prisma } from '../generated/prisma/client';
+import type { EnvScope, Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
-const include = {
+export const appInclude = {
   owner: { select: { id: true, slug: true } },
-  envVars: { where: { scope: 'BUILD' as const }, orderBy: { key: 'asc' as const } },
+  envVars: { orderBy: { key: 'asc' as const } },
   releases: {
     orderBy: { number: 'desc' as const },
     take: 1,
     select: { id: true, number: true, status: true, updatedAt: true },
   },
 } satisfies Prisma.AppInclude;
-type AppRow = Prisma.AppGetPayload<{ include: typeof include }>;
+type AppRow = Prisma.AppGetPayload<{ include: typeof appInclude }>;
 
 export function toApp(app: AppRow): App {
   return {
@@ -40,7 +39,8 @@ export function toApp(app: AppRow): App {
     hostname: app.hostname,
     url: `https://${app.hostname}`,
     outputDir: app.outputDir,
-    buildEnv: Object.fromEntries(app.envVars.map((v) => [v.key, v.value ?? ''])),
+    buildEnv: envOf(app.envVars, 'BUILD'),
+    runtimeEnv: envOf(app.envVars, 'RUNTIME'),
     owner: app.owner,
     currentReleaseId: app.currentReleaseId,
     latestRelease: app.releases[0]
@@ -52,8 +52,10 @@ export function toApp(app: AppRow): App {
 }
 
 const notFound = () => new NotFoundException({ code: 'APP_NOT_FOUND', message: 'App not found' });
-const buildEnvRows = (env: BuildEnv) =>
-  Object.entries(env).map(([key, value]) => ({ key, value, scope: 'BUILD' as const }));
+const envRows = (env: Record<string, string>, scope: EnvScope) =>
+  Object.entries(env).map(([key, value]) => ({ key, value, scope }));
+const envOf = (rows: { key: string; value: string | null; scope: EnvScope }[], scope: EnvScope) =>
+  Object.fromEntries(rows.filter((v) => v.scope === scope).map((v) => [v.key, v.value ?? '']));
 
 @Injectable()
 export class AppsService {
@@ -68,7 +70,7 @@ export class AppsService {
   async list(user: AuthUser): Promise<App[]> {
     const apps = await this.prisma.app.findMany({
       where: { ownerId: user.id, deletedAt: null },
-      include,
+      include: appInclude,
       orderBy: { createdAt: 'asc' },
     });
     return apps.map(toApp);
@@ -76,7 +78,10 @@ export class AppsService {
 
   /** The app, if the user owns it or is admin. Another user's app is a 404: its existence is not revealed. */
   async findOwned(id: string, user: AuthUser): Promise<AppRow> {
-    const app = await this.prisma.app.findFirst({ where: { id, deletedAt: null }, include });
+    const app = await this.prisma.app.findFirst({
+      where: { id, deletedAt: null },
+      include: appInclude,
+    });
     if (!app || (app.ownerId !== user.id && user.role !== 'ADMIN')) throw notFound();
     return app;
   }
@@ -104,9 +109,14 @@ export class AppsService {
             type: input.type,
             hostname,
             outputDir: input.outputDir ?? null,
-            envVars: { create: buildEnvRows(input.buildEnv) },
+            envVars: {
+              create: [
+                ...envRows(input.buildEnv, 'BUILD'),
+                ...envRows(input.runtimeEnv, 'RUNTIME'),
+              ],
+            },
           },
-          include,
+          include: appInclude,
         });
       })
       .catch((error: unknown) => {
@@ -137,17 +147,27 @@ export class AppsService {
         message: 'outputDir only applies to React apps',
       });
     }
+    if (input.runtimeEnv && Object.keys(input.runtimeEnv).length > 0 && app.type !== 'NEXTJS') {
+      throw new BadRequestException({
+        code: 'RUNTIME_ENV_NEXTJS_ONLY',
+        message: 'runtimeEnv only applies to Next.js apps',
+      });
+    }
     const updated = await this.prisma.$transaction(async (tx) => {
-      if (input.buildEnv) {
-        await tx.envVar.deleteMany({ where: { appId: id, scope: 'BUILD' } });
+      for (const [scope, env] of [
+        ['BUILD', input.buildEnv],
+        ['RUNTIME', input.runtimeEnv],
+      ] as const) {
+        if (!env) continue;
+        await tx.envVar.deleteMany({ where: { appId: id, scope } });
         await tx.envVar.createMany({
-          data: buildEnvRows(input.buildEnv).map((row) => ({ ...row, appId: id })),
+          data: envRows(env, scope).map((row) => ({ ...row, appId: id })),
         });
       }
       return tx.app.update({
         where: { id },
         data: { name: input.name, outputDir: input.outputDir },
-        include,
+        include: appInclude,
       });
     });
     await this.audit.log({
@@ -156,7 +176,11 @@ export class AppsService {
       targetType: 'app',
       targetId: id,
       // Keys only: build values are not secret, but they are the user's data.
-      metadata: { fields: Object.keys(input), buildEnvKeys: Object.keys(input.buildEnv ?? {}) },
+      metadata: {
+        fields: Object.keys(input),
+        buildEnvKeys: Object.keys(input.buildEnv ?? {}),
+        runtimeEnvKeys: Object.keys(input.runtimeEnv ?? {}),
+      },
       ip,
     });
     return toApp(updated);

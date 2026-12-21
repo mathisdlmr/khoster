@@ -2,7 +2,11 @@ import type { ReleaseEvent, ReleaseStatus } from '@khoster/contracts';
 import { describe, expect, it } from 'vitest';
 import { timeline } from './releases';
 
-function release(path: ReleaseStatus[], failureReason: string | null = null) {
+function release(
+  path: ReleaseStatus[],
+  failureReason: string | null = null,
+  reviewComment: string | null = null,
+) {
   let previous: ReleaseStatus | null = null;
   const events: ReleaseEvent[] = path.map((toStatus, i) => {
     const event = {
@@ -15,7 +19,7 @@ function release(path: ReleaseStatus[], failureReason: string | null = null) {
     previous = toStatus;
     return event;
   });
-  return { status: path.at(-1)!, events, failureReason };
+  return { status: path.at(-1)!, events, failureReason, reviewComment };
 }
 
 const states = (r: ReturnType<typeof release>) => timeline(r).map((s) => s.state);
@@ -68,6 +72,18 @@ describe('timeline', () => {
       'todo',
       'todo',
     ]);
+  });
+
+  it('fails the review step of a rejected release, with the admin comment', () => {
+    const steps = timeline(
+      release(
+        ['UPLOADED', 'VALIDATING', 'BUILDING', 'AWAITING_APPROVAL', 'REJECTED'],
+        null,
+        'Le site affiche une page vide.',
+      ),
+    );
+    expect(steps.map((s) => s.state)).toEqual(['done', 'done', 'done', 'failed', 'todo', 'todo']);
+    expect(steps[3]!.detail).toBe('Refusée : Le site affiche une page vide.');
   });
 
   it('stops a cancelled release where it was', () => {

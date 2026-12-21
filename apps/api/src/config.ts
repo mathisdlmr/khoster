@@ -43,6 +43,10 @@ const envSchema = z.object({
   WORK_DIR: z.string().optional(),
   /** Read the cluster (Ingress hosts) before accepting a hostname. Off in dev and tests: no cluster. */
   CLUSTER_CHECKS: z.stringbool().default(true),
+  /** ArgoCD API, to refresh a tenant's Application after a GitOps commit. Empty: no refresh. */
+  ARGOCD_URL: z.preprocess((v) => (v === '' ? undefined : v), z.url().optional()),
+  /** Token of the khoster-worker role of the khoster-tenants project (get only). */
+  ARGOCD_TOKEN: z.string().optional(),
 });
 
 export type Config = z.infer<typeof envSchema>;

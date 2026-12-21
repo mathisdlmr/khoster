@@ -6,7 +6,11 @@ import { startPostgres } from '../../test/postgres';
 import { makeZip, type ZipEntry } from '../../test/zip';
 import type { Config } from '../config';
 import type { AppType, ReleaseStatus } from '../generated/prisma/client';
+import type { ArgoCdService } from '../argocd/argocd.service';
+import { GitopsProcessor } from '../gitops/gitops.processor';
 import { PrismaService } from '../prisma/prisma.service';
+import type { ReleaseNotifier } from '../notifications/release-notifier';
+import type { ReleaseReconciler } from './reconcile';
 import { ReleasesProcessor } from './releases.processor';
 
 let prisma: PrismaService;
@@ -33,7 +37,18 @@ async function setup(
 ) {
   const github = new FakeGitHub();
   const storage = new FakeStorage();
-  const processor = new ReleasesProcessor(prisma, github.asService(), storage.asService(), config);
+  const notified: { releaseId: string; kind: string }[] = [];
+  const notifier = {
+    notify: async (releaseId: string, kind: string) => void notified.push({ releaseId, kind }),
+  } as unknown as ReleaseNotifier;
+  const processor = new ReleasesProcessor(
+    prisma,
+    github.asService(),
+    storage.asService(),
+    config,
+    {} as ReleaseReconciler, // reconcile-releases is tested in reconcile.int.test.ts
+    notifier,
+  );
   const slug = `tenant${++seq}`;
   const user = await prisma.user.create({
     data: { email: `${slug}@example.com`, slug, displayName: 'Alice Doe', passwordHash: 'x' },
@@ -78,7 +93,19 @@ async function setup(
       where: { id },
       include: { events: { orderBy: { createdAt: 'asc' } } },
     });
-  return { github, storage, builds, slug, folder, releaseId, run, release, newRelease, app };
+  return {
+    github,
+    storage,
+    builds,
+    slug,
+    folder,
+    releaseId,
+    run,
+    release,
+    newRelease,
+    app,
+    notified,
+  };
 }
 
 const staticSite: ZipEntry[] = [
@@ -291,6 +318,7 @@ describe('record-build', () => {
     });
     await t.record(); // replay: nothing more
     expect((await t.release()).events).toHaveLength(3);
+    expect(t.notified).toEqual([{ releaseId: t.releaseId, kind: 'awaitingApproval' }]);
   });
 
   it('refuses an artifact that is not a digest', async () => {
@@ -308,6 +336,7 @@ describe('record-build', () => {
       status: 'BUILD_FAILED',
       failureReason: expect.stringMatching(/illisible/),
     });
+    expect(t.notified).toEqual([{ releaseId: t.releaseId, kind: 'buildFailed' }]);
   });
 });
 
@@ -332,10 +361,156 @@ describe('close-release', () => {
     expect((await t.release()).archiveKey).toBeNull();
   });
 
+  it('closes the PR of a rejected release with the admin comment', async () => {
+    const t = await setup('STATIC', staticSite);
+    await t.run('process-upload');
+    await prisma.release.update({
+      where: { id: t.releaseId },
+      data: { status: 'REJECTED', reviewComment: 'Page vide.' },
+    });
+    await t.run('close-release');
+    expect(t.builds.pulls[0]).toMatchObject({
+      state: 'closed',
+      comments: ['Release refusée : Page vide.'],
+    });
+  });
+
   it('leaves a release that is not cancelled alone', async () => {
     const t = await setup('STATIC', staticSite);
     await t.run('process-upload');
     await t.run('close-release');
     expect(t.builds.pulls[0]!.state).toBe('open');
+  });
+});
+
+describe('approve-release', () => {
+  const digest = `sha256:${'b'.repeat(64)}`;
+  const refreshed: string[] = [];
+  const argocd = {
+    refreshTenant: async (tenant: string) => void refreshed.push(tenant),
+  } as unknown as ArgoCdService;
+
+  /** A release pushed by process-upload, built, then approved by the admin. */
+  async function approved() {
+    const t = await setup('STATIC', staticSite);
+    await t.run('process-upload');
+    await prisma.release.update({
+      where: { id: t.releaseId },
+      data: {
+        status: 'APPROVED',
+        imageRef: `ghcr.io/acme/khoster-apps/${t.slug}-site`,
+        imageDigest: digest,
+      },
+    });
+    const gitops = new GitopsProcessor(prisma, t.github.asService(), argocd);
+    const approve = () =>
+      gitops.process({ id: '1', name: 'approve-release', data: { releaseId: t.releaseId } } as Job);
+    const appCr = () => t.github.read(t.github.gitops, `tenants/${t.slug}/apps/site.yaml`);
+    return { ...t, approve, appCr };
+  }
+
+  it('squash-merges the built commit, tags it, writes the App CR and moves to DEPLOYING', async () => {
+    const t = await approved();
+    const headSha = (await t.release()).headSha!;
+    await t.approve();
+
+    expect(t.github.calls.find((c) => c.method === 'pulls.merge')!.params).toMatchObject({
+      pull_number: 1,
+      merge_method: 'squash',
+      sha: headSha,
+    });
+    const pr = t.builds.pulls[0]!;
+    expect(pr).toMatchObject({ state: 'closed', merged: true });
+    const tag = `${t.slug}-site-r1`;
+    expect(t.builds.refs.get(`tags/${tag}`)).toBe(pr.merge_commit_sha);
+    expect(t.builds.refs.has(`heads/release/${t.slug}/site/1`)).toBe(false);
+    expect(t.builds.files('main').get(`${t.folder}/index.html`)).toBe('<h1>hi</h1>');
+
+    expect(t.appCr()).toBe(`apiVersion: khoster.mdlmr.fr/v1alpha1
+kind: App
+metadata:
+  name: site
+  namespace: tenant-${t.slug}
+spec:
+  type: static
+  image: "ghcr.io/acme/khoster-apps/${t.slug}-site@${digest}"
+  release: 1
+  hostname: "site-${t.slug}.example"
+`);
+    const release = await t.release();
+    expect(release).toMatchObject({ status: 'DEPLOYING', gitTag: tag });
+    expect(refreshed).toContain(t.slug);
+    expect(release.events.at(-1)).toMatchObject({ fromStatus: 'APPROVED', toStatus: 'DEPLOYING' });
+  });
+
+  it('writes the runtime variables of a Next.js app in the CR, never its build variables', async () => {
+    const t = await approved();
+    await prisma.app.update({
+      where: { id: t.app.id },
+      data: {
+        type: 'NEXTJS',
+        envVars: { create: [{ key: 'API_URL', scope: 'RUNTIME', value: 'https://api.example' }] },
+      },
+    });
+    await t.approve();
+    const cr = t.appCr()!;
+    expect(cr).toContain('  env:\n    - name: API_URL\n      value: "https://api.example"\n');
+    expect(cr).not.toContain('VITE_API'); // the BUILD variable of setup()
+  });
+
+  it('is replayed without a second merge, tag or commit', async () => {
+    const t = await approved();
+    await t.approve();
+    // A replay after a crash between the GitOps commit and the transition.
+    await prisma.release.update({ where: { id: t.releaseId }, data: { status: 'APPROVED' } });
+    const writes = t.github.calls.length;
+    await t.approve();
+    const again = t.github.calls.slice(writes).map((c) => c.method);
+    expect(again).not.toContain('pulls.merge');
+    expect(again).not.toContain('createOrUpdateFileContents');
+    expect((await t.release()).status).toBe('DEPLOYING');
+  });
+
+  it('goes on from a PR merged by hand at the built commit', async () => {
+    const t = await approved();
+    const headSha = (await t.release()).headSha!;
+    await t.github.octokit.rest.pulls.merge({
+      ...t.github.builds,
+      pull_number: 1,
+      merge_method: 'merge',
+    });
+    await t.approve();
+    expect(t.github.calls.filter((c) => c.method === 'pulls.merge')).toHaveLength(1);
+    expect(t.builds.refs.get(`tags/${t.slug}-site-r1`)).toBe(t.builds.pulls[0]!.merge_commit_sha);
+    expect(t.builds.pulls[0]!.mergedHead).toBe(headSha);
+    expect((await t.release()).status).toBe('DEPLOYING');
+  });
+
+  it('refuses a PR merged with commits pushed after the build', async () => {
+    const t = await approved();
+    await prisma.release.update({ where: { id: t.releaseId }, data: { headSha: 'not-built' } });
+    await t.github.octokit.rest.pulls.merge({
+      ...t.github.builds,
+      pull_number: 1,
+      merge_method: 'merge',
+    });
+    await expect(t.approve()).rejects.toThrow(/not at the built commit not-built/);
+    expect(t.appCr()).toBeUndefined();
+    expect((await t.release()).status).toBe('APPROVED');
+  });
+
+  it('refuses a tag already set on another commit', async () => {
+    const t = await approved();
+    t.builds.refs.set(`tags/${t.slug}-site-r1`, 'elsewhere');
+    await expect(t.approve()).rejects.toThrow(/exists on elsewhere/);
+    expect(t.appCr()).toBeUndefined();
+  });
+
+  it('does nothing for a release that is no longer approved', async () => {
+    const t = await approved();
+    await prisma.release.update({ where: { id: t.releaseId }, data: { status: 'CANCELLED' } });
+    const before = t.github.calls.length;
+    await t.approve();
+    expect(t.github.calls.length).toBe(before);
   });
 });

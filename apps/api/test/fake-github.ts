@@ -22,6 +22,9 @@ class FakeRepo {
     body: string;
     state: 'open' | 'closed';
     merged: boolean;
+    /** Set on merge: the squash commit on main, and the head it was made from. */
+    merge_commit_sha: string | null;
+    mergedHead?: string;
     html_url: string;
     comments: string[];
   }[] = [];
@@ -80,6 +83,11 @@ export class FakeGitHub {
   readonly calls: { method: string; params: { [key: string]: unknown } }[] = [];
   /** Build artifacts by run id: the zip holding digest.txt. */
   readonly artifacts = new Map<number, Buffer>();
+  /** Workflow runs by head sha, most recent first (listWorkflowRuns). */
+  readonly runs = new Map<
+    string,
+    { id: number; status: string; conclusion: string | null; html_url: string }[]
+  >();
   private seq = 0;
   /** Git object ids, apart from the Contents API shas (sha1, sha2...) that tests assert. */
   private gitSeq = 0;
@@ -243,16 +251,53 @@ export class FakeGitHub {
             body: p.body,
             state: 'open' as const,
             merged: false,
+            merge_commit_sha: null,
             html_url: `https://github.com/${p.owner}/${p.repo}/pull/${number}`,
             comments: [],
           };
           repo.pulls.push(pr);
           return { data: pr };
         },
+        /** As GitHub: `head` is an object whose sha follows the branch until the merge. */
         get: async (p: Repo & { pull_number: number }) => {
-          const pr = this.repo(p).pulls.find((x) => x.number === p.pull_number);
+          const repo = this.repo(p);
+          const pr = repo.pulls.find((x) => x.number === p.pull_number);
           if (!pr) throw notFound();
-          return { data: pr };
+          const sha = pr.mergedHead ?? repo.refs.get(`heads/${pr.head}`) ?? null;
+          return { data: { ...pr, head: { ref: pr.head, sha } } };
+        },
+        /** Squash: one commit on main with the tree of the branch (based on main in the tests). */
+        merge: async (
+          p: Repo & {
+            pull_number: number;
+            merge_method: string;
+            sha?: string;
+            commit_title?: string;
+          },
+        ) => {
+          this.record('pulls.merge', p);
+          const repo = this.repo(p);
+          const pr = repo.pulls.find((x) => x.number === p.pull_number);
+          if (!pr) throw notFound();
+          if (pr.state !== 'open')
+            throw Object.assign(new Error('Pull Request is not mergeable'), { status: 405 });
+          const head = repo.refs.get(`heads/${pr.head}`)!;
+          if (p.sha && p.sha !== head)
+            throw Object.assign(new Error('Head branch was modified'), { status: 409 });
+          const sha = `git${++this.gitSeq}`;
+          repo.commits.set(sha, {
+            tree: repo.commits.get(head)!.tree,
+            parents: [repo.refs.get('heads/main')!],
+            message: p.commit_title ?? pr.title,
+          });
+          repo.refs.set('heads/main', sha);
+          Object.assign(pr, {
+            state: 'closed',
+            merged: true,
+            merge_commit_sha: sha,
+            mergedHead: head,
+          });
+          return { data: { sha, merged: true } };
         },
         update: async (p: Repo & { pull_number: number; state: 'open' | 'closed' }) => {
           this.record('pulls.update', p);
@@ -263,6 +308,11 @@ export class FakeGitHub {
         },
       },
       actions: {
+        listWorkflowRuns: async (p: Repo & { workflow_id: string; head_sha: string }) => {
+          this.repo(p);
+          const runs = this.runs.get(p.head_sha) ?? [];
+          return { data: { total_count: runs.length, workflow_runs: runs } };
+        },
         listWorkflowRunArtifacts: async (p: Repo & { run_id: number; name?: string }) => {
           this.repo(p);
           const found = this.artifacts.has(p.run_id);
