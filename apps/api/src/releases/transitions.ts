@@ -1,6 +1,7 @@
 import type { ReleaseStatus } from '@khoster/contracts';
 import { ConflictException } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client';
+import { releasePhaseDuration } from '../metrics';
 
 /** Allowed moves of a release (docs/specs/03-build-pipeline.md, "Cycle de vie d'une release"). */
 export const TRANSITIONS: Record<ReleaseStatus, readonly ReleaseStatus[]> = {
@@ -56,6 +57,18 @@ export async function transition(
     data: { ...options.data, status: to },
   });
   if (count === 0) throw new TransitionConflict(releaseId, to);
+  const entered = await db.releaseEvent.findFirst({
+    where: { releaseId },
+    orderBy: { createdAt: 'desc' },
+    select: { createdAt: true },
+  });
+  if (entered) {
+    // ponytail: observed before the commit; a rolled back transaction still counts, rare enough.
+    releasePhaseDuration.observe(
+      { phase: from.toLowerCase() },
+      (Date.now() - entered.createdAt.getTime()) / 1000,
+    );
+  }
   await db.releaseEvent.create({
     data: {
       releaseId,

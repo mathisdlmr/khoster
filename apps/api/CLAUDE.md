@@ -39,7 +39,8 @@ src/
   logs/              LogsService : logs d'un site lus dans Loki, requête construite par l'API seule (`logQuery`), coupé si LOKI_URL est vide
   infisical/         InfisicalService : secrets des apps dans le projet `khoster-tenants` (ADR 0016), api seulement, coupé si INFISICAL_URL est vide
   cluster/           ClusterService : lecture seule de l'API Kubernetes (ServiceAccount du pod : Ingresses, CR `App`), coupée par CLUSTER_CHECKS=false
-  queue.ts           connexion BullMQ (REDIS_URL), LoggedWorkerHost
+  queue.ts           connexion BullMQ (REDIS_URL), LoggedWorkerHost (logs et métriques de chaque job)
+  metrics.ts         registre prom-client unique et toutes les métriques `khoster_*` (spec 06) ; metrics.collector.ts les remplit au scrape, worker seul
   github/            GitHubService : seul client GitHub (App khoster, token d'installation), timeout de 30 s par appel
   gitops/            file `gitops` (concurrence 1) : tous les commits dans khoster-gitops ; jobs create-tenant, approve-release (merge, tag, CR `App`), delete-app et delete-account (fichiers du tenant, audit anonymisé, ligne de l'utilisateur ; lancé 5 min après la requête)
   storage/           StorageService : zips déposés dans Garage (S3), seul client S3
