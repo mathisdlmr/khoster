@@ -1,5 +1,6 @@
 import type { Job } from 'bullmq';
 import { describe, expect, it } from 'vitest';
+import type { ArgoCdService } from '../argocd/argocd.service';
 import { FakeGitHub } from '../../test/fake-github';
 import type { PrismaService } from '../prisma/prisma.service';
 import { GitopsProcessor } from './gitops.processor';
@@ -9,7 +10,9 @@ function setup(users: Record<string, { slug: string; displayName: string }>) {
   const prisma = {
     user: { findUnique: async ({ where }: { where: { id: string } }) => users[where.id] ?? null },
   } as unknown as PrismaService;
-  const processor = new GitopsProcessor(prisma, github.asService());
+  const processor = new GitopsProcessor(prisma, github.asService(), {
+    refreshTenant: async () => {},
+  } as unknown as ArgoCdService);
   const run = (userId: string) =>
     processor.process({ id: '1', name: 'create-tenant', data: { userId } } as Job);
   return { github, run, users };
