@@ -42,7 +42,7 @@ L'API ne touche jamais directement aux ressources des tenants. Elle écrit l'ét
 | `redis` | Redis officiel | Files BullMQ, rate limiting du login | 1, AOF sur PVC Longhorn 1 Gi, `maxmemory-policy noeviction` (exigé par BullMQ) |
 | `pgadmin`, `redisinsight` | pgAdmin, RedisInsight | Interfaces d'admin de Postgres et Redis, derrière Cloudflare Access ([ADR 0015](../adr/0015-interfaces-admin-pgadmin-redisinsight.md)), désactivées par défaut | 1 |
 
-Le webhook GitHub est un module de l'API, pas un service séparé. Il n'y a pas de service de métriques dédié : l'API interroge Loki (et Prometheus en v2) en imposant le label du tenant.
+Le webhook GitHub est un module de l'API, pas un service séparé. Il n'y a pas de service de métriques dédié : l'API interroge Loki (logs) et Prometheus (activité : CPU, mémoire, trafic Traefik) en imposant le namespace du tenant et les pods de l'app.
 
 ### Ressources partagées du homelab (déjà en place)
 
@@ -52,7 +52,7 @@ Le webhook GitHub est un module de l'API, pas un service séparé. Il n'y a pas 
 | Traefik + wildcard `*.mdlmr.fr` | Exposition de la plateforme et des sites, sans certificat supplémentaire |
 | External Secrets + Infisical | Secrets de la plateforme (`/khoster` du projet du homelab) et secrets runtime des apps (projet `khoster-tenants`, `/<user>/<app>/`, ADR 0016) |
 | Garage S3 | Bucket `khoster-uploads` (zips temporaires), bucket `khoster-pg` (backups CNPG) |
-| Prometheus, Grafana, Loki, Tempo, Alloy | Métriques, logs et traces de la plateforme ; logs des sites |
+| Prometheus, Grafana, Loki, Tempo, Alloy | Métriques, logs et traces de la plateforme ; logs et activité des sites |
 | Longhorn | PVC de Postgres et Redis |
 
 Seul nouveau composant d'infra : l'opérateur CloudNativePG, à ajouter dans le groupe `infra` du homelab.
@@ -169,6 +169,8 @@ L'API marque la ligne supprimée (soft delete) et annule une release en attente 
 | api → Infisical | API REST (`eu.infisical.com`, timeout 10 s), identité de l'API sur le projet `khoster-tenants` : écriture des secrets des apps pendant la requête (ADR 0016) |
 | ESO → Infisical | `ClusterSecretStore` `infisical-tenants`, limité aux namespaces des tenants ; `ExternalSecret` créé par l'opérateur |
 | api → Loki | LogQL HTTP (`http://loki.monitoring.svc:3100`, timeout 10 s) avec le namespace et les pods de l'app imposés côté serveur ; règle `khoster-api-to-loki` du namespace `monitoring` côté homelab |
+| api → Prometheus | PromQL HTTP (`http://kube-prometheus-stack-prometheus.monitoring.svc:9090`, timeout 10 s), requêtes construites par l'API seule (`activityQueries`) : cAdvisor pour les pods de l'app, Traefik pour son Service. Agrégats seulement, ni IP ni visiteurs uniques (v2) ; règle `khoster-api-to-prometheus` |
+| api, worker → Alloy | Traces OTLP sur HTTP (`http://alloy.monitoring.svc:4318`) ; règle `khoster-to-alloy` |
 | ArgoCD → cluster | Application des CRs depuis `khoster-gitops` |
 | operator → Kubernetes | controller-runtime |
 
