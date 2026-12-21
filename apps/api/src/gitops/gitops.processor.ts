@@ -41,7 +41,14 @@ export class GitopsProcessor extends LoggedWorkerHost {
   private async approveRelease({ releaseId }: ApproveReleaseJob): Promise<void> {
     const release = await this.prisma.release.findUnique({
       where: { id: releaseId },
-      include: { app: { include: { owner: { select: { slug: true } } } } },
+      include: {
+        app: {
+          include: {
+            owner: { select: { slug: true } },
+            envVars: { where: { scope: 'RUNTIME' } },
+          },
+        },
+      },
     });
     if (release?.status !== 'APPROVED') {
       this.logger.warn(
@@ -77,6 +84,11 @@ export class GitopsProcessor extends LoggedWorkerHost {
         imageDigest,
         release: release.number,
         hostname: release.app.hostname,
+        // Variables as they are at the approval: changing one takes a new release.
+        env:
+          release.app.type === 'NEXTJS'
+            ? Object.fromEntries(release.app.envVars.map((v) => [v.key, v.value ?? '']))
+            : {},
       }),
       `feat(apps): deploy ${tenant}/${app} release ${release.number}`,
     );

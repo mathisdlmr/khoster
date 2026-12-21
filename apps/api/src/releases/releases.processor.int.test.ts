@@ -423,6 +423,21 @@ spec:
     expect(release.events.at(-1)).toMatchObject({ fromStatus: 'APPROVED', toStatus: 'DEPLOYING' });
   });
 
+  it('writes the runtime variables of a Next.js app in the CR, never its build variables', async () => {
+    const t = await approved();
+    await prisma.app.update({
+      where: { id: t.app.id },
+      data: {
+        type: 'NEXTJS',
+        envVars: { create: [{ key: 'API_URL', scope: 'RUNTIME', value: 'https://api.example' }] },
+      },
+    });
+    await t.approve();
+    const cr = t.appCr()!;
+    expect(cr).toContain('  env:\n    - name: API_URL\n      value: "https://api.example"\n');
+    expect(cr).not.toContain('VITE_API'); // the BUILD variable of setup()
+  });
+
   it('is replayed without a second merge, tag or commit', async () => {
     const t = await approved();
     await t.approve();
