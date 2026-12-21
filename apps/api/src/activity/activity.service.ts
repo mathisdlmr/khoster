@@ -9,9 +9,8 @@ const POINTS = 120;
 /**
  * The PromQL the API sends for one app (spec 05: nothing comes from the client). Pods are
  * `<app>-<replicaset hash>-<suffix>`, as for the logs; Traefik names the Service
- * `<namespace>-<service>-<port>@kubernetes`. Slugs are [a-z0-9-]: nothing to escape.
- * ponytail: the Traefik name is ambiguous when user `a` has app `b-c` and user `a-b` app `c`;
- * a label set on the Service by the operator would remove it, if it ever happens.
+ * `<namespace>-<service>-<port>@kubernetes`: a user slug has no dash, so the name is unambiguous.
+ * Slugs are [a-z0-9-]: nothing to escape.
  */
 export function activityQueries(tenant: string, app: string, rateWindow: string) {
   const pods = `namespace="tenant-${tenant}", container="app", pod=~"${app}-[a-z0-9]+-[a-z0-9]+"`;

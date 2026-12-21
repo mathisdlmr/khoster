@@ -151,7 +151,7 @@ describe('registration', () => {
   it('rejects reserved, malformed and taken slugs, and short passwords', async () => {
     const { token } = await invite('grace@example.com');
     const { user } = await newUser();
-    for (const slug of ['admin', 'Grace', 'g-race', '1grace']) {
+    for (const slug of ['admin', 'netchecka', 'Grace', 'g-race', '1grace']) {
       const res = await register({ token, displayName: 'Grace', slug, password: PASSWORD }).expect(
         400,
       );
