@@ -39,3 +39,14 @@ export const resetPasswordRequestSchema = z.object({
   password: passwordSchema,
 });
 export type ResetPasswordRequest = z.infer<typeof resetPasswordRequestSchema>;
+
+/** GET /api/auth/sessions: one entry per signed-in device (refresh token family). */
+export const activeSessionSchema = z.object({
+  id: z.uuid(),
+  userAgent: z.string().nullable(),
+  signedInAt: z.string(),
+  lastActiveAt: z.string(),
+  /** The session of the browser asking. */
+  current: z.boolean(),
+});
+export type ActiveSession = z.infer<typeof activeSessionSchema>;
