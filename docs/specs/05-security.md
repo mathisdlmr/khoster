@@ -38,7 +38,7 @@ Interfaces d'admin de la plateforme : pgAdmin (`pgadmin-khoster.mdlmr.fr`, rôle
 
 - Guards NestJS : `JwtAuthGuard` global, `@Roles('ADMIN')` pour les routes admin, vérification de propriété (`app.owner_id == user.id`, sauf admin) dans chaque service. Pas de RBAC plus fin en v1.
 - Chaque route a un test d'autorisation : anonyme refusé, autre utilisateur refusé, propriétaire accepté, admin accepté.
-- Logs : l'API construit elle-même la requête LogQL avec `namespace="tenant-<slug>"` et `app="<app>"`. Aucun fragment de requête ne vient du client.
+- Logs : l'API construit elle-même la requête LogQL avec `namespace="tenant-<slug>"`, `container="app"` et `pod=~"<app>-[a-z0-9]+-[a-z0-9]+"` (Alloy ne pose pas de label `app` ; les deux segments générés du nom de pod n'ont pas de tiret, donc `blog` ne lit pas les pods de `blog-v2`). Le client ne choisit qu'une fenêtre parmi 15 min, 1 h, 6 h, 24 h et un nombre de lignes ; aucun fragment de requête ne vient de lui.
 
 ## Webhook GitHub
 
