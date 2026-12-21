@@ -39,7 +39,7 @@ src/
   cluster/           ClusterService : lecture seule de l'API Kubernetes (ServiceAccount du pod : Ingresses, CR `App`), coupée par CLUSTER_CHECKS=false
   queue.ts           connexion BullMQ (REDIS_URL), LoggedWorkerHost
   github/            GitHubService : seul client GitHub (App khoster, token d'installation), timeout de 30 s par appel
-  gitops/            file `gitops` (concurrence 1) : tous les commits dans khoster-gitops ; jobs create-tenant et approve-release (merge, tag, CR `App`)
+  gitops/            file `gitops` (concurrence 1) : tous les commits dans khoster-gitops ; jobs create-tenant, approve-release (merge, tag, CR `App`) et delete-app
   storage/           StorageService : zips déposés dans Garage (S3), seul client S3
   releases/          upload (flux vers Garage), approbation et refus (admin), table de transitions, file `releases` : process-upload (validation, PR) et close-release (PR d'une release annulée ou refusée)
   webhooks/          POST /api/webhooks/github : signature HMAC sur le corps brut, dédoublonnage par X-GitHub-Delivery

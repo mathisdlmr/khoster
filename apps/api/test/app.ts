@@ -15,7 +15,7 @@ import { startPostgres } from './postgres';
 /**
  * The real app on throwaway Postgres and Redis containers. Start once per test file (beforeAll,
  * timeout 120 s). `controllers` adds test-only routes (e.g. an admin route for authz matrices).
- * Emails and gitops jobs are captured in `emails`, `tenantJobs` and `approveJobs` instead of being queued; uploads
+ * Emails and gitops jobs are captured in `emails`, `tenantJobs`, `approveJobs` and `deleteAppJobs` instead of being queued; uploads
  * go to the in-memory `storage`.
  */
 export async function startTestApp(options: { controllers?: Type[] } = {}) {
@@ -26,6 +26,7 @@ export async function startTestApp(options: { controllers?: Type[] } = {}) {
   const emails: SendEmailJob[] = [];
   const tenantJobs: string[] = [];
   const approveJobs: string[] = [];
+  const deleteAppJobs: string[] = [];
   const storage = new FakeStorage();
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule],
@@ -40,6 +41,7 @@ export async function startTestApp(options: { controllers?: Type[] } = {}) {
     .useValue({
       createTenant: async (userId: string) => void tenantJobs.push(userId),
       approveRelease: async (releaseId: string) => void approveJobs.push(releaseId),
+      deleteApp: async (appId: string) => void deleteAppJobs.push(appId),
     })
     .overrideProvider(StorageService)
     .useValue(storage.asService())
@@ -57,6 +59,7 @@ export async function startTestApp(options: { controllers?: Type[] } = {}) {
     emails,
     tenantJobs,
     approveJobs,
+    deleteAppJobs,
     storage,
     prisma: app.get(PrismaService),
     stop: async () => {

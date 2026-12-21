@@ -147,6 +147,15 @@ export class FakeGitHub {
           });
           return { data: { content: { sha } } };
         },
+        deleteFile: async (p: Repo & { path: string; message: string; sha: string }) => {
+          this.calls.push({ method: 'deleteFile', params: { ...p } });
+          const existing = this.files.get(this.key(p, p.path));
+          if (!existing) throw notFound();
+          if (existing.sha !== p.sha)
+            throw Object.assign(new Error('sha mismatch'), { status: 409 });
+          this.files.delete(this.key(p, p.path));
+          return { data: {} };
+        },
       },
       git: {
         getRef: async (p: Repo & { ref: string }) => {

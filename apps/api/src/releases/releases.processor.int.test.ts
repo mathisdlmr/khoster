@@ -492,6 +492,22 @@ spec:
     });
   });
 
+  it('removes the App CR of a deleted app, once', async () => {
+    const t = await approved();
+    await t.approve();
+    const gitops = new GitopsProcessor(prisma, t.github.asService(), argocd);
+    const deleteApp = () =>
+      gitops.process({ id: '3', name: 'delete-app', data: { appId: t.app.id } } as Job);
+
+    await deleteApp(); // not deleted yet: nothing happens
+    expect(t.appCr()).toBeDefined();
+    await prisma.app.update({ where: { id: t.app.id }, data: { deletedAt: new Date() } });
+    await deleteApp();
+    expect(t.appCr()).toBeUndefined();
+    await deleteApp(); // replay
+    expect(t.github.calls.filter((c) => c.method === 'deleteFile')).toHaveLength(1);
+  });
+
   it('is replayed without a second merge, tag or commit', async () => {
     const t = await approved();
     await t.approve();
