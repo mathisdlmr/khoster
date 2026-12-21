@@ -140,6 +140,11 @@ adminTools:
 serviceMonitor:
   enabled: true # ServiceMonitors and the PrometheusRule of the alerts (prometheus-operator CRDs)
 
+# Tenants netchecka and netcheckb of the network isolation check (workloads: deploy/netcheck).
+# Needs the Tenant kind in the khoster AppProject of the homelab.
+networkCheck:
+  enabled: false
+
 # ConfigMaps of the Grafana dashboards, picked up by the Grafana sidecar.
 grafanaDashboards:
   enabled: true

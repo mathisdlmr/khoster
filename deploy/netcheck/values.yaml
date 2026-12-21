@@ -1,0 +1,6 @@
+# busybox: sh, nc and nslookup. Pinned by digest.
+image: busybox:1.37@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
+schedule: "17 4 * * *"
+# Addresses a tenant must never reach on top of the built-in list, as host:port:label. LAN, NAS and
+# tailnet addresses go in the homelab values, never here (public repo).
+extraTargets: []

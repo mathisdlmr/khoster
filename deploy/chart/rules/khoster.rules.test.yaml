@@ -1,6 +1,7 @@
 # promtool test rules khoster.rules.test.yaml (CI, prom/prometheus image)
 rule_files:
   - khoster.rules.yaml
+  - netcheck.rules.yaml
 evaluation_interval: 1m
 tests:
   - name: a job that runs out of attempts alerts once, a retried one does not
@@ -80,3 +81,43 @@ tests:
             exp_annotations:
               summary: "Khoster : un composant n'est plus scrapé"
               description: "L'API, le worker ou l'opérateur n'a plus aucune cible dans Prometheus depuis 10 min (pod absent ou ServiceMonitor cassé)."
+
+  - name: the isolation alert follows the latest run, not an old failed Job kept in history
+    interval: 1h
+    input_series:
+      # Failed run started at t=1000, then a successful run at t=90000.
+      - series: 'kube_job_status_start_time{namespace="tenant-netchecka",job_name="netcheck-1"}'
+        values: '1000x30'
+      - series: 'kube_job_status_failed{namespace="tenant-netchecka",job_name="netcheck-1"}'
+        values: '1x30'
+      - series: 'kube_job_status_start_time{namespace="tenant-netchecka",job_name="netcheck-2"}'
+        values: '_x24 90000x5'
+      - series: 'kube_job_status_failed{namespace="tenant-netchecka",job_name="netcheck-2"}'
+        values: '_x24 0x5'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="tenant-netchecka",cronjob="netcheck"}'
+        values: '_x24 90000x5'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: KhosterNetworkIsolationBroken
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: "Khoster : le test d'isolation réseau des tenants a échoué"
+              description: "Un tenant atteint une cible interdite, ou un contrôle du test a échoué. Les logs du dernier Job de tenant-netchecka (ou deploy/netcheck/run.sh) disent laquelle."
+      - eval_time: 26h
+        alertname: KhosterNetworkIsolationBroken
+        exp_alerts: []
+      - eval_time: 26h
+        alertname: KhosterNetworkIsolationUnchecked
+        exp_alerts: []
+      - eval_time: 3h
+        alertname: KhosterNetworkIsolationUnchecked
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: tenant-netchecka
+              cronjob: netcheck
+            exp_annotations:
+              summary: "Khoster : l'isolation réseau n'a pas été vérifiée depuis plus de 26 h"
+              description: "Le CronJob netcheck ne réussit plus ou ne tourne plus (Application khoster-netcheck non synchronisée, pod refusé, image absente)."
