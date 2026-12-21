@@ -149,7 +149,7 @@ Il reçoit un nouveau groupe `kubernetes/khoster/` : l'Application de la platefo
 
 ### Rollback
 
-`POST /api/releases/:id/rollback` sur une release déjà passée par `LIVE` réécrit la CR avec son digest. Pas de build ni de relecture.
+`POST /api/releases/:id/rollback` (propriétaire ou admin) sur une release `SUPERSEDED` crée une release `APPROVED` qui reprend son image et son tag Git. Le job `approve-release` réécrit la CR avec ce digest sans rien merger, puis `reconcile-releases` la suit comme toute autre. Pas de build ni de relecture : l'image a déjà été relue. Une release ouverte est annulée comme par un upload, ou le rollback attend la fin d'un déploiement (409).
 
 ### Suppression d'une app
 
