@@ -35,6 +35,7 @@ Stack : Tailwind CSS v4 (loader `@tailwindcss/turbopack`, pas de PostCSS), shadc
 - Le rewrite de `next.config.ts` n'existe qu'en dev, ou quand `API_URL` est défini au build (e2e). L'image de prod se build sans `API_URL` : c'est l'Ingress qui route `/api`.
 - `output: 'standalone'` : l'image et le test e2e lancent `node .next/standalone/apps/web/server.js` (après copie de `.next/static`), pas `next start`. Ce serveur écoute sur `HOSTNAME` : sous un shell, la variable vaut le nom de la machine, la fixer.
 - L'image tourne en uid 1000, système de fichiers en lecture seule : seuls `/tmp` et `apps/web/.next/cache` sont inscriptibles (`emptyDir` dans le chart).
+- Tests de composants : Testing Library, `// @vitest-environment jsdom` en tête du fichier, `apiJson` remplacé par `vi.mock('@/lib/api')` (`components/review-queue.test.tsx`). L'alias `@/` vient de `vitest.config.ts`.
 - Le test e2e partage la base et Mailpit du compose : ses comptes ont un suffixe unique, jamais de reset de base.
 - Formes de requête et de réponse : uniquement les schémas de `@khoster/contracts`, consommé compilé (`dist/`). Après un changement de schéma : `pnpm --filter @khoster/contracts build`, puis relancer `pnpm dev`.
 - Access token en mémoire seulement (jamais `localStorage`) ; le refresh token est un cookie `__Host-` `HttpOnly` que le front ne lit pas.
