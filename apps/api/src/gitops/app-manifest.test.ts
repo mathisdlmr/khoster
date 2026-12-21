@@ -34,6 +34,29 @@ spec:
     expect(value('hostname')).toMatch(HOSTNAME);
   });
 
+  it('writes the runtime variables sorted by name, values kept inside their YAML string', () => {
+    const withEnv = appManifest({
+      tenant: 'paule',
+      app: 'blog',
+      type: 'NEXTJS',
+      imageRef: 'ghcr.io/acme/khoster-apps/paule-blog',
+      imageDigest: digest,
+      release: 1,
+      hostname: 'blog-paule.mdlmr.fr',
+      env: { SITE_NAME: 'Mon "blog"\nspec: {}', API_URL: 'https://api.example' },
+    });
+    expect(
+      withEnv.endsWith(`  hostname: "blog-paule.mdlmr.fr"
+  env:
+    - name: API_URL
+      value: "https://api.example"
+    - name: SITE_NAME
+      value: "Mon \\"blog\\"\\nspec: {}"
+`),
+    ).toBe(true);
+    expect(withEnv.match(/^spec:/gm)).toHaveLength(1);
+  });
+
   it('lives next to the tenant', () => {
     expect(appPath('paule', 'recettes')).toBe('tenants/paule/apps/recettes.yaml');
   });

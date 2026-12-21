@@ -9,6 +9,8 @@ export interface AppManifest {
   imageDigest: string;
   release: number;
   hostname: string;
+  /** RUNTIME variables (Next.js). BUILD variables never come here: they are in the image. */
+  env?: Record<string, string>;
 }
 
 /** The App CR, same format as khoster-gitops/tenants/test/apps/hello.yaml. Deterministic. */
@@ -25,7 +27,15 @@ spec:
   image: ${q(`${m.imageRef}@${m.imageDigest}`)}
   release: ${m.release}
   hostname: ${q(m.hostname)}
-`;
+${envBlock(m.env ?? {})}`;
+}
+
+/** Sorted by name: the same variables always give the same file (no commit when unchanged). */
+function envBlock(env: Record<string, string>): string {
+  const keys = Object.keys(env).sort();
+  if (keys.length === 0) return '';
+  // Names match ^[A-Z_][A-Z0-9_]*$ (contracts and CRD): safe unquoted.
+  return `  env:\n${keys.map((k) => `    - name: ${k}\n      value: ${JSON.stringify(env[k])}\n`).join('')}`;
 }
 
 export const appPath = (tenant: string, app: string) => `tenants/${tenant}/apps/${app}.yaml`;
