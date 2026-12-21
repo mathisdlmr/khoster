@@ -143,6 +143,10 @@ func TestExternalSecret(t *testing.T) {
 	if store["kind"] != "ClusterSecretStore" || store["name"] != "infisical-tenants" {
 		t.Errorf("store = %v", store)
 	}
+	target := spec["target"].(map[string]any)
+	if target["creationPolicy"] != "Owner" || target["deletionPolicy"] != "Retain" {
+		t.Errorf("target = %v, want an owned Secret kept when the folder empties", target)
+	}
 	find := spec["dataFrom"].([]any)[0].(map[string]any)["find"].(map[string]any)
 	if find["path"] != "/alice/portfolio" {
 		t.Errorf("path = %v, want the folder of the app only", find["path"])

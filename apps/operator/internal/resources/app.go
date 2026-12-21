@@ -248,9 +248,12 @@ func ExternalSecret(a *khosterv1alpha1.App) *unstructured.Unstructured {
 			"refreshInterval": SecretsRefreshInterval,
 			"secretStoreRef":  map[string]any{"kind": "ClusterSecretStore", fieldName: SecretStoreName},
 			"target": map[string]any{
-				fieldName:        SecretsName(a),
+				fieldName: SecretsName(a),
+				// Owner: the Secret goes with the ExternalSecret (secretsRef off, App deleted).
+				// Retain: deleting the last secret in Infisical does not empty it under a running
+				// pod; the change applies at the next deployment, like any other (ADR 0016).
 				"creationPolicy": "Owner",
-				"deletionPolicy": "Delete",
+				"deletionPolicy": "Retain",
 			},
 			"dataFrom": []any{map[string]any{"find": map[string]any{
 				"path":    "/" + tenant + "/" + a.Name,
