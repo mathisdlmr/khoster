@@ -75,6 +75,9 @@ jobs:
         run: |
           helm lint . --set operator.image.tag=ci --set api.image.tag=ci --set web.image.tag=ci
           helm template khoster . --namespace khoster --set operator.image.tag=ci --set api.image.tag=ci --set web.image.tag=ci > /dev/null
+      - name: Test the alert rules
+        working-directory: deploy/chart/rules
+        run: docker run --rm -v "$PWD:/rules:ro" -w /rules --entrypoint promtool prom/prometheus:v3.5.0 test rules khoster.rules.test.yaml
 
   operator-image:
     name: Operator image
