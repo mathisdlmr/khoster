@@ -54,7 +54,7 @@ Interfaces d'admin de la plateforme : pgAdmin (`pgadmin-khoster.mdlmr.fr`, rôle
 | Clé privée de la GitHub App, app id, secret webhook | `/khoster/github/*` | api, worker |
 | Identifiants SMTP Resend | `/khoster/smtp/*` | worker |
 | Clés Garage | `/khoster/garage/*` | api, worker, CNPG |
-| Token du rôle ArgoCD `khoster-tenants` | `/khoster/argocd/TOKEN` | worker |
+| Token du rôle `khoster-worker` du projet ArgoCD `khoster-tenants` (`get` seul) | `/khoster/argocd/TOKEN` | worker |
 | Identité machine Infisical (écriture sur `/khoster/tenants`) | `/khoster/infisical/*` | api |
 | Login de pgAdmin (`PGADMIN_DEFAULT_EMAIL`, `PGADMIN_DEFAULT_PASSWORD`) | `/khoster/pgadmin/*` | pgAdmin |
 | PAT de pull GHCR | `/khoster/ghcr/PULL_TOKEN` | ClusterExternalSecret vers les namespaces tenants |
