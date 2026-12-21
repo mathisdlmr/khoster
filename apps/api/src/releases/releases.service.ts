@@ -1,5 +1,6 @@
 import {
   CANCELLABLE_RELEASE_STATUSES,
+  type PendingRelease,
   type Release,
   type ReleaseDetails,
   type RemovedFile,
@@ -20,10 +21,11 @@ import busboy from 'busboy';
 import type { Queue } from 'bullmq';
 import type { Request } from 'express';
 import { type Readable, Transform } from 'node:stream';
-import { AppsService } from '../apps/apps.service';
+import { appInclude, AppsService, toApp } from '../apps/apps.service';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/decorators';
 import { CONFIG, type Config } from '../config';
+import { GitopsService } from '../gitops/gitops.service';
 import type { Prisma, ReleaseStatus } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
@@ -57,6 +59,11 @@ const missingFile = () =>
     code: 'UPLOAD_MISSING',
     message: 'Envoie le zip dans le champ « file ».',
   });
+const notAwaiting = () =>
+  new ConflictException({
+    code: 'RELEASE_NOT_AWAITING_APPROVAL',
+    message: 'Cette release n’attend pas de validation.',
+  });
 const inProgress = () =>
   new ConflictException({
     code: 'RELEASE_IN_PROGRESS',
@@ -74,6 +81,7 @@ export class ReleasesService {
     private readonly storage: StorageService,
     private readonly audit: AuditService,
     @Inject(CONFIG) private readonly config: Config,
+    private readonly gitops: GitopsService,
     @InjectQueue(RELEASES_QUEUE) private readonly queue: Queue,
   ) {
     queue.on('error', (err) => this.logger.error({ err }, 'Releases queue error'));
@@ -95,6 +103,7 @@ export class ReleasesService {
       imageRef: release.imageRef,
       imageDigest: release.imageDigest,
       failureReason: release.failureReason,
+      reviewComment: release.reviewComment,
       createdAt: release.createdAt.toISOString(),
       updatedAt: release.updatedAt.toISOString(),
     };
@@ -220,6 +229,75 @@ export class ReleasesService {
     });
     await this.enqueue('close-release', id);
     return this.toRelease(await this.prisma.release.findUniqueOrThrow({ where: { id } }));
+  }
+
+  /** Admin: the releases built and waiting for a verdict, oldest first. */
+  async pending(): Promise<PendingRelease[]> {
+    const releases = await this.prisma.release.findMany({
+      where: { status: 'AWAITING_APPROVAL', app: { deletedAt: null } },
+      include: { app: { include: appInclude } },
+      orderBy: { updatedAt: 'asc' },
+    });
+    return releases.map(({ app, ...release }) => ({ ...this.toRelease(release), app: toApp(app) }));
+  }
+
+  /**
+   * Admin. APPROVED right away, then the gitops queue merges and deploys: a new upload or a
+   * cancellation racing with the approval gets a conflict, never a cancelled release in gitops.
+   */
+  async approve(id: string, admin: AuthUser, ip?: string): Promise<Release> {
+    const release = await this.findAwaiting(id);
+    await this.prisma.$transaction((tx) =>
+      transition(tx, id, 'AWAITING_APPROVAL', 'APPROVED', {
+        message: 'Validée par l’admin.',
+        data: { reviewedBy: admin.id, reviewedAt: new Date() },
+      }),
+    );
+    await this.audit.log({
+      actorId: admin.id,
+      action: 'release.approved',
+      targetType: 'release',
+      targetId: id,
+      metadata: { appId: release.appId, number: release.number },
+      ip,
+    });
+    try {
+      await this.gitops.approveRelease(id);
+    } catch (err) {
+      // ponytail: the release waits in APPROVED until reconcile-releases queues it again.
+      this.logger.error({ err, releaseId: id }, `Could not queue approve-release for ${id}`);
+    }
+    return this.toRelease(await this.prisma.release.findUniqueOrThrow({ where: { id } }));
+  }
+
+  /** Admin. The comment goes to the user and on the PR, which close-release closes. */
+  async reject(id: string, comment: string, admin: AuthUser, ip?: string): Promise<Release> {
+    const release = await this.findAwaiting(id);
+    await this.prisma.$transaction((tx) =>
+      transition(tx, id, 'AWAITING_APPROVAL', 'REJECTED', {
+        message: `Refusée : ${comment}`,
+        data: { reviewedBy: admin.id, reviewedAt: new Date(), reviewComment: comment },
+      }),
+    );
+    await this.audit.log({
+      actorId: admin.id,
+      action: 'release.rejected',
+      targetType: 'release',
+      targetId: id,
+      metadata: { appId: release.appId, number: release.number },
+      ip,
+    });
+    await this.enqueue('close-release', id);
+    return this.toRelease(await this.prisma.release.findUniqueOrThrow({ where: { id } }));
+  }
+
+  private async findAwaiting(id: string): Promise<ReleaseRow> {
+    const release = await this.prisma.release.findFirst({
+      where: { id, app: { deletedAt: null } },
+    });
+    if (!release) throw notFound();
+    if (release.status !== 'AWAITING_APPROVAL') throw notAwaiting();
+    return release;
   }
 
   /** The release, if the user owns its (live) app or is admin. Otherwise 404. */
