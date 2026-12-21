@@ -1,7 +1,12 @@
 'use client';
 
 import type { App, Release, ReleaseDetails } from '@khoster/contracts';
-import { ArrowLeftIcon, GitPullRequestIcon, PlayCircleIcon } from '@phosphor-icons/react';
+import {
+  ArrowCounterClockwiseIcon,
+  ArrowLeftIcon,
+  GitPullRequestIcon,
+  PlayCircleIcon,
+} from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -95,12 +100,23 @@ function CurrentRelease({ appId, releaseId }: { appId: string; releaseId: string
 }
 
 function History({ appId }: { appId: string }) {
+  const queryClient = useQueryClient();
   const releases = useQuery({
     queryKey: ['apps', appId, 'releases'],
     queryFn: () => apiJson<Release[]>(`/api/apps/${appId}/releases`),
     refetchInterval: (query) => poll(query.state.data?.find((r) => isMoving(r.status))?.status),
   });
+  const rollback = useMutation({
+    mutationFn: (release: Release) =>
+      apiJson<Release>(`/api/releases/${release.id}/rollback`, { method: 'POST' }),
+    onSuccess: (release) => {
+      toast.success(`Release v${release.number} en route : retour à une version précédente`);
+      void queryClient.invalidateQueries({ queryKey: ['apps'] });
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
   if (!releases.data || releases.data.length < 2) return null;
+  const numbers = new Map(releases.data.map((r) => [r.id, r.number]));
   return (
     <Box title="Historique">
       <ul className="divide-y">
@@ -108,7 +124,23 @@ function History({ appId }: { appId: string }) {
           <li key={release.id} className="flex flex-wrap items-center gap-3 py-2">
             <span className="font-semibold">v{release.number}</span>
             <ReleaseChip status={release.status} />
+            {release.rollbackOf && numbers.has(release.rollbackOf) && (
+              <span className="text-[12.5px] text-muted-foreground">
+                retour à v{numbers.get(release.rollbackOf)}
+              </span>
+            )}
             <span className="flex-1" />
+            {release.status === 'SUPERSEDED' && (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={rollback.isPending}
+                onClick={() => rollback.mutate(release)}
+                aria-label={`Revenir à cette version (v${release.number})`}
+              >
+                <ArrowCounterClockwiseIcon weight="fill" aria-hidden /> Revenir à cette version
+              </Button>
+            )}
             <span className="text-[12.5px] text-muted-foreground">{ago(release.createdAt)}</span>
           </li>
         ))}
