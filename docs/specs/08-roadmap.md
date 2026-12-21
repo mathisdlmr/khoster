@@ -67,7 +67,7 @@ Fini quand : le parcours principal du PRD fonctionne de bout en bout sans `kubec
 
 ## M7 : observabilité et durcissement
 
-- Traces bout en bout (API → worker → GitHub), dashboards Grafana, alertes, à la fois pour la supervision en tant qu'admin (comment va l'API ? La postgres ? Les jobs) que pour les apps des Clients (dans l'idée de à terme, pouvoir fournir des métriques à chaque client sur chacun de ses services dans l'UI).
+- Traces bout en bout (API → worker → GitHub), dashboards Grafana, alertes, à la fois pour la supervision en tant qu'admin (comment va l'API ? La postgres ? Les jobs) que pour les apps des Clients (dans l'idée de à terme, pouvoir fournir des métriques à chaque client sur chacun de ses services dans l'UI : combien de visite sur un site web ? Avec leurs IPs afin de pouvoir voir le nombre de visisteurs, consommation ram et cpu, etc.).
 - Jobs BullMQ : un job qui a épuisé toutes ses tentatives doit être repérable et alerter, avec sa file et son nom (et le template pour un email). Métriques par file et par nom de job (terminés, échecs par tentative, échecs définitifs, durée, profondeur de file), alerte sur tout échec définitif. Les logs d'échec existent déjà (`LoggedWorkerHost`, champs `queue`, `job`, `attempt`, `attempts`) : alerte Loki possible en attendant les métriques.
 - Test automatisé d'isolation réseau.
 - Revue de sécurité complète (agent `security-auditor`), scan Trivy bloquant.

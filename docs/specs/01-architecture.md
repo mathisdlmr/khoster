@@ -153,7 +153,7 @@ Il reçoit un nouveau groupe `kubernetes/khoster/` : l'Application de la platefo
 
 ### Suppression d'une app
 
-L'API supprime `apps/<app>.yaml` de `khoster-gitops`. ArgoCD prune la CR `App`, et les ressources possédées sont supprimées par le garbage collector grâce aux `ownerReferences`. La ligne en base est marquée supprimée (soft delete).
+L'API marque la ligne supprimée (soft delete) et annule une release en attente ; une release en cours de déploiement doit finir avant (409), sinon `approve-release` réécrirait la CR. Le job `delete-app` de la file `gitops` supprime ensuite `apps/<app>.yaml` de `khoster-gitops` et rafraîchit l'Application du tenant. ArgoCD prune la CR `App`, et les ressources possédées sont supprimées par le garbage collector grâce aux `ownerReferences`.
 
 ## Communications
 

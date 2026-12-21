@@ -22,7 +22,7 @@ Fini quand :
 ## Tâches
 
 - [x] 1. `feat(api,web): rollback` : `POST /api/releases/:id/rollback` (propriétaire ou admin) sur une release `SUPERSEDED`. Nouvelle release `APPROVED` d'emblée, qui reprend l'image (`rollbackOf`) ; `approve-release` réécrit la CR sans merge ni tag ; suivi par `reconcile-releases`. Même règle que l'upload pour une release ouverte (annulée si annulable, 409 sinon). Audit `release.rolled_back`. Web : « Revenir à cette version » dans l'historique.
-- [ ] 2. `feat(api,web): delete an app end to end` : job gitops qui retire la CR de `khoster-gitops` et rafraîchit ArgoCD, release ouverte annulée. Web : suppression confirmée par la saisie du nom.
+- [x] 2. `feat(api,web): delete an app end to end` : job gitops qui retire la CR de `khoster-gitops` et rafraîchit ArgoCD, release ouverte annulée. Web : suppression confirmée par la saisie du nom.
 - [ ] 3. `feat: secret variables` : ADR, client Infisical dans l'API (timeout), noms seuls en base, `secretsRef` sur la CR, `ExternalSecret` créé par l'opérateur et monté en `envFrom`, chart et branche homelab (`ClusterSecretStore` limité aux namespaces des tenants). Web : section « Secrets » en écriture seule.
 - [ ] 4. `feat(api,web): site logs` : `GET /api/apps/:id/logs`, requête LogQL construite par l'API seule, timeout 10 s ; `LOKI_URL` dans le chart. Web : onglet « Logs ».
 - [ ] 5. `feat(api,web): accounts` : sessions actives (liste, révocation, tout déconnecter) ; suppression d'un compte par l'admin (apps, secrets, tenant, audit anonymisé).
