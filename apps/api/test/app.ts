@@ -16,7 +16,7 @@ import { startPostgres } from './postgres';
 /**
  * The real app on throwaway Postgres and Redis containers. Start once per test file (beforeAll,
  * timeout 120 s). `controllers` adds test-only routes (e.g. an admin route for authz matrices).
- * Emails and gitops jobs are captured in `emails`, `tenantJobs`, `approveJobs` and `deleteAppJobs` instead of being queued; uploads
+ * Emails and gitops jobs are captured in `emails`, `tenantJobs`, `approveJobs`, `deleteAppJobs` and `deleteAccountJobs` instead of being queued; uploads
  * go to the in-memory `storage`.
  */
 export async function startTestApp(options: { controllers?: Type[] } = {}) {
@@ -28,10 +28,12 @@ export async function startTestApp(options: { controllers?: Type[] } = {}) {
   const tenantJobs: string[] = [];
   const approveJobs: string[] = [];
   const deleteAppJobs: string[] = [];
+  const deleteAccountJobs: string[] = [];
   /** Fake Infisical: `/<user>/<app>/<KEY>` → value; `failing` makes every call throw. */
   const infisical = {
     secrets: new Map<string, string>(),
     deletedApps: [] as string[],
+    deletedUsers: [] as string[],
     failing: false,
   };
   const infisicalCall = async (apply: () => void) => {
@@ -53,6 +55,7 @@ export async function startTestApp(options: { controllers?: Type[] } = {}) {
       createTenant: async (userId: string) => void tenantJobs.push(userId),
       approveRelease: async (releaseId: string) => void approveJobs.push(releaseId),
       deleteApp: async (appId: string) => void deleteAppJobs.push(appId),
+      deleteAccount: async (userId: string) => void deleteAccountJobs.push(userId),
     })
     .overrideProvider(InfisicalService)
     .useValue({
@@ -63,6 +66,7 @@ export async function startTestApp(options: { controllers?: Type[] } = {}) {
         infisicalCall(() => infisical.secrets.delete(`/${user}/${app}/${key}`)),
       deleteApp: (user: string, app: string) =>
         infisicalCall(() => infisical.deletedApps.push(`/${user}/${app}`)),
+      deleteUser: (user: string) => infisicalCall(() => infisical.deletedUsers.push(user)),
     })
     .overrideProvider(StorageService)
     .useValue(storage.asService())
@@ -81,6 +85,7 @@ export async function startTestApp(options: { controllers?: Type[] } = {}) {
     tenantJobs,
     approveJobs,
     deleteAppJobs,
+    deleteAccountJobs,
     infisical,
     storage,
     prisma: app.get(PrismaService),

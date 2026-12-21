@@ -529,6 +529,43 @@ spec:
     expect(t.github.calls.filter((c) => c.method === 'deleteFile')).toHaveLength(1);
   });
 
+  it('removes the tenant of a deleted account, then the account, keeping an anonymous audit', async () => {
+    const t = await approved();
+    await t.approve();
+    const userId = t.app.ownerId;
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    const gitops = new GitopsProcessor(prisma, t.github.asService(), argocd);
+    const run = (name: string) => gitops.process({ id: name, name, data: { userId } } as Job);
+    await run('create-tenant');
+    const tenantFile = () => t.github.read(t.github.gitops, `tenants/${t.slug}/tenant.yaml`);
+    expect(tenantFile()).toBeDefined();
+    const own = await prisma.auditLog.create({
+      data: { actorId: userId, action: 'release.created', ip: '203.0.113.7' },
+    });
+    const invite = await prisma.auditLog.create({
+      data: { action: 'user.invited', metadata: { email: user.email.toUpperCase(), other: 1 } },
+    });
+
+    await run('delete-account'); // still active: kept
+    expect(await prisma.user.findUnique({ where: { id: userId } })).not.toBeNull();
+
+    await prisma.user.update({ where: { id: userId }, data: { status: 'DISABLED' } });
+    await run('delete-account');
+    expect(t.appCr()).toBeUndefined();
+    expect(tenantFile()).toBeUndefined();
+    expect(await prisma.user.findUnique({ where: { id: userId } })).toBeNull();
+    expect(await prisma.auditLog.findUniqueOrThrow({ where: { id: own.id } })).toMatchObject({
+      actorId: null,
+      ip: null,
+    });
+    expect(
+      (await prisma.auditLog.findUniqueOrThrow({ where: { id: invite.id } })).metadata,
+    ).toEqual({
+      other: 1,
+    });
+    await run('delete-account'); // replay
+  });
+
   it('is replayed without a second merge, tag or commit', async () => {
     const t = await approved();
     await t.approve();

@@ -1,0 +1,148 @@
+import { activeSessionSchema } from '@khoster/contracts';
+import { getQueueToken } from '@nestjs/bullmq';
+import type { Queue } from 'bullmq';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { startTestApp } from '../../test/app';
+import { hashPassword } from '../auth/password';
+import { RELEASES_QUEUE } from '../releases/releases.queue';
+
+let t: Awaited<ReturnType<typeof startTestApp>>;
+let passwordHash: string;
+let seq = 0;
+const PASSWORD = 'correct horse battery staple';
+type Auth = Record<string, string>;
+
+async function newUser(role: 'ADMIN' | 'USER' = 'USER') {
+  const slug = `account${++seq}`;
+  return t.prisma.user.create({
+    data: { email: `${slug}@example.com`, slug, displayName: slug, role, passwordHash },
+  });
+}
+
+/** One signed-in device: its access token and its refresh cookie. */
+async function signIn(email: string, userAgent = 'Firefox') {
+  const res = await request(t.http)
+    .post('/api/auth/login')
+    .set('X-Forwarded-For', `198.51.100.${++seq % 250}`)
+    .set('User-Agent', userAgent)
+    .send({ email, password: PASSWORD })
+    .expect(200);
+  const cookie = ([] as string[])
+    .concat(res.headers['set-cookie'] ?? [])
+    .find((c) => c.startsWith('__Host-khoster_rt='))!
+    .split(';')[0]!;
+  return { auth: { Authorization: `Bearer ${res.body.accessToken as string}` } as Auth, cookie };
+}
+
+beforeAll(async () => {
+  t = await startTestApp();
+  passwordHash = await hashPassword(PASSWORD);
+}, 120_000);
+afterAll(() => t?.stop());
+
+describe('active sessions', () => {
+  it('lists the devices of the user, marks the current one, and signs one out', async () => {
+    const user = await newUser();
+    const laptop = await signIn(user.email, 'Firefox');
+    const phone = await signIn(user.email, 'Safari');
+    const other = await signIn((await newUser()).email);
+
+    const res = await request(t.http)
+      .get('/api/auth/sessions')
+      .set(laptop.auth)
+      .set('Cookie', laptop.cookie)
+      .expect(200);
+    const sessions = res.body.map((s: unknown) => activeSessionSchema.parse(s));
+    expect(sessions).toHaveLength(2);
+    const mine = sessions.find((s: { current: boolean }) => s.current)!;
+    expect(mine.userAgent).toBe('Firefox');
+    const phoneSession = sessions.find((s: { current: boolean }) => !s.current)!;
+
+    // Another user cannot see nor revoke it.
+    await request(t.http)
+      .delete(`/api/auth/sessions/${phoneSession.id}`)
+      .set(other.auth)
+      .expect(404);
+    await request(t.http)
+      .delete(`/api/auth/sessions/${phoneSession.id}`)
+      .set(laptop.auth)
+      .expect(204);
+    await request(t.http).post('/api/auth/refresh').set('Cookie', phone.cookie).expect(401);
+    await request(t.http).post('/api/auth/refresh').set('Cookie', laptop.cookie).expect(200);
+    await request(t.http).get('/api/auth/sessions').expect(401);
+  });
+});
+
+describe('DELETE /api/users/:id', () => {
+  it('disables the account, cancels its releases, hides its apps and queues the deletion', async () => {
+    const admin = await signIn((await newUser('ADMIN')).email);
+    const user = await newUser();
+    const device = await signIn(user.email);
+    const app = await t.prisma.app.create({
+      data: {
+        ownerId: user.id,
+        slug: 'site',
+        name: 'Site',
+        type: 'STATIC',
+        hostname: `site-${user.slug}.example`,
+      },
+    });
+    const waiting = await t.prisma.release.create({
+      data: { appId: app.id, number: 1, status: 'AWAITING_APPROVAL', createdBy: user.id },
+    });
+
+    await request(t.http).delete(`/api/users/${user.id}`).set(device.auth).expect(403);
+    await request(t.http).delete(`/api/users/${user.id}`).set(admin.auth).expect(204);
+
+    expect(await t.prisma.user.findUniqueOrThrow({ where: { id: user.id } })).toMatchObject({
+      status: 'DISABLED',
+    });
+    expect(
+      (await t.prisma.app.findUniqueOrThrow({ where: { id: app.id } })).deletedAt,
+    ).not.toBeNull();
+    expect((await t.prisma.release.findUniqueOrThrow({ where: { id: waiting.id } })).status).toBe(
+      'CANCELLED',
+    );
+    expect(t.deleteAccountJobs).toContain(user.id);
+    expect(t.infisical.deletedUsers).toContain(user.slug);
+    const queue = t.app.get<Queue>(getQueueToken(RELEASES_QUEUE));
+    expect(await queue.getJob(`close-release-${waiting.id}`)).toBeDefined();
+    await request(t.http).post('/api/auth/refresh').set('Cookie', device.cookie).expect(401);
+  });
+
+  it('refuses the own account, an admin account, and an account deploying a release', async () => {
+    const adminUser = await newUser('ADMIN');
+    const admin = await signIn(adminUser.email);
+    const res = await request(t.http)
+      .delete(`/api/users/${adminUser.id}`)
+      .set(admin.auth)
+      .expect(400);
+    expect(res.body.error.code).toBe('CANNOT_CHANGE_SELF');
+    const otherAdmin = await newUser('ADMIN');
+    const res2 = await request(t.http)
+      .delete(`/api/users/${otherAdmin.id}`)
+      .set(admin.auth)
+      .expect(409);
+    expect(res2.body.error.code).toBe('CANNOT_DELETE_ADMIN');
+
+    const user = await newUser();
+    const app = await t.prisma.app.create({
+      data: {
+        ownerId: user.id,
+        slug: 'site',
+        name: 'Site',
+        type: 'STATIC',
+        hostname: `site-${user.slug}.example`,
+      },
+    });
+    await t.prisma.release.create({
+      data: { appId: app.id, number: 1, status: 'DEPLOYING', createdBy: user.id },
+    });
+    const res3 = await request(t.http).delete(`/api/users/${user.id}`).set(admin.auth).expect(409);
+    expect(res3.body.error.code).toBe('RELEASE_IN_PROGRESS');
+    expect((await t.prisma.user.findUniqueOrThrow({ where: { id: user.id } })).status).toBe(
+      'ACTIVE',
+    );
+  });
+});
