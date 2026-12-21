@@ -4,6 +4,7 @@ import type { Queue } from 'bullmq';
 import {
   type ApproveReleaseJob,
   type CreateTenantJob,
+  type DeleteAppJob,
   GITOPS_QUEUE,
   gitopsJobOptions,
 } from './gitops.queue';
@@ -27,11 +28,16 @@ export class GitopsService {
     return this.addOnce('approve-release', `approve-release-${releaseId}`, { releaseId });
   }
 
+  /** Removes the App CR of a deleted app: ArgoCD prunes it, the operator's objects go with it. */
+  deleteApp(appId: string): Promise<void> {
+    return this.addOnce('delete-app', `delete-app-${appId}`, { appId });
+  }
+
   /** A fixed id: one pending job per target, however often it is requested. */
   private async addOnce(
     name: string,
     jobId: string,
-    data: CreateTenantJob | ApproveReleaseJob,
+    data: CreateTenantJob | ApproveReleaseJob | DeleteAppJob,
   ): Promise<void> {
     // A failed job is kept a week and would make add() a silent no-op: run it again instead.
     const failed = await this.queue.getJob(jobId);

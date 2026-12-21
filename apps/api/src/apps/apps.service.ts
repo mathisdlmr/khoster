@@ -1,6 +1,7 @@
 import {
   type App,
   appHostname,
+  CANCELLABLE_RELEASE_STATUSES,
   type CreateAppRequest,
   MAX_APPS_PER_USER,
   type UpdateAppRequest,
@@ -13,11 +14,16 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { InjectQueue } from '@nestjs/bullmq';
+import type { Queue } from 'bullmq';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/decorators';
 import { ClusterService } from '../cluster/cluster.service';
 import type { EnvScope, Prisma } from '../generated/prisma/client';
+import { GitopsService } from '../gitops/gitops.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { RELEASES_QUEUE, releaseJobOptions } from '../releases/releases.queue';
+import { transition } from '../releases/transitions';
 
 export const appInclude = {
   owner: { select: { id: true, slug: true } },
@@ -65,6 +71,8 @@ export class AppsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly cluster: ClusterService,
+    private readonly gitops: GitopsService,
+    @InjectQueue(RELEASES_QUEUE) private readonly releases: Queue,
   ) {}
 
   async list(user: AuthUser): Promise<App[]> {
@@ -190,9 +198,34 @@ export class AppsService {
    * Soft delete: frees the slug and hostname. ponytail: the site itself (App CR, image) is not
    * removed yet, that comes with deployments in M5.
    */
+  /**
+   * Soft delete, then the gitops queue removes the App CR (ArgoCD prunes it). A release waiting
+   * is cancelled; one being deployed must finish first, or approve-release would write the CR back.
+   */
   async remove(id: string, user: AuthUser, ip?: string): Promise<void> {
     await this.findOwned(id, user);
-    await this.prisma.app.update({ where: { id }, data: { deletedAt: new Date() } });
+    const cancelled = await this.prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<unknown[]>`
+        SELECT id FROM apps WHERE id = ${id}::uuid AND deleted_at IS NULL FOR UPDATE`;
+      if (locked.length === 0) throw notFound();
+      const open = await tx.release.findFirst({
+        where: {
+          appId: id,
+          status: { in: [...CANCELLABLE_RELEASE_STATUSES, 'APPROVED', 'DEPLOYING'] },
+        },
+      });
+      if (open && !CANCELLABLE_RELEASE_STATUSES.includes(open.status)) {
+        throw new ConflictException({
+          code: 'RELEASE_IN_PROGRESS',
+          message: 'Une release est en cours de déploiement : attends la fin pour supprimer l’app.',
+        });
+      }
+      if (open) {
+        await transition(tx, open.id, open.status, 'CANCELLED', { message: 'App supprimée.' });
+      }
+      await tx.app.update({ where: { id }, data: { deletedAt: new Date() } });
+      return open;
+    });
     await this.audit.log({
       actorId: user.id,
       action: 'app.deleted',
@@ -200,6 +233,19 @@ export class AppsService {
       targetId: id,
       ip,
     });
+    try {
+      if (cancelled) {
+        await this.releases.add(
+          'close-release',
+          { releaseId: cancelled.id },
+          { ...releaseJobOptions, jobId: `close-release-${cancelled.id}` },
+        );
+      }
+      await this.gitops.deleteApp(id);
+    } catch (err) {
+      // ponytail: the CR stays until a manual requeue (gitops.deleteApp), Redis being down is rare.
+      this.logger.error({ err, appId: id }, `Could not queue the clean-up of deleted app ${id}`);
+    }
   }
 
   /** A hostname served by another Ingress of the homelab would capture (or lose) its traffic. */

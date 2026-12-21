@@ -7,8 +7,13 @@ import { LoggedWorkerHost } from '../queue';
 import { mergeRelease } from '../releases/push-release';
 import { transition, TransitionConflict } from '../releases/transitions';
 import { appManifest, appPath } from './app-manifest';
-import { type ApproveReleaseJob, type CreateTenantJob, GITOPS_QUEUE } from './gitops.queue';
-import { putFile } from './repo-files';
+import {
+  type ApproveReleaseJob,
+  type CreateTenantJob,
+  type DeleteAppJob,
+  GITOPS_QUEUE,
+} from './gitops.queue';
+import { deleteFile, putFile } from './repo-files';
 import { tenantManifest, tenantPath } from './tenant-manifest';
 
 // ponytail: concurrency 1 holds with a single worker replica; several replicas would need a lock.
@@ -25,12 +30,33 @@ export class GitopsProcessor extends LoggedWorkerHost {
   async process(job: Job): Promise<void> {
     if (job.name === 'create-tenant') return this.createTenant(job.data as CreateTenantJob);
     if (job.name === 'approve-release') return this.approveRelease(job.data as ApproveReleaseJob);
+    if (job.name === 'delete-app') return this.deleteApp(job.data as DeleteAppJob);
     throw new Error(`Unknown job ${job.name}`);
   }
 
   protected describe(job: Job) {
-    const data = job.data as Partial<CreateTenantJob & ApproveReleaseJob>;
-    return { userId: data.userId, releaseId: data.releaseId };
+    const data = job.data as Partial<CreateTenantJob & ApproveReleaseJob & DeleteAppJob>;
+    return { userId: data.userId, releaseId: data.releaseId, appId: data.appId };
+  }
+
+  /** delete-app: the App CR of a deleted app leaves khoster-gitops. Replayable. */
+  private async deleteApp({ appId }: DeleteAppJob): Promise<void> {
+    const app = await this.prisma.app.findUnique({
+      where: { id: appId },
+      include: { owner: { select: { slug: true } } },
+    });
+    if (!app?.deletedAt) {
+      return void this.logger.warn({ appId }, 'delete-app: app not deleted, nothing to do');
+    }
+    const tenant = app.owner.slug;
+    const result = await deleteFile(
+      this.github.octokit,
+      this.github.gitops,
+      appPath(tenant, app.slug),
+      `feat(apps): delete ${tenant}/${app.slug}`,
+    );
+    if (result === 'deleted') await this.argocd.refreshTenant(tenant);
+    this.logger.log({ appId, appCr: result }, `App ${tenant}/${app.slug}: CR ${result}`);
   }
 
   /**
