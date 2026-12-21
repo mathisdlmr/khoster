@@ -7,4 +7,15 @@ metadata:
     {{- include "khoster.labels" (dict "name" "khoster" "version" .Chart.Version) | nindent 4 }}
 spec:
 {{ .Files.Get "rules/khoster.rules.yaml" | indent 2 }}
+{{- if .Values.networkCheck.enabled }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: khoster-netcheck
+  labels:
+    {{- include "khoster.labels" (dict "name" "khoster-netcheck" "version" .Chart.Version) | nindent 4 }}
+spec:
+{{ .Files.Get "rules/netcheck.rules.yaml" | indent 2 }}
+{{- end }}
 {{- end }}
