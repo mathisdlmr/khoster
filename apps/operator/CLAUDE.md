@@ -30,5 +30,5 @@ Structure : `api/v1alpha1/` (types `Tenant` et `App`), `internal/resources/` (fo
 - Go local 1.27 (Fedora, suffixe `-X:nodwarf5`) : `kubebuilder` demande `--skip-go-version-check`, et golangci-lint ne lit pas la stdlib 1.27, d'où `GOTOOLCHAIN=go1.26.0` (version de `go.mod`). Supprimer `bin/golangci-lint*` si le binaire a été construit avec une autre toolchain.
 - Ne jamais éditer les fichiers générés (`zz_generated.*`, `config/crd/bases`, `config/rbac/role.yaml`) : passer par les marqueurs et `make manifests generate`.
 - Les tests e2e kubebuilder (`test/e2e`) supposent Kind et ne sont pas lancés. L'isolation réseau se vérifie sur le homelab : k3d embarque flannel, pas Cilium, donc les `CiliumNetworkPolicy` y seraient ignorées.
-- `CiliumNetworkPolicy` est manipulée en `unstructured` (pas de dépendance au module Go de Cilium). envtest a besoin du CRD : une version minimale vit dans `test/crds/`.
+- `CiliumNetworkPolicy` et `ExternalSecret` (ESO) sont manipulées en `unstructured` (pas de dépendance aux modules Go de Cilium et d'ESO). envtest a besoin de leurs CRDs : des versions minimales vivent dans `test/crds/`. Le manager les surveille (`Owns`) : il ne démarre pas sur un cluster sans ces CRDs.
 - Pas de kube-controller-manager dans envtest : un Deployment n'y devient jamais disponible. Le calcul du statut se teste à part (`app_status_test.go`).

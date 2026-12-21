@@ -27,9 +27,11 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
+	"k8s.io/apimachinery/pkg/api/equality"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -51,6 +53,7 @@ type AppReconciler struct {
 // +kubebuilder:rbac:groups=apps,resources=deployments,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups="",resources=services,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=networking.k8s.io,resources=ingresses,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=external-secrets.io,resources=externalsecrets,verbs=get;list;watch;create;update;patch;delete
 
 func (r *AppReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	log := logf.FromContext(ctx)
@@ -130,6 +133,10 @@ func (r *AppReconciler) reconcileChildren(ctx context.Context, app *khosterv1alp
 		return deploy, err
 	}
 
+	if err := r.reconcileSecrets(ctx, app); err != nil {
+		return deploy, err
+	}
+
 	wantIng := resources.Ingress(app)
 	ing := &networkingv1.Ingress{ObjectMeta: metav1.ObjectMeta{Name: wantIng.Name, Namespace: wantIng.Namespace}}
 	err := ensure(ctx, r.Client, r.Scheme, app, ing, func() {
@@ -143,6 +150,34 @@ func (r *AppReconciler) reconcileChildren(ctx context.Context, app *khosterv1alp
 		ing.Spec = wantIng.Spec
 	})
 	return deploy, err
+}
+
+// reconcileSecrets keeps the ExternalSecret of the App while secretsRef is set, and deletes it
+// (ESO then deletes the Secret, deletionPolicy Delete) once it is not. Never reads the Secret.
+func (r *AppReconciler) reconcileSecrets(ctx context.Context, app *khosterv1alpha1.App) error {
+	want := resources.ExternalSecret(app)
+	es := &unstructured.Unstructured{}
+	es.SetGroupVersionKind(resources.ExternalSecretGVK)
+	es.SetName(want.GetName())
+	es.SetNamespace(want.GetNamespace())
+	if app.Spec.SecretsRef {
+		return ensure(ctx, r.Client, r.Scheme, app, es, func() {
+			mergeLabels(es, want.GetLabels())
+			// ESO's webhook fills defaults (conversionStrategy...): rewriting the whole spec each
+			// pass would bump the object and wake this controller again, forever.
+			current, found := es.Object["spec"]
+			if !found || !equality.Semantic.DeepDerivative(want.Object["spec"], current) {
+				es.Object["spec"] = want.Object["spec"]
+			}
+		})
+	}
+	if err := r.Get(ctx, client.ObjectKeyFromObject(es), es); err != nil {
+		return client.IgnoreNotFound(err)
+	}
+	if es.GetLabels()[resources.ManagedByLabel] != resources.ManagedByValue {
+		return nil // not ours: left alone
+	}
+	return client.IgnoreNotFound(r.Delete(ctx, es))
 }
 
 // computeAppStatus derives the App status from its Deployment. Pure, unit-tested.
@@ -208,9 +243,12 @@ func computeAppStatus(app *khosterv1alpha1.App, deploy *appsv1.Deployment, recon
 
 // SetupWithManager sets up the controller with the Manager.
 func (r *AppReconciler) SetupWithManager(mgr ctrl.Manager) error {
+	es := &unstructured.Unstructured{}
+	es.SetGroupVersionKind(resources.ExternalSecretGVK)
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&khosterv1alpha1.App{}).
 		Owns(&appsv1.Deployment{}).
+		Owns(es).
 		Owns(&corev1.Service{}).
 		Owns(&networkingv1.Ingress{}).
 		Named("app").

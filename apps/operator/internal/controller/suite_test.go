@@ -68,7 +68,7 @@ var _ = BeforeSuite(func() {
 	testEnv = &envtest.Environment{
 		CRDDirectoryPaths: []string{
 			filepath.Join("..", "..", "config", "crd", "bases"),
-			filepath.Join("..", "..", "test", "crds"), // stand-in for Cilium CRDs
+			filepath.Join("..", "..", "test", "crds"), // stand-ins for the Cilium and ESO CRDs
 		},
 		ErrorIfCRDPathMissing: true,
 	}
