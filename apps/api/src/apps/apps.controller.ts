@@ -1,5 +1,8 @@
 import {
   type App,
+  type AppActivity,
+  type AppActivityQuery,
+  appActivityQuerySchema,
   type AppLogsQuery,
   appLogsQuerySchema,
   type LogLine,
@@ -28,6 +31,7 @@ import {
 import type { Request } from 'express';
 import { type AuthUser, CurrentUser } from '../auth/decorators';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import { ActivityService } from '../activity/activity.service';
 import { LogsService } from '../logs/logs.service';
 import { AppsService, toApp } from './apps.service';
 
@@ -37,6 +41,7 @@ export class AppsController {
   constructor(
     private readonly apps: AppsService,
     private readonly siteLogs: LogsService,
+    private readonly siteActivity: ActivityService,
   ) {}
 
   @Get()
@@ -62,6 +67,16 @@ export class AppsController {
   ): Promise<LogLine[]> {
     const app = await this.apps.findOwned(id, user);
     return this.siteLogs.read(app.owner.slug, app.slug, query);
+  }
+
+  @Get(':id/activity')
+  async activity(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query(new ZodValidationPipe(appActivityQuerySchema)) query: AppActivityQuery,
+    @CurrentUser() user: AuthUser,
+  ): Promise<AppActivity> {
+    const app = await this.apps.findOwned(id, user);
+    return this.siteActivity.read(app.owner.slug, app.slug, query);
   }
 
   @Get(':id')

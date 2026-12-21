@@ -146,3 +146,15 @@ describe('GET /api/apps/:id/logs', () => {
     await request(t.http).get(`${path}/logs`).set(owner.auth).expect(503);
   });
 });
+
+describe('GET /api/apps/:id/activity', () => {
+  it('is the owner or admin only, and validates the window', async () => {
+    const { owner, path } = await nextApp('STATIC');
+    const other = await newUser();
+    await request(t.http).get(`${path}/activity`).expect(401);
+    await request(t.http).get(`${path}/activity`).set(other.auth).expect(404);
+    await request(t.http).get(`${path}/activity?since=1y`).set(owner.auth).expect(400);
+    // No Prometheus in the tests: the owner reaches the service, which answers 503.
+    await request(t.http).get(`${path}/activity`).set(owner.auth).expect(503);
+  });
+});
