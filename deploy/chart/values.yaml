@@ -134,4 +134,8 @@ adminTools:
         memory: 512Mi
 
 serviceMonitor:
+  enabled: true # ServiceMonitors and the PrometheusRule of the alerts (prometheus-operator CRDs)
+
+# ConfigMaps of the Grafana dashboards, picked up by the Grafana sidecar.
+grafanaDashboards:
   enabled: true

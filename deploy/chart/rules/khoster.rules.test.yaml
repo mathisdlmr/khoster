@@ -1,0 +1,82 @@
+# promtool test rules khoster.rules.test.yaml (CI, prom/prometheus image)
+rule_files:
+  - khoster.rules.yaml
+evaluation_interval: 1m
+tests:
+  - name: a job that runs out of attempts alerts once, a retried one does not
+    interval: 1m
+    input_series:
+      - series: 'khoster_job_failures_total{queue="notifications",job="send-email",template="invitation",final="true"}'
+        values: '0 0 1 1 1'
+      - series: 'khoster_job_failures_total{queue="gitops",job="create-tenant",template="",final="false"}'
+        values: '0 1 2 3 4'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: KhosterJobFailed
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              queue: notifications
+              job: send-email
+              template: invitation
+              final: "true"
+            exp_annotations:
+              summary: "Khoster : job notifications/send-email en échec définitif"
+              description: "Toutes les tentatives ont échoué (email invitation). Le log d'erreur du worker porte la file, le job et son id ; le job reste une semaine dans Redis."
+      - eval_time: 30m
+        alertname: KhosterJobFailed
+        exp_alerts: []
+
+  - name: a deployment stuck for more than 15 minutes alerts, a long review does not
+    interval: 1m
+    input_series:
+      - series: 'khoster_release_oldest_seconds{status="DEPLOYING"}'
+        values: '1000'
+      - series: 'khoster_release_oldest_seconds{status="AWAITING_APPROVAL"}'
+        values: '864000'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: KhosterReleaseStuck
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              status: DEPLOYING
+            exp_annotations:
+              summary: "Khoster : une release est bloquée en DEPLOYING"
+              description: "La plus ancienne release en DEPLOYING n'a pas bougé depuis 16m 40s."
+
+  - name: 5xx alert only above 5 % with real traffic
+    interval: 1m
+    input_series:
+      - series: 'khoster_http_request_duration_seconds_count{status="500"}'
+        values: '0+10x20'
+      - series: 'khoster_http_request_duration_seconds_count{status="200"}'
+        values: '0+90x20'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: KhosterApiErrors
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Khoster : 10% des requêtes de l'API en erreur 5xx"
+              description: "Plus de 5 % de 5xx depuis 10 min. Les logs de l'API (Loki) donnent le code de chaque erreur."
+
+  - name: a missing worker target alerts
+    interval: 1m
+    input_series:
+      - series: 'up{namespace="khoster",job="khoster-api"}'
+        values: '1x20'
+      - series: 'up{namespace="khoster",job="khoster-operator-metrics"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: KhosterComponentMissing
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              namespace: khoster
+              job: khoster-worker-metrics
+            exp_annotations:
+              summary: "Khoster : un composant n'est plus scrapé"
+              description: "L'API, le worker ou l'opérateur n'a plus aucune cible dans Prometheus depuis 10 min (pod absent ou ServiceMonitor cassé)."

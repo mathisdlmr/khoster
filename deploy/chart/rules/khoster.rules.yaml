@@ -1,0 +1,120 @@
+# Alerts of the Khoster platform (docs/specs/06-engineering.md). Plain Prometheus rules: the
+# template wraps them in a PrometheusRule, promtool checks and tests them as they are (CI).
+groups:
+  - name: khoster.platform
+    rules:
+      - alert: KhosterComponentDown
+        expr: up{namespace="khoster", job=~"khoster-api|khoster-worker-metrics|khoster-operator-metrics"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Khoster : {{ $labels.job }} ne répond plus"
+          description: "Le pod {{ $labels.pod }} ne répond plus au scrape depuis 5 min."
+
+      - alert: KhosterComponentMissing
+        expr: |
+          absent(up{namespace="khoster", job="khoster-api"})
+          or absent(up{namespace="khoster", job="khoster-worker-metrics"})
+          or absent(up{namespace="khoster", job="khoster-operator-metrics"})
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Khoster : un composant n'est plus scrapé"
+          description: "L'API, le worker ou l'opérateur n'a plus aucune cible dans Prometheus depuis 10 min (pod absent ou ServiceMonitor cassé)."
+
+      - alert: KhosterApiErrors
+        expr: |
+          sum(rate(khoster_http_request_duration_seconds_count{status=~"5.."}[5m]))
+            / sum(rate(khoster_http_request_duration_seconds_count[5m])) > 0.05
+          and sum(rate(khoster_http_request_duration_seconds_count[5m])) > 0.05
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Khoster : {{ $value | humanizePercentage }} des requêtes de l'API en erreur 5xx"
+          description: "Plus de 5 % de 5xx depuis 10 min. Les logs de l'API (Loki) donnent le code de chaque erreur."
+
+  - name: khoster.jobs
+    rules:
+      - alert: KhosterJobFailed
+        expr: increase(khoster_job_failures_total{final="true"}[15m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Khoster : job {{ $labels.queue }}/{{ $labels.job }} en échec définitif"
+          description: "Toutes les tentatives ont échoué{{ if $labels.template }} (email {{ $labels.template }}){{ end }}. Le log d'erreur du worker porte la file, le job et son id ; le job reste une semaine dans Redis."
+
+      - alert: KhosterQueueBacklog
+        expr: khoster_queue_jobs{state="waiting"} > 50
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Khoster : {{ $value }} jobs en attente dans la file {{ $labels.queue }}"
+          description: "La file ne se vide plus depuis 15 min : worker bloqué ou trop lent."
+
+      - alert: KhosterGitHubRateLimitLow
+        expr: khoster_github_rate_limit_remaining < 500
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Khoster : il reste {{ $value }} requêtes GitHub dans l'heure"
+          description: "Le token d'installation de l'App GitHub approche de sa limite de 5000 requêtes par heure."
+
+  - name: khoster.releases
+    rules:
+      - alert: KhosterReleaseStuck
+        expr: |
+          khoster_release_oldest_seconds{status="DEPLOYING"} > 900
+          or khoster_release_oldest_seconds{status="APPROVED"} > 600
+          or khoster_release_oldest_seconds{status=~"UPLOADED|VALIDATING"} > 1800
+          or khoster_release_oldest_seconds{status="BUILDING"} > 3600
+        labels:
+          severity: warning
+        annotations:
+          summary: "Khoster : une release est bloquée en {{ $labels.status }}"
+          description: "La plus ancienne release en {{ $labels.status }} n'a pas bougé depuis {{ $value | humanizeDuration }}."
+
+  - name: khoster.operator
+    rules:
+      - alert: KhosterReconcileErrors
+        expr: sum by (controller) (increase(controller_runtime_reconcile_errors_total{namespace="khoster"}[10m])) > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Khoster : l'opérateur échoue à réconcilier des {{ $labels.controller }}"
+          description: "Des erreurs de réconciliation depuis plus de 10 min. Les conditions des CRs et les logs de l'opérateur en donnent la cause."
+
+  - name: khoster.postgres
+    rules:
+      - alert: KhosterPostgresDown
+        expr: cnpg_collector_up{namespace="khoster"} == 0 or absent(cnpg_collector_up{namespace="khoster"})
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Khoster : Postgres est indisponible"
+          description: "L'instance CloudNativePG du namespace khoster ne répond plus depuis 5 min."
+
+      - alert: KhosterBackupStale
+        expr: time() - cnpg_collector_last_available_backup_timestamp{namespace="khoster"} > 26 * 3600
+        labels:
+          severity: warning
+        annotations:
+          summary: "Khoster : dernier backup Postgres il y a {{ $value | humanizeDuration }}"
+          description: "Aucun backup réussi depuis plus de 26 h (planifié chaque nuit)."
+
+      - alert: KhosterWalArchivingFailing
+        expr: |
+          cnpg_pg_stat_archiver_seconds_since_last_failure{namespace="khoster"}
+            < cnpg_pg_stat_archiver_seconds_since_last_archival{namespace="khoster"}
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Khoster : l'archivage des WAL de Postgres échoue"
+          description: "Le dernier archivage a échoué : la restauration à un instant donné n'est plus garantie."
