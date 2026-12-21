@@ -11,7 +11,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { LoggedWorkerHost } from '../queue';
 import { StorageService } from '../storage/storage.service';
 import { checkProject } from './project-check';
-import { closeRelease, pushRelease } from './push-release';
+import { binaryFileCount, closeRelease, MAX_BINARY_FILES, pushRelease } from './push-release';
 import { ReleaseNotifier } from '../notifications/release-notifier';
 import { ReleaseReconciler } from './reconcile';
 import { RELEASES_QUEUE, type RecordBuildJob, type ReleaseJob } from './releases.queue';
@@ -103,6 +103,11 @@ export class ReleasesProcessor extends LoggedWorkerHost {
       try {
         extracted = await extractZip(zip, src, app.type);
         await checkProject(src, extracted.files, app.type);
+        if ((await binaryFileCount(src, extracted.files)) > MAX_BINARY_FILES) {
+          throw new InvalidUpload(
+            `Le site contient plus de ${MAX_BINARY_FILES} fichiers binaires (images, polices...) : réduis-en le nombre ou regroupe-les.`,
+          );
+        }
       } catch (err) {
         if (!(err instanceof InvalidUpload)) throw err;
         this.logger.log({ releaseId, reason: err.message }, `Release ${releaseId} is invalid`);

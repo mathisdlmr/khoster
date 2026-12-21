@@ -9,13 +9,14 @@ import { RECONCILE_EVERY_MS, ReleaseReconciler } from './reconcile';
 import { ReleasesProcessor } from './releases.processor';
 import { RELEASES_QUEUE } from './releases.queue';
 import { ReleasesService } from './releases.service';
+import { RateLimiter } from '../auth/rate-limiter';
 
 const queue = BullModule.registerQueue({ name: RELEASES_QUEUE });
 
 @Module({
   imports: [queue, AppsModule, GitopsModule, NotificationsModule],
   controllers: [ReleasesController],
-  providers: [ReleasesService],
+  providers: [ReleasesService, RateLimiter],
 })
 export class ReleasesModule {}
 
