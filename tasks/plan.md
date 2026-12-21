@@ -21,5 +21,5 @@ Source : `docs/specs/08-roadmap.md` (M7), specs 01, 05, 06. Branches empilées, 
 - [x] 4. `feat(api,web): app metrics` : panneau « Activité » d'une app, lu dans Prometheus par l'API (propriétaire ou admin).
 - [x] 5. `test(operator): network isolation` : CronJob quotidien entre deux tenants factices, alerte sur échec, script manuel.
 - [ ] 6. `ci: trivy` et revue de sécurité (`security-auditor`), corrections.
-- [ ] 7. `docs` : schéma d'architecture final, README (focus par app, intégrations GitHub et cluster).
+- [x] 7. `docs` : schéma d'architecture final, README (focus par app, intégrations GitHub et cluster).
 - [ ] 8. Vérification sur le cluster (avec l'utilisateur).
