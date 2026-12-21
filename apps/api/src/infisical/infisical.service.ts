@@ -62,6 +62,17 @@ export class InfisicalService {
     );
   }
 
+  /** Deletes the folder of a user with all their apps' secrets. Already gone: done. */
+  async deleteUser(user: string): Promise<void> {
+    await this.call(
+      'DELETE',
+      `/api/v2/folders/${encodeURIComponent(user)}`,
+      'delete user folder',
+      { ...this.scope(), path: '/', forceDelete: true },
+      [404],
+    );
+  }
+
   private async ensureFolder(path: string, name: string): Promise<void> {
     const query = new URLSearchParams({ ...this.scope(), path });
     const { folders } = (await this.call('GET', `/api/v2/folders?${query}`, 'list folders')) as {

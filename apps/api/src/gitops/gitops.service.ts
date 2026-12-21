@@ -4,6 +4,8 @@ import type { Queue } from 'bullmq';
 import {
   type ApproveReleaseJob,
   type CreateTenantJob,
+  DELETE_ACCOUNT_DELAY_MS,
+  type DeleteAccountJob,
   type DeleteAppJob,
   GITOPS_QUEUE,
   gitopsJobOptions,
@@ -33,11 +35,22 @@ export class GitopsService {
     return this.addOnce('delete-app', `delete-app-${appId}`, { appId });
   }
 
+  /** Removes the tenant from khoster-gitops (ArgoCD deletes its namespace), then the account. */
+  deleteAccount(userId: string): Promise<void> {
+    return this.addOnce(
+      'delete-account',
+      `delete-account-${userId}`,
+      { userId },
+      DELETE_ACCOUNT_DELAY_MS,
+    );
+  }
+
   /** A fixed id: one pending job per target, however often it is requested. */
   private async addOnce(
     name: string,
     jobId: string,
-    data: CreateTenantJob | ApproveReleaseJob | DeleteAppJob,
+    data: CreateTenantJob | ApproveReleaseJob | DeleteAppJob | DeleteAccountJob,
+    delay?: number,
   ): Promise<void> {
     // A failed job is kept a week and would make add() a silent no-op: run it again instead.
     const failed = await this.queue.getJob(jobId);
@@ -46,6 +59,6 @@ export class GitopsService {
       await failed.retry();
       return;
     }
-    await this.queue.add(name, data, { ...gitopsJobOptions, jobId });
+    await this.queue.add(name, data, { ...gitopsJobOptions, jobId, delay });
   }
 }

@@ -10,6 +10,7 @@ import { appManifest, appPath } from './app-manifest';
 import {
   type ApproveReleaseJob,
   type CreateTenantJob,
+  type DeleteAccountJob,
   type DeleteAppJob,
   GITOPS_QUEUE,
 } from './gitops.queue';
@@ -31,6 +32,7 @@ export class GitopsProcessor extends LoggedWorkerHost {
     if (job.name === 'create-tenant') return this.createTenant(job.data as CreateTenantJob);
     if (job.name === 'approve-release') return this.approveRelease(job.data as ApproveReleaseJob);
     if (job.name === 'delete-app') return this.deleteApp(job.data as DeleteAppJob);
+    if (job.name === 'delete-account') return this.deleteAccount(job.data as DeleteAccountJob);
     throw new Error(`Unknown job ${job.name}`);
   }
 
@@ -57,6 +59,44 @@ export class GitopsProcessor extends LoggedWorkerHost {
     );
     if (result === 'deleted') await this.argocd.refreshTenant(tenant);
     this.logger.log({ appId, appCr: result }, `App ${tenant}/${app.slug}: CR ${result}`);
+  }
+
+  /**
+   * delete-account: the files of the tenant leave khoster-gitops (the ApplicationSet then deletes
+   * its Application, whose finalizer takes the CRs and the namespace), then the account goes:
+   * audit lines kept without IP nor email, everything else by cascade. Replayable.
+   */
+  private async deleteAccount({ userId }: DeleteAccountJob): Promise<void> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { apps: { select: { slug: true } } },
+    });
+    if (!user) return void this.logger.log({ userId }, 'delete-account: already deleted');
+    if (user.status !== 'DISABLED') {
+      return void this.logger.warn({ userId }, 'delete-account: account active again, kept');
+    }
+    // Every App CR this account ever had: soft-deleted apps included, their file may remain.
+    const paths = [
+      ...new Set(user.apps.map((app) => appPath(user.slug, app.slug))),
+      tenantPath(user.slug),
+    ];
+    for (const path of paths) {
+      await deleteFile(
+        this.github.octokit,
+        this.github.gitops,
+        path,
+        `feat(tenants): delete ${user.slug}`,
+      );
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await tx.auditLog.updateMany({ where: { actorId: userId }, data: { ip: null } });
+      await tx.$executeRaw`
+        UPDATE audit_logs SET metadata = metadata - 'email'
+        WHERE lower(metadata->>'email') = lower(${user.email}::text)`;
+      await tx.invitation.deleteMany({ where: { email: user.email } });
+      await tx.user.delete({ where: { id: userId } });
+    });
+    this.logger.log({ userId }, `Account ${userId} deleted, tenant ${user.slug} removed`);
   }
 
   /**
