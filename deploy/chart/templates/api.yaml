@@ -56,6 +56,26 @@ spec:
                 secretKeyRef:
                   name: khoster-secrets
                   key: GITHUB_WEBHOOK_SECRET
+            # Secret variables of the apps (ADR 0016): the API writes them in Infisical.
+            - name: INFISICAL_URL
+              value: {{ .Values.infisical.url | quote }}
+            - name: INFISICAL_ENVIRONMENT
+              value: {{ .Values.infisical.environment | quote }}
+            - name: INFISICAL_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: khoster-secrets
+                  key: INFISICAL_CLIENT_ID
+            - name: INFISICAL_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: khoster-secrets
+                  key: INFISICAL_CLIENT_SECRET
+            - name: INFISICAL_PROJECT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: khoster-secrets
+                  key: INFISICAL_PROJECT_ID
           ports:
             - name: http
               containerPort: 3001
