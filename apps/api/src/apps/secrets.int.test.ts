@@ -134,3 +134,15 @@ describe('secret variables', () => {
     expect(t.infisical.deletedApps).toContain(`/${owner.user.slug}/site`);
   });
 });
+
+describe('GET /api/apps/:id/logs', () => {
+  it('is the owner or admin only, and validates the window', async () => {
+    const { owner, path } = await nextApp('STATIC');
+    const other = await newUser();
+    await request(t.http).get(`${path}/logs`).expect(401);
+    await request(t.http).get(`${path}/logs`).set(other.auth).expect(404);
+    await request(t.http).get(`${path}/logs?since=2y`).set(owner.auth).expect(400);
+    // No Loki in the tests: the owner reaches the service, which answers 503.
+    await request(t.http).get(`${path}/logs`).set(owner.auth).expect(503);
+  });
+});
