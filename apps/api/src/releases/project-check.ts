@@ -13,12 +13,9 @@ interface PackageJson {
 /** The zip must match the app type (docs/specs/03-build-pipeline.md, "Validation"). */
 export async function checkProject(dir: string, files: string[], type: AppType): Promise<void> {
   const has = (file: string) => files.includes(file);
-  if (type === 'STATIC') {
-    if (!has('index.html')) throw new InvalidUpload('Il manque un index.html à la racine du zip.');
-    return;
-  }
-  if (!has('package.json'))
-    throw new InvalidUpload('Il manque un package.json à la racine du zip.');
+  const required = type === 'STATIC' ? 'index.html' : 'package.json';
+  if (!has(required)) throw new InvalidUpload(missingAtRoot(required, files));
+  if (type === 'STATIC') return;
   let pkg: PackageJson;
   try {
     pkg = JSON.parse(await readFile(projectPath(dir, 'package.json'), 'utf8')) as PackageJson;
@@ -38,4 +35,15 @@ export async function checkProject(dir: string, files: string[], type: AppType):
       "« next » n'est pas dans les dépendances : ce n'est pas un projet Next.js.",
     );
   }
+}
+
+/** Points to the folder to zip when the file is only found deeper (a parent folder was zipped). */
+function missingAtRoot(name: string, files: string[]): string {
+  const message = `Il manque un ${name} à la racine du zip.`;
+  const nested = files
+    .filter((file) => file.endsWith(`/${name}`))
+    .sort((a, b) => a.split('/').length - b.split('/').length)[0];
+  if (!nested) return message;
+  const folder = nested.slice(0, -name.length - 1);
+  return `${message} Il y en a un dans « ${folder} » : zippe le contenu de ce dossier, pas le dossier qui le contient.`;
 }
