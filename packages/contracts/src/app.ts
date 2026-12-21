@@ -47,6 +47,19 @@ export const buildEnvSchema = z
   .refine((env) => Object.keys(env).length <= 50, '50 variables au plus');
 export type BuildEnv = z.infer<typeof buildEnvSchema>;
 
+/** Set by the Next.js image: replacing them breaks the container (HOME is its only writable dir). */
+export const RESERVED_RUNTIME_KEYS = ['HOME', 'NODE_ENV', 'PATH'];
+
+/** Runtime variables, Next.js only: plain text in the App CR (secrets come in M6, ADR 0009). */
+export const runtimeEnvSchema = z
+  .record(envKeySchema, z.string().max(4096))
+  .refine((env) => Object.keys(env).length <= 50, '50 variables au plus')
+  .refine(
+    (env) => !Object.keys(env).some((key) => RESERVED_RUNTIME_KEYS.includes(key)),
+    `Noms réservés par la plateforme : ${RESERVED_RUNTIME_KEYS.join(', ')}`,
+  );
+export type RuntimeEnv = z.infer<typeof runtimeEnvSchema>;
+
 export const createAppRequestSchema = z
   .object({
     name: appNameSchema,
@@ -54,18 +67,27 @@ export const createAppRequestSchema = z
     type: appTypeSchema,
     outputDir: outputDirSchema.nullish(),
     buildEnv: buildEnvSchema.default({}),
+    runtimeEnv: runtimeEnvSchema.default({}),
   })
   .refine((app) => app.type === 'REACT' || app.outputDir == null, {
     path: ['outputDir'],
     message: 'Réservé aux apps React',
+  })
+  .refine((app) => app.type === 'NEXTJS' || Object.keys(app.runtimeEnv).length === 0, {
+    path: ['runtimeEnv'],
+    message: 'Réservé aux apps Next.js : un site statique ou React n’a pas de serveur',
   });
 export type CreateAppRequest = z.infer<typeof createAppRequestSchema>;
 
-/** Slug and type are immutable. A STATIC or NEXTJS app rejects outputDir (checked by the API). */
+/**
+ * Slug and type are immutable. The API rejects outputDir outside React apps and runtimeEnv outside
+ * Next.js apps. Variables are replaced as a whole; they apply from the next release.
+ */
 export const updateAppRequestSchema = z.object({
   name: appNameSchema.optional(),
   outputDir: outputDirSchema.nullish(),
   buildEnv: buildEnvSchema.optional(),
+  runtimeEnv: runtimeEnvSchema.optional(),
 });
 export type UpdateAppRequest = z.infer<typeof updateAppRequestSchema>;
 
@@ -78,6 +100,7 @@ export const appSchema = z.object({
   url: z.string(),
   outputDir: z.string().nullable(),
   buildEnv: z.record(z.string(), z.string()),
+  runtimeEnv: z.record(z.string(), z.string()),
   owner: z.object({ id: z.uuid(), slug: z.string() }),
   currentReleaseId: z.uuid().nullable(),
   /** The most recent release, whatever its status (app card, app page). */
