@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { AppSecrets } from '@/components/app-secrets';
 import { AppTile, typeLabels } from '@/components/app-tile';
 import { DropZone } from '@/components/drop-zone';
 import { Field } from '@/components/field';
@@ -254,6 +255,7 @@ export default function AppPage() {
         <div className="grid gap-3">
           <DropZone busy={upload.isPending} onFile={(file) => upload.mutate(file)} />
           <History appId={a.id} />
+          {a.type === 'NEXTJS' && <AppSecrets app={a} />}
           <DeleteApp app={a} />
         </div>
       </div>

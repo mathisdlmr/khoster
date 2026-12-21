@@ -21,6 +21,8 @@ const messages: Record<string, string> = {
   RELEASE_IN_PROGRESS:
     'Une release est en cours de déploiement : attends la fin avant d’en déposer une autre.',
   RELEASE_NOT_CANCELLABLE: 'Cette release ne peut plus être annulée.',
+  ENV_KEY_TAKEN: 'Ce nom est déjà utilisé par une variable ou un secret de l’app.',
+  SECRET_NOT_FOUND: 'Ce secret n’existe plus.',
   RELEASE_NOT_ROLLBACKABLE: 'Seule une version déjà remplacée peut être remise en ligne.',
   RELEASE_NOT_AWAITING_APPROVAL:
     'Cette release n’attend plus de relecture : elle a été annulée ou déjà traitée.',
