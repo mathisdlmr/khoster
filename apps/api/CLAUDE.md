@@ -35,7 +35,8 @@ src/
   invitations/       invitations (admin) et inscription par token (public)
   audit/             AuditService.log() (module global)
   apps/              apps : CRUD, propriétaire ou admin, limite de 4, hostname vérifié contre le cluster
-  cluster/           ClusterService : lecture seule de l'API Kubernetes (ServiceAccount du pod), coupée par CLUSTER_CHECKS=false
+  argocd/            ArgoCdService : refresh d'une Application de tenant (worker), coupé si ARGOCD_URL est vide
+  cluster/           ClusterService : lecture seule de l'API Kubernetes (ServiceAccount du pod : Ingresses, CR `App`), coupée par CLUSTER_CHECKS=false
   queue.ts           connexion BullMQ (REDIS_URL), LoggedWorkerHost
   github/            GitHubService : seul client GitHub (App khoster, token d'installation), timeout de 30 s par appel
   gitops/            file `gitops` (concurrence 1) : tous les commits dans khoster-gitops ; jobs create-tenant et approve-release (merge, tag, CR `App`)
@@ -89,6 +90,7 @@ test/fixtures/sites/ un site d'exemple par type (static, react, nextjs), constru
 - Une seule release ouverte par app (index partiel) : l'upload verrouille la ligne de l'app (`FOR UPDATE`), annule la release ouverte et crée la suivante dans la même transaction.
 - Approbation : `AWAITING_APPROVAL → APPROVED` dans la requête, le job `approve-release` ne fait que `APPROVED → DEPLOYING`. Il merge avec `sha: headSha` (jamais un commit poussé après le build) et accepte une PR déjà mergée au même commit (rejeu, merge à la main).
 - Un job à id fixe (`create-tenant-<user>`, `approve-release-<release>`) passe par `addOnce` de `GitopsService` : un job en échec est gardé une semaine et bloquerait silencieusement un nouvel `add()`, il est relancé à la place.
+- `reconcile-releases` (file `releases`, planifié toutes les 15 s par `upsertJobScheduler` au démarrage du worker) : décision de déploiement dans `releases/deployment.ts` (fonction pure, testée cas par cas). Ne lire une condition de la CR que si son `observedGeneration` est la génération courante : celle de la release précédente dirait `Ready`. Un `workflow_run` terminé se traite par `recordBuildRun` (`releases/build-run.ts`), partagé avec le webhook.
 - `process-upload` relit le statut avant d'agir et peut être rejoué : la branche est déplacée (`force`) et la PR ouverte réutilisée. Un zip refusé (`InvalidUpload`, message en français montré tel quel) donne `INVALID` sans erreur de job ; une erreur de plateforme est réessayée, puis `INVALID` à la dernière tentative.
 - Garage : `forcePathStyle` et checksums `WHEN_REQUIRED`. Avec les valeurs par défaut du SDK, tout téléchargement d'un objet multipart échoue (CRC32 de l'objet entier contre checksum par parties).
 - Pas de donnée personnelle dans khoster-builds (lu par la CI, peut devenir public) : ni nom affiché ni email dans un commit, une PR ou un commentaire, seulement les slugs.

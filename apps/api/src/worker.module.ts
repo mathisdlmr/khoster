@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { ArgoCdModule } from './argocd/argocd.service';
+import { ClusterModule } from './cluster/cluster.service';
 import { ConfigModule } from './config';
 import { GitHubModule } from './github/github.service';
 import { GitopsWorkerModule } from './gitops/gitops.module';
@@ -16,6 +18,8 @@ import { StorageModule } from './storage/storage.service';
     PrismaModule,
     queueModule,
     GitHubModule,
+    ClusterModule,
+    ArgoCdModule,
     NotificationsWorkerModule,
     GitopsWorkerModule,
     StorageModule,

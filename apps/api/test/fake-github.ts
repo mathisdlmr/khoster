@@ -83,6 +83,11 @@ export class FakeGitHub {
   readonly calls: { method: string; params: { [key: string]: unknown } }[] = [];
   /** Build artifacts by run id: the zip holding digest.txt. */
   readonly artifacts = new Map<number, Buffer>();
+  /** Workflow runs by head sha, most recent first (listWorkflowRuns). */
+  readonly runs = new Map<
+    string,
+    { id: number; status: string; conclusion: string | null; html_url: string }[]
+  >();
   private seq = 0;
   /** Git object ids, apart from the Contents API shas (sha1, sha2...) that tests assert. */
   private gitSeq = 0;
@@ -303,6 +308,11 @@ export class FakeGitHub {
         },
       },
       actions: {
+        listWorkflowRuns: async (p: Repo & { workflow_id: string; head_sha: string }) => {
+          this.repo(p);
+          const runs = this.runs.get(p.head_sha) ?? [];
+          return { data: { total_count: runs.length, workflow_runs: runs } };
+        },
         listWorkflowRunArtifacts: async (p: Repo & { run_id: number; name?: string }) => {
           this.repo(p);
           const found = this.artifacts.has(p.run_id);
