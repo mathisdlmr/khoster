@@ -61,7 +61,7 @@ Règle : toute logique non triviale (transition, validation, autorisation) arriv
 |---|---|
 | Logs | JSON sur stdout, collectés par Alloy vers Loki |
 | Métriques | `/metrics` (prom-client pour api et worker, controller-runtime pour l'opérateur), `ServiceMonitor` dans le chart |
-| Traces | OpenTelemetry SDK, OTLP vers `alloy.monitoring.svc:4317`, Tempo. Le contexte de trace est propagé dans les données des jobs BullMQ pour relier l'API au worker |
+| Traces | OpenTelemetry (`apps/api/src/tracing.ts`), OTLP sur HTTP vers `alloy.monitoring.svc:4318`, puis Tempo. Spans HTTP (nommés par motif de route), Postgres, Redis (commande seule, sans clé : elles contiennent des emails) et `fetch` sortants. `bullmq-otel` propage le contexte dans les jobs : une trace va de la requête au worker. `traceId` dans chaque ligne de log. Nest 12 étant en ESM, les instrumentations Express et Nest ne s'appliquent pas |
 | Dashboards | JSON dans le repo homelab (`grafana-dashboards/dashboards/Khoster/`) |
 | Alertes | `PrometheusRule` et dashboards dans le chart Khoster, alertes vers Slack par l'`AlertmanagerConfig` du homelab |
 
