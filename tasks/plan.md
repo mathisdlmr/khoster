@@ -27,6 +27,7 @@ Fini quand :
   Fait : branche homelab `feat/khoster-m6` (store `infisical-tenants` et identifiants d'ESO lus depuis `/khoster/infisical-eso/*`). L'opérateur ne réécrit le spec de l'`ExternalSecret` que s'il diffère vraiment (ESO y ajoute des valeurs par défaut). À vérifier sur le vrai projet : le slug du projet (placeholder dans le store), la réponse d'Infisical à la création d'un dossier déjà présent, la suppression d'un dossier non vide (`forceDelete`).
 - [x] 4. `feat(api,web): site logs` : `GET /api/apps/:id/logs`, requête LogQL construite par l'API seule, timeout 10 s ; `LOKI_URL` dans le chart. Web : onglet « Logs ».
   Fait : filtre sur le nom des pods (Alloy ne pose pas de label `app`), règle `khoster-api-to-loki` dans la branche homelab. Onglet affiché dès qu'une release a été en ligne.
-- [ ] 5. `feat(api,web): accounts` : sessions actives (liste, révocation, tout déconnecter) ; suppression d'un compte par l'admin (apps, secrets, tenant, audit anonymisé).
+- [x] 5. `feat(api,web): accounts` : sessions actives (liste, révocation, tout déconnecter) ; suppression d'un compte par l'admin (apps, secrets, tenant, audit anonymisé).
+  Fait : page « Mon compte » (lien sur l'avatar). Pas d'IP dans les sessions : `refresh_tokens` ne la garde pas, le user agent suffit. Un compte admin ne se supprime pas (ses invitations et ses relectures appartiennent à l'historique des autres comptes).
 - [ ] 6. `feat(api,web): audit log` : `GET /api/audit` paginé et filtré, page `/admin/audit`.
 - [ ] 7. Vérification sur le cluster (avec l'utilisateur).

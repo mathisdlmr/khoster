@@ -66,7 +66,8 @@ Les valeurs secrètes saisies par un utilisateur sont écrites dans le projet In
 ## Protection des données
 
 - Données personnelles stockées : email, nom affiché, IP dans `audit_logs`. Rétention de `audit_logs` : 1 an.
-- Supprimer un compte supprime ses apps (CRs, images GHCR en v2), ses secrets Infisical, anonymise ses lignes d'audit et supprime l'utilisateur.
+- Supprimer un compte (admin seulement, jamais un compte admin ni le sien) : dans la requête, le compte est désactivé et déconnecté, ses releases en attente annulées, ses apps masquées et son dossier Infisical supprimé. Cinq minutes plus tard (le temps que `close-release` ferme les PR), le job `delete-account` retire `tenants/<user>/` de `khoster-gitops` (l'ApplicationSet supprime l'Application, dont le finalizer emporte les CRs puis le namespace), efface l'IP de ses lignes d'audit et son email des métadonnées, supprime ses invitations reçues, puis l'utilisateur ; le reste part en cascade. Images GHCR en v2.
+- Sessions actives : chacun liste ses appareils connectés (familles de refresh tokens vivantes, user agent, première et dernière activité) et en déconnecte un, ou tous.
 - Backups Postgres chiffrés côté Garage, rétention 14 jours, restauration testée à chaque milestone d'exploitation.
 
 ## Dépendances et chaîne d'approvisionnement
