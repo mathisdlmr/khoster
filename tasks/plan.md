@@ -35,7 +35,7 @@ C'est la version de démonstration. Le rollback, les secrets et les logs sont en
 - Une release bloquée en `APPROVED` (job `approve-release` en échec après ses 5 tentatives) bloque les uploads de l'app : `reconcile-releases` (tâche 2) relance le job en échec.
 - `GET /api/releases/pending` (admin) : la file d'approbation, ajoutée à la tâche 1 pour l'écran de la tâche 6. La taille de l'image n'est enregistrée nulle part (spec 03, écran d'approbation) : non affichée, à décider.
 - Refus : commentaire obligatoire, posté sur la PR qui est fermée, release `REJECTED`. Le webhook `pull_request` fermée qui suit est déjà ignoré pour une release au-delà d'`AWAITING_APPROVAL` (M4) : le vérifier pour `REJECTED`.
-- Variables `RUNTIME` en clair dans la CR `App` (`spec.env`). Les secrets restent en M6 (ADR 0009).
+- Variables `RUNTIME` en clair dans la CR `App` (`spec.env`), Next.js seulement, prises au moment de l'approbation (une modification s'applique à la release suivante). `HOME`, `NODE_ENV` et `PATH` sont réservés : l'image Next.js en dépend (`HOME=/tmp`, seul dossier inscriptible). Les secrets restent en M6 (ADR 0009).
 - Emails (PRD) : release à valider (à l'admin), release en ligne, refusée avec le motif, build en échec avec le lien du run, déploiement en échec. Templates dans `packages/emails`, sur le modèle de `invitation.tsx`, envoyés par la file de notifications existante.
 - Specs à corriger dans la même PR que le code concerné : `01-architecture.md` (parcours étape 6 et flux « api → Kubernetes » : plus de watch ; flux « worker → ArgoCD » : `get` seul), `03-build-pipeline.md` (`reconcile-releases` toutes les 15 s), `05-security.md` si la ligne du token change.
 
@@ -45,7 +45,7 @@ C'est la version de démonstration. Le rollback, les secrets et les logs sont en
   Vérif : tests avec le faux Octokit (appels de merge, tag, fichier GitOps attendu) ; rejeu sur une PR déjà mergée et un tag existant ; matrice d'accès (seul l'admin approuve) ; course approbation / nouvel upload.
 - [x] 2. `feat(worker): track deployments` : lecture de la CR `App`, client ArgoCD (refresh, appelé aussi par `approve-release`), job répétable `reconcile-releases`, transitions `LIVE` / `SUPERSEDED` / `DEPLOY_FAILED`, rattrapage des `BUILDING` et relance des `approve-release` en échec.
   Vérif : tests table-driven de la décision à partir d'un statut d'App (prête, image ancienne, `RolloutFailed`, délai dépassé, CR absente) ; test d'intégration du passage `LIVE` avec la release précédente `SUPERSEDED`.
-- [ ] 3. `feat(api): runtime variables` : scope `RUNTIME` dans le CRUD des variables et dans la CR écrite par `approve-release`.
+- [x] 3. `feat(api): runtime variables` : scope `RUNTIME` dans le CRUD des variables et dans la CR écrite par `approve-release`.
   Vérif : le fichier GitOps contient les variables `RUNTIME` et jamais les `BUILD` ; validation du nom (`^[A-Z_][A-Z0-9_]*$`, comme la CRD).
 - [ ] 4. `feat(emails): release notifications` : les 5 templates et leurs déclencheurs dans les transitions.
   Vérif : tests de rendu dans `packages/emails` ; un test par transition qui vérifie le job de notification mis en file.
