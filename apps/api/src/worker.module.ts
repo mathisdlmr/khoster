@@ -11,12 +11,14 @@ import { PrismaModule } from './prisma/prisma.service';
 import { queueModule } from './queue';
 import { ReleasesWorkerModule } from './releases/releases.module';
 import { StorageModule } from './storage/storage.service';
+import { RedisModule } from './redis';
 
 @Module({
   imports: [
     ConfigModule,
     loggingModule,
     PrismaModule,
+    RedisModule,
     queueModule,
     GitHubModule,
     ClusterModule,

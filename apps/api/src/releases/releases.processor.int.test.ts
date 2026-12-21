@@ -11,6 +11,8 @@ import { GitopsProcessor } from '../gitops/gitops.processor';
 import { PrismaService } from '../prisma/prisma.service';
 import type { ReleaseNotifier } from '../notifications/release-notifier';
 import type { ReleaseReconciler } from './reconcile';
+import type { Redis } from 'ioredis';
+import { MAX_BINARY_FILES } from './push-release';
 import { ReleasesProcessor } from './releases.processor';
 
 let prisma: PrismaService;
@@ -29,11 +31,32 @@ afterAll(async () => {
 
 const config = { WEB_URL: 'https://khoster.example' } as Config;
 
+/** In-memory Redis: just the counters of the blob budget. */
+function fakeRedis(counters = new Map<string, number>()) {
+  const incr = (key: string, by: number) => {
+    counters.set(key, (counters.get(key) ?? 0) + by);
+    return counters.get(key)!;
+  };
+  const redis = {
+    multi: () => {
+      const results: [null, number][] = [];
+      const chain = {
+        incrby: (key: string, by: number) => (results.push([null, incr(key, by)]), chain),
+        expire: () => chain,
+        exec: async () => results,
+      };
+      return chain;
+    },
+    decrby: async (key: string, by: number) => incr(key, -by),
+  };
+  return { redis: redis as unknown as Redis, counters };
+}
+
 /** A tenant, its app and a release UPLOADED with `zip` in storage. */
 async function setup(
   type: AppType,
   zip: ZipEntry[],
-  options: { status?: ReleaseStatus; outputDir?: string } = {},
+  options: { status?: ReleaseStatus; outputDir?: string; counters?: Map<string, number> } = {},
 ) {
   const github = new FakeGitHub();
   const storage = new FakeStorage();
@@ -48,6 +71,7 @@ async function setup(
     config,
     {} as ReleaseReconciler, // reconcile-releases is tested in reconcile.int.test.ts
     notifier,
+    fakeRedis(options.counters).redis,
   );
   const slug = `tenant${++seq}`;
   const user = await prisma.user.create({
@@ -94,6 +118,7 @@ async function setup(
       include: { events: { orderBy: { createdAt: 'asc' } } },
     });
   return {
+    user,
     github,
     storage,
     builds,
@@ -254,6 +279,31 @@ describe('process-upload', () => {
       expect(t.github.calls).toEqual([]);
     },
   );
+
+  it('refuses more binary files than one createBlob budget, without touching GitHub', async () => {
+    const images = Array.from({ length: MAX_BINARY_FILES + 1 }, (_, i) => ({
+      name: `img/${i}.png`,
+      data: Buffer.from([0, i % 256]),
+    }));
+    const t = await setup('STATIC', [{ name: 'index.html', data: 'hi' }, ...images]);
+    await t.run('process-upload');
+    const release = await t.release();
+    expect(release.status).toBe('INVALID');
+    expect(release.failureReason).toMatch(/fichiers binaires/);
+    expect(t.github.calls).toEqual([]);
+  });
+
+  it("refuses a release once its owner spent the hour's blob budget, and refunds it", async () => {
+    const counters = new Map<string, number>();
+    const t = await setup('STATIC', staticSite, { counters });
+    counters.set(`ratelimit:blobs:user:${t.user.id}`, MAX_BINARY_FILES);
+    await t.run('process-upload');
+    const release = await t.release();
+    expect(release.status).toBe('INVALID');
+    expect(release.failureReason).toMatch(/cette heure-ci/);
+    expect(t.github.calls).toEqual([]);
+    expect(counters.get(`ratelimit:blobs:user:${t.user.id}`)).toBe(MAX_BINARY_FILES);
+  });
 
   it('does nothing for a release cancelled before its turn', async () => {
     const t = await setup('STATIC', staticSite, { status: 'CANCELLED' });
