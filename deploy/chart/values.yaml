@@ -95,6 +95,10 @@ argocd:
 loki:
   url: http://loki.monitoring.svc:3100
 
+# Traces of the api and the worker, sent to Alloy then Tempo. Empty: no traces.
+tracing:
+  otlpEndpoint: http://alloy.monitoring.svc:4318
+
 # Secret variables of the apps, in the khoster-tenants project (ADR 0016).
 infisical:
   url: https://eu.infisical.com
