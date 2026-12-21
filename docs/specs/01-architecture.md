@@ -24,7 +24,13 @@
         Garage S3 (NAS)      GitHub (App)           Resend (SMTP)
         zips, backups PG     khoster-builds (PR, CI → GHCR)
                              khoster-gitops (CRs) ──→ ArgoCD ──→ CRs dans le cluster
+
+   namespace monitoring : Prometheus (métriques, alertes → Slack, activité des sites),
+   Loki (logs, lus par l'api pour les sites), Alloy → Tempo (traces api et worker), Grafana
+   Infisical : secrets de la plateforme (ESO) et des apps (projet khoster-tenants, écrits par l'api)
 ```
+
+Le [README](../../README.md) reprend ce schéma en Mermaid, avec le parcours d'une release et le rôle de chaque file de jobs.
 
 L'API ne touche jamais directement aux ressources des tenants. Elle écrit l'état désiré dans `khoster-gitops`. ArgoCD l'applique au cluster sous forme de CRs, puis l'opérateur les transforme en ressources Kubernetes. L'API lit en retour le `.status` des CRs, en lecture seule.
 
