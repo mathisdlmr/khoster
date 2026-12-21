@@ -73,11 +73,15 @@ Métriques métier (préfixe `khoster_`, `apps/api/src/metrics.ts`) :
 - `github_api_errors_total{status}`, `github_rate_limit_remaining` ;
 - côté opérateur, `controller_runtime_reconcile_errors_total` (fournie).
 
-Alertes v1 :
-- échec de réconciliation de l'opérateur pendant 10 min ;
-- release bloquée en `DEPLOYING` depuis plus de 15 min ;
-- jobs en échec définitif dans une file ;
-- Postgres : dernier backup réussi il y a plus de 26 h.
+Alertes (`deploy/chart/rules/khoster.rules.yaml`, testées par `promtool test rules` en CI) :
+- composant absent ou qui ne répond plus (API, worker, opérateur), Postgres indisponible ;
+- plus de 5 % de 5xx sur l'API pendant 10 min ;
+- tout job en échec définitif (file, job et template d'email dans l'alerte), file qui ne se vide plus, quota GitHub bas ;
+- release bloquée : `DEPLOYING` depuis 15 min, `APPROVED` depuis 10 min, `UPLOADED`/`VALIDATING` depuis 30 min, `BUILDING` depuis 1 h ;
+- erreurs de réconciliation de l'opérateur pendant 10 min ;
+- dernier backup Postgres réussi il y a plus de 26 h, archivage des WAL en échec.
+
+Dashboards Grafana (dossier « Khoster ») : Plateforme, Postgres, Opérateur, Sites. Générés par `deploy/chart/dashboards/generate.py` (ne jamais éditer le JSON), livrés en ConfigMaps lues par le sidecar Grafana.
 
 ## Claude Code
 
