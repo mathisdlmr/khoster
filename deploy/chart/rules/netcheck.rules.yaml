@@ -5,9 +5,10 @@ groups:
     rules:
       - alert: KhosterNetworkIsolationBroken
         # The latest run (by start time) failed: a forbidden target answered, or a control failed.
+        # A failed Job has one kube_job_status_failed series per reason, hence the max by.
         expr: |
           max(kube_job_status_start_time{namespace="tenant-netchecka"}
-                * on (namespace, job_name) (kube_job_status_failed{namespace="tenant-netchecka"} > bool 0))
+                * on (namespace, job_name) (max by (namespace, job_name) (kube_job_status_failed{namespace="tenant-netchecka"}) > bool 0))
             >= max(kube_job_status_start_time{namespace="tenant-netchecka"})
         labels:
           severity: critical

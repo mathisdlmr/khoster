@@ -88,8 +88,13 @@ tests:
       # Failed run started at t=1000, then a successful run at t=90000.
       - series: 'kube_job_status_start_time{namespace="tenant-netchecka",job_name="netcheck-1"}'
         values: '1000x30'
-      - series: 'kube_job_status_failed{namespace="tenant-netchecka",job_name="netcheck-1"}'
+      # A failed Job has one series per reason (kube-state-metrics).
+      - series: 'kube_job_status_failed{namespace="tenant-netchecka",job_name="netcheck-1",reason="BackoffLimitExceeded"}'
         values: '1x30'
+      - series: 'kube_job_status_failed{namespace="tenant-netchecka",job_name="netcheck-1",reason="DeadlineExceeded"}'
+        values: '0x30'
+      - series: 'kube_job_status_failed{namespace="tenant-netchecka",job_name="netcheck-1",reason="Evicted"}'
+        values: '0x30'
       - series: 'kube_job_status_start_time{namespace="tenant-netchecka",job_name="netcheck-2"}'
         values: '_x24 90000x5'
       - series: 'kube_job_status_failed{namespace="tenant-netchecka",job_name="netcheck-2"}'
