@@ -55,7 +55,9 @@ export class GitHubService {
         debug: () => undefined,
         info: () => undefined,
         warn: (message: string) => this.logger.warn(message),
-        error: (message: string) => this.logger.error(message),
+        // Octokit logs every failed request here, expected ones included (a 404 on a path that
+        // does not exist yet). The caller decides: LoggedWorkerHost logs a job's final failure.
+        error: (message: string) => this.logger.warn(message),
       },
     });
     // The installation token allows 5000 requests per hour: keep an eye on what is left.
