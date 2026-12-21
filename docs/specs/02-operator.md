@@ -50,6 +50,8 @@ Sorties autorisées :
 
 Tout le reste est refusé : les autres tenants, le namespace `khoster`, `monitoring`, l'API Kubernetes. Le LAN, le tailnet et le NAS sont déjà bloqués par `private-egress-deny` du homelab.
 
+Vérification automatique (`deploy/netcheck`) : chaque nuit, un CronJob tourne dans le namespace du tenant réservé `netchecka` (Tenants `netchecka` et `netcheckb` créés par le chart, `networkCheck.enabled`) et tente de joindre un écouteur de `netcheckb`, les Services du namespace `khoster` (API, métriques, Postgres, Redis, outils d'admin), Prometheus, Loki et Alloy, l'API Kubernetes, le kubelet du nœud et les adresses privées listées par le homelab. Une cible qui répond fait échouer le Job ; le test échoue aussi si un nom ne se résout pas ou si Internet est injoignable (sans ces contrôles, un délai dépassé ne prouverait rien). Alertes `KhosterNetworkIsolationBroken` (dernier run en échec) et `KhosterNetworkIsolationUnchecked` (aucun succès depuis 26 h). À la main : `deploy/netcheck/run.sh`.
+
 ## CRD `App` (namespacée, dans `tenant-<name>`)
 
 ```yaml

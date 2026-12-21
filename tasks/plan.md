@@ -19,7 +19,7 @@ Source : `docs/specs/08-roadmap.md` (M7), specs 01, 05, 06. Branches empilées, 
 - [x] 2. `feat(api,worker): traces` : OpenTelemetry (HTTP, Express, pg, ioredis, undici), OTLP sur HTTP (4318) vers Alloy, contexte propagé dans les jobs BullMQ, `traceId` dans les logs.
 - [x] 3. `feat(chart): dashboards and alerts` : dashboards plateforme, Postgres, opérateur ; alertes échec définitif de job, 5xx, composant absent, Postgres, backup, release bloquée, erreurs de réconciliation.
 - [x] 4. `feat(api,web): app metrics` : panneau « Activité » d'une app, lu dans Prometheus par l'API (propriétaire ou admin).
-- [ ] 5. `test(operator): network isolation` : CronJob quotidien entre deux tenants factices, alerte sur échec, script manuel.
+- [x] 5. `test(operator): network isolation` : CronJob quotidien entre deux tenants factices, alerte sur échec, script manuel.
 - [ ] 6. `ci: trivy` et revue de sécurité (`security-auditor`), corrections.
 - [ ] 7. `docs` : schéma d'architecture final, README (focus par app, intégrations GitHub et cluster).
 - [ ] 8. Vérification sur le cluster (avec l'utilisateur).
