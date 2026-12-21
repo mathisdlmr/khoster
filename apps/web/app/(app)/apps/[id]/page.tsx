@@ -1,13 +1,22 @@
 'use client';
 
 import type { App, Release, ReleaseDetails } from '@khoster/contracts';
-import { ArrowLeftIcon, GitPullRequestIcon, PlayCircleIcon } from '@phosphor-icons/react';
+import {
+  ArrowCounterClockwiseIcon,
+  ArrowLeftIcon,
+  GitPullRequestIcon,
+  PlayCircleIcon,
+} from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { toast } from 'sonner';
+import { AppLogs } from '@/components/app-logs';
+import { AppSecrets } from '@/components/app-secrets';
 import { AppTile, typeLabels } from '@/components/app-tile';
 import { DropZone } from '@/components/drop-zone';
+import { Field } from '@/components/field';
 import { ReleaseChip } from '@/components/release-chip';
 import { Timeline } from '@/components/timeline';
 import { Button } from '@/components/ui/button';
@@ -95,12 +104,23 @@ function CurrentRelease({ appId, releaseId }: { appId: string; releaseId: string
 }
 
 function History({ appId }: { appId: string }) {
+  const queryClient = useQueryClient();
   const releases = useQuery({
     queryKey: ['apps', appId, 'releases'],
     queryFn: () => apiJson<Release[]>(`/api/apps/${appId}/releases`),
     refetchInterval: (query) => poll(query.state.data?.find((r) => isMoving(r.status))?.status),
   });
+  const rollback = useMutation({
+    mutationFn: (release: Release) =>
+      apiJson<Release>(`/api/releases/${release.id}/rollback`, { method: 'POST' }),
+    onSuccess: (release) => {
+      toast.success(`Release v${release.number} en route : retour à une version précédente`);
+      void queryClient.invalidateQueries({ queryKey: ['apps'] });
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
   if (!releases.data || releases.data.length < 2) return null;
+  const numbers = new Map(releases.data.map((r) => [r.id, r.number]));
   return (
     <Box title="Historique">
       <ul className="divide-y">
@@ -108,11 +128,75 @@ function History({ appId }: { appId: string }) {
           <li key={release.id} className="flex flex-wrap items-center gap-3 py-2">
             <span className="font-semibold">v{release.number}</span>
             <ReleaseChip status={release.status} />
+            {release.rollbackOf && numbers.has(release.rollbackOf) && (
+              <span className="text-[12.5px] text-muted-foreground">
+                retour à v{numbers.get(release.rollbackOf)}
+              </span>
+            )}
             <span className="flex-1" />
+            {release.status === 'SUPERSEDED' && (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={rollback.isPending}
+                onClick={() => rollback.mutate(release)}
+                aria-label={`Revenir à cette version (v${release.number})`}
+              >
+                <ArrowCounterClockwiseIcon weight="fill" aria-hidden /> Revenir à cette version
+              </Button>
+            )}
             <span className="text-[12.5px] text-muted-foreground">{ago(release.createdAt)}</span>
           </li>
         ))}
       </ul>
+    </Box>
+  );
+}
+
+/** Typing the name is the confirmation: the site goes offline and its history with it. */
+function DeleteApp({ app }: { app: App }) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [typed, setTyped] = useState('');
+  const remove = useMutation({
+    mutationFn: () => apiJson<void>(`/api/apps/${app.id}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      toast.success(`${app.name} est supprimée, le site sera hors ligne dans quelques minutes`);
+      void queryClient.invalidateQueries({ queryKey: ['apps'] });
+      router.push('/');
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+  return (
+    <Box title="Supprimer l’app">
+      <p className="text-[13px] text-muted-foreground">
+        Le site {app.hostname} est retiré et son historique avec. Pour confirmer, tape le nom de
+        l’app.
+      </p>
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          remove.mutate();
+        }}
+      >
+        <div className="min-w-48 flex-1">
+          <Field
+            id="delete-app-name"
+            label={`Nom de l’app (${app.name})`}
+            value={typed}
+            autoComplete="off"
+            onChange={(event) => setTyped(event.target.value)}
+          />
+        </div>
+        <Button
+          type="submit"
+          variant="destructive"
+          disabled={typed !== app.name || remove.isPending}
+        >
+          Supprimer
+        </Button>
+      </form>
     </Box>
   );
 }
@@ -171,7 +255,10 @@ export default function AppPage() {
         )}
         <div className="grid gap-3">
           <DropZone busy={upload.isPending} onFile={(file) => upload.mutate(file)} />
+          {a.currentReleaseId && <AppLogs appId={a.id} />}
           <History appId={a.id} />
+          {a.type === 'NEXTJS' && <AppSecrets app={a} />}
+          <DeleteApp app={a} />
         </div>
       </div>
     </section>

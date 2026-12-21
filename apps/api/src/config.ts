@@ -47,6 +47,15 @@ const envSchema = z.object({
   ARGOCD_URL: z.preprocess((v) => (v === '' ? undefined : v), z.url().optional()),
   /** Token of the khoster-worker role of the khoster-tenants project (get only). */
   ARGOCD_TOKEN: z.string().optional(),
+  /** Loki of the homelab (site logs). Empty: logs are unavailable (dev, tests). */
+  LOKI_URL: z.preprocess((v) => (v === '' ? undefined : v), z.url().optional()),
+  /** Secret variables of the apps (ADR 0016). Empty: secrets are unavailable (dev, tests). */
+  INFISICAL_URL: z.preprocess((v) => (v === '' ? undefined : v), z.url().optional()),
+  /** Identity of the API on the khoster-tenants project (write). */
+  INFISICAL_CLIENT_ID: z.string().optional(),
+  INFISICAL_CLIENT_SECRET: z.string().optional(),
+  INFISICAL_PROJECT_ID: z.string().optional(),
+  INFISICAL_ENVIRONMENT: z.string().default('prod'),
 });
 
 export type Config = z.infer<typeof envSchema>;

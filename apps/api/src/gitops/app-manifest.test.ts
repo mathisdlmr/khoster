@@ -57,6 +57,24 @@ spec:
     expect(withEnv.match(/^spec:/gm)).toHaveLength(1);
   });
 
+  it('asks for the secrets of the app before its variables', () => {
+    const withSecrets = appManifest({
+      tenant: 'paule',
+      app: 'blog',
+      type: 'NEXTJS',
+      imageRef: 'ghcr.io/acme/khoster-apps/paule-blog',
+      imageDigest: digest,
+      release: 1,
+      hostname: 'blog-paule.mdlmr.fr',
+      env: { API_URL: 'https://api.example' },
+      secretsRef: true,
+    });
+    expect(withSecrets).toContain(`  hostname: "blog-paule.mdlmr.fr"
+  secretsRef: true
+  env:
+`);
+  });
+
   it('lives next to the tenant', () => {
     expect(appPath('paule', 'recettes')).toBe('tenants/paule/apps/recettes.yaml');
   });

@@ -9,7 +9,7 @@ import {
 import { zodResolver } from '@hookform/resolvers/zod';
 import { CheckCircleIcon, ProhibitIcon, ShieldStarIcon } from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { Chip } from '@/components/chip';
@@ -131,6 +131,17 @@ function Users({ me }: { me: string }) {
     },
     onError: (error) => toast.error(errorMessage(error)),
   });
+  // Two clicks: the first arms the button of that account only.
+  const [armed, setArmed] = useState<string>();
+  const remove = useMutation({
+    mutationFn: (user: AdminUser) => apiJson<void>(`/api/users/${user.id}`, { method: 'DELETE' }),
+    onSuccess: (_, user) => {
+      toast.success(`Le compte de ${user.displayName} est en cours de suppression`);
+      setArmed(undefined);
+      void queryClient.invalidateQueries({ queryKey: ['users'] });
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
 
   if (users.isError) return <p className="text-err">{errorMessage(users.error)}</p>;
   if (!users.data) return null;
@@ -169,6 +180,17 @@ function Users({ me }: { me: string }) {
                 aria-label={`${active ? 'Désactiver' : 'Réactiver'} ${user.displayName}`}
               >
                 {active ? 'Désactiver' : 'Réactiver'}
+              </Button>
+            )}
+            {user.id !== me && user.role !== 'ADMIN' && (
+              <Button
+                size="sm"
+                variant="destructive"
+                disabled={remove.isPending}
+                onClick={() => (armed === user.id ? remove.mutate(user) : setArmed(user.id))}
+                aria-label={`${armed === user.id ? 'Confirmer la suppression de' : 'Supprimer'} ${user.displayName}`}
+              >
+                {armed === user.id ? 'Confirmer la suppression' : 'Supprimer'}
               </Button>
             )}
           </li>

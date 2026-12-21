@@ -18,12 +18,15 @@ package resources
 
 import (
 	"fmt"
+	"strings"
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/utils/ptr"
 
@@ -146,6 +149,7 @@ func Deployment(a *khosterv1alpha1.App) *appsv1.Deployment {
 						ImagePullPolicy: corev1.PullIfNotPresent,
 						Ports:           []corev1.ContainerPort{{Name: PortName, ContainerPort: ContainerPort, Protocol: corev1.ProtocolTCP}},
 						Env:             a.Spec.EnvVars(),
+						EnvFrom:         envFrom(a),
 						Resources: corev1.ResourceRequirements{
 							Requests: corev1.ResourceList{corev1.ResourceCPU: AppCPURequest, corev1.ResourceMemory: AppMemoryRequest},
 							Limits:   corev1.ResourceList{corev1.ResourceMemory: AppMemoryLimit},
@@ -164,6 +168,17 @@ func Deployment(a *khosterv1alpha1.App) *appsv1.Deployment {
 			},
 		},
 	}
+}
+
+// envFrom mounts the Secret written by ESO. The pod waits for it (CreateContainerConfigError) on
+// a first sync: starting without its secrets would be worse.
+func envFrom(a *khosterv1alpha1.App) []corev1.EnvFromSource {
+	if !a.Spec.SecretsRef {
+		return nil
+	}
+	return []corev1.EnvFromSource{{SecretRef: &corev1.SecretEnvSource{
+		LocalObjectReference: corev1.LocalObjectReference{Name: SecretsName(a)},
+	}}}
 }
 
 // Service exposes the site inside the namespace on port 80.
@@ -207,3 +222,48 @@ func Ingress(a *khosterv1alpha1.App) *networkingv1.Ingress {
 
 // URL is the public address shown to users.
 func URL(a *khosterv1alpha1.App) string { return "https://" + a.Spec.Hostname }
+
+// fieldName is the "name" key of unstructured objects (goconst).
+const fieldName = "name"
+
+// ExternalSecretGVK is handled as unstructured: the ESO Go module is not worth its dependency tree.
+var ExternalSecretGVK = schema.GroupVersionKind{Group: "external-secrets.io", Version: "v1", Kind: "ExternalSecret"}
+
+const (
+	// SecretStoreName is the ClusterSecretStore of the tenants' Infisical project (homelab repo).
+	SecretStoreName = "infisical-tenants"
+	// SecretsRefreshInterval is how often ESO reads Infisical again: a changed secret reaches the
+	// pod at the next rollout after that (ADR 0016).
+	SecretsRefreshInterval = "5m"
+)
+
+// SecretsName names the ExternalSecret of an App and the Secret ESO writes from it.
+func SecretsName(a *khosterv1alpha1.App) string { return a.Name + "-secrets" }
+
+// ExternalSecret copies every secret of the app folder /<tenant>/<app> into the Secret mounted by the Deployment.
+func ExternalSecret(a *khosterv1alpha1.App) *unstructured.Unstructured {
+	tenant := strings.TrimPrefix(a.Namespace, NamespacePrefix)
+	u := &unstructured.Unstructured{Object: map[string]any{
+		"spec": map[string]any{
+			"refreshInterval": SecretsRefreshInterval,
+			"secretStoreRef":  map[string]any{"kind": "ClusterSecretStore", fieldName: SecretStoreName},
+			"target": map[string]any{
+				fieldName: SecretsName(a),
+				// Owner: the Secret goes with the ExternalSecret (secretsRef off, App deleted).
+				// Retain: deleting the last secret in Infisical does not empty it under a running
+				// pod; the change applies at the next deployment, like any other (ADR 0016).
+				"creationPolicy": "Owner",
+				"deletionPolicy": "Retain",
+			},
+			"dataFrom": []any{map[string]any{"find": map[string]any{
+				"path":    "/" + tenant + "/" + a.Name,
+				fieldName: map[string]any{"regexp": ".*"},
+			}}},
+		},
+	}}
+	u.SetGroupVersionKind(ExternalSecretGVK)
+	u.SetName(SecretsName(a))
+	u.SetNamespace(a.Namespace)
+	u.SetLabels(AppLabels(a))
+	return u
+}

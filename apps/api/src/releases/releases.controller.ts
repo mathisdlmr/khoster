@@ -59,6 +59,16 @@ export class ReleasesController {
     return this.releases.cancel(id, user, req.ip);
   }
 
+  @Post('releases/:id/rollback')
+  @HttpCode(201)
+  rollback(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+    @Req() req: Request,
+  ): Promise<Release> {
+    return this.releases.rollback(id, user, req.ip);
+  }
+
   @Post('releases/:id/approve')
   @Roles('ADMIN')
   @HttpCode(200)

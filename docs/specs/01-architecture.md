@@ -50,7 +50,7 @@ Le webhook GitHub est un module de l'API, pas un service séparé. Il n'y a pas 
 |---|---|
 | ArgoCD | Synchronise `khoster-gitops` via un ApplicationSet |
 | Traefik + wildcard `*.mdlmr.fr` | Exposition de la plateforme et des sites, sans certificat supplémentaire |
-| External Secrets + Infisical | Secrets de la plateforme (`/khoster`) et secrets runtime des apps (`/khoster/tenants/...`) |
+| External Secrets + Infisical | Secrets de la plateforme (`/khoster` du projet du homelab) et secrets runtime des apps (projet `khoster-tenants`, `/<user>/<app>/`, ADR 0016) |
 | Garage S3 | Bucket `khoster-uploads` (zips temporaires), bucket `khoster-pg` (backups CNPG) |
 | Prometheus, Grafana, Loki, Tempo, Alloy | Métriques, logs et traces de la plateforme ; logs des sites |
 | Longhorn | PVC de Postgres et Redis |
@@ -149,11 +149,11 @@ Il reçoit un nouveau groupe `kubernetes/khoster/` : l'Application de la platefo
 
 ### Rollback
 
-`POST /api/releases/:id/rollback` sur une release déjà passée par `LIVE` réécrit la CR avec son digest. Pas de build ni de relecture.
+`POST /api/releases/:id/rollback` (propriétaire ou admin) sur une release `SUPERSEDED` crée une release `APPROVED` qui reprend son image et son tag Git. Le job `approve-release` réécrit la CR avec ce digest sans rien merger, puis `reconcile-releases` la suit comme toute autre. Pas de build ni de relecture : l'image a déjà été relue. Une release ouverte est annulée comme par un upload, ou le rollback attend la fin d'un déploiement (409).
 
 ### Suppression d'une app
 
-L'API supprime `apps/<app>.yaml` de `khoster-gitops`. ArgoCD prune la CR `App`, et les ressources possédées sont supprimées par le garbage collector grâce aux `ownerReferences`. La ligne en base est marquée supprimée (soft delete).
+L'API marque la ligne supprimée (soft delete) et annule une release en attente ; une release en cours de déploiement doit finir avant (409), sinon `approve-release` réécrirait la CR. Le job `delete-app` de la file `gitops` supprime ensuite `apps/<app>.yaml` de `khoster-gitops` et rafraîchit l'Application du tenant. ArgoCD prune la CR `App`, et les ressources possédées sont supprimées par le garbage collector grâce aux `ownerReferences`.
 
 ## Communications
 
@@ -166,7 +166,9 @@ L'API supprime `apps/<app>.yaml` de `khoster-gitops`. ArgoCD prune la CR `App`, 
 | GitHub → api | Webhooks signés (`X-Hub-Signature-256`) |
 | worker → ArgoCD | API ArgoCD interne (`http://argocd-server.argocd.svc`, le serveur tourne en `server.insecure`), token du rôle `khoster-worker` du projet `khoster-tenants`, limité à `get` : un refresh est un `GET ?refresh=normal` |
 | api, worker → Kubernetes | Lecture seule (ServiceAccount `khoster-api`) : `list` des `ingresses` (vérification des hostnames), `get` des `apps.khoster.mdlmr.fr` (`reconcile-releases`) |
-| api → Loki | LogQL HTTP avec `{namespace="tenant-<user>"}` imposé côté serveur |
+| api → Infisical | API REST (`eu.infisical.com`, timeout 10 s), identité de l'API sur le projet `khoster-tenants` : écriture des secrets des apps pendant la requête (ADR 0016) |
+| ESO → Infisical | `ClusterSecretStore` `infisical-tenants`, limité aux namespaces des tenants ; `ExternalSecret` créé par l'opérateur |
+| api → Loki | LogQL HTTP (`http://loki.monitoring.svc:3100`, timeout 10 s) avec le namespace et les pods de l'app imposés côté serveur ; règle `khoster-api-to-loki` du namespace `monitoring` côté homelab |
 | ArgoCD → cluster | Application des CRs depuis `khoster-gitops` |
 | operator → Kubernetes | controller-runtime |
 

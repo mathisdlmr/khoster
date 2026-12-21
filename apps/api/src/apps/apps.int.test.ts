@@ -56,6 +56,32 @@ describe('authorization on /api/apps/:id', () => {
     await request(t.http).get(path).set(owner.auth).expect(404);
   });
 
+  it('removes the App CR of a deleted app and cancels its waiting release', async () => {
+    const owner = await newUser();
+    const { body } = await createApp(owner.auth, { name: 'Site', slug: 'site', type: 'STATIC' });
+    const appId = body.id as string;
+    const waiting = await t.prisma.release.create({
+      data: { appId, number: 1, status: 'AWAITING_APPROVAL', createdBy: owner.user.id },
+    });
+    await request(t.http).delete(`/api/apps/${appId}`).set(owner.auth).expect(204);
+    expect(t.deleteAppJobs).toContain(appId);
+    const release = await t.prisma.release.findUniqueOrThrow({ where: { id: waiting.id } });
+    expect(release.status).toBe('CANCELLED');
+  });
+
+  it('waits for a deployment under way before deleting', async () => {
+    const owner = await newUser();
+    const { body } = await createApp(owner.auth, { name: 'Site', slug: 'site', type: 'STATIC' });
+    const appId = body.id as string;
+    await t.prisma.release.create({
+      data: { appId, number: 1, status: 'DEPLOYING', createdBy: owner.user.id },
+    });
+    const res = await request(t.http).delete(`/api/apps/${appId}`).set(owner.auth).expect(409);
+    expect(res.body.error.code).toBe('RELEASE_IN_PROGRESS');
+    expect(t.deleteAppJobs).not.toContain(appId);
+    await request(t.http).get(`/api/apps/${appId}`).set(owner.auth).expect(200);
+  });
+
   it('lists only the caller apps, anonymous gets 401', async () => {
     const alice = await newUser();
     const bob = await newUser();
