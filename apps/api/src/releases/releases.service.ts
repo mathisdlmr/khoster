@@ -106,6 +106,7 @@ export class ReleasesService {
       imageDigest: release.imageDigest,
       failureReason: release.failureReason,
       reviewComment: release.reviewComment,
+      rollbackOf: release.rollbackOf,
       createdAt: release.createdAt.toISOString(),
       updatedAt: release.updatedAt.toISOString(),
     };
@@ -231,6 +232,87 @@ export class ReleasesService {
     });
     await this.enqueue('close-release', id);
     return this.toRelease(await this.prisma.release.findUniqueOrThrow({ where: { id } }));
+  }
+
+  /**
+   * Owner or admin: deploys again the image of a release that was live, without a build or a
+   * review (it was reviewed then). A new release, APPROVED from the start, that approve-release
+   * deploys without merging anything.
+   */
+  async rollback(id: string, user: AuthUser, ip?: string): Promise<Release> {
+    const source = await this.findOwned(id, user);
+    if (source.status !== 'SUPERSEDED' || !source.imageRef || !source.imageDigest) {
+      throw new ConflictException({
+        code: 'RELEASE_NOT_ROLLBACKABLE',
+        message: 'Seule une version déjà remplacée peut être remise en ligne.',
+      });
+    }
+    const open = await this.prisma.release.findFirst({
+      where: { appId: source.appId, status: { in: OPEN } },
+    });
+    if (open && !CANCELLABLE_RELEASE_STATUSES.includes(open.status)) throw inProgress();
+
+    const created = await this.prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<unknown[]>`
+        SELECT id FROM apps WHERE id = ${source.appId}::uuid AND deleted_at IS NULL FOR UPDATE`;
+      if (locked.length === 0)
+        throw new NotFoundException({ code: 'APP_NOT_FOUND', message: 'App introuvable.' });
+      const last = await tx.release.aggregate({
+        where: { appId: source.appId },
+        _max: { number: true },
+      });
+      const number = (last._max.number ?? 0) + 1;
+      const previous = await tx.release.findFirst({
+        where: { appId: source.appId, status: { in: OPEN } },
+      });
+      if (previous) {
+        if (!CANCELLABLE_RELEASE_STATUSES.includes(previous.status)) throw inProgress();
+        await transition(tx, previous.id, previous.status, 'CANCELLED', {
+          message: `Remplacée par la release ${number}, retour à la version ${source.number}.`,
+        });
+      }
+      const release = await tx.release.create({
+        data: {
+          appId: source.appId,
+          number,
+          status: 'APPROVED',
+          createdBy: user.id,
+          rollbackOf: source.id,
+          imageRef: source.imageRef,
+          imageDigest: source.imageDigest,
+          buildRunUrl: source.buildRunUrl,
+          gitTag: source.gitTag,
+        },
+      });
+      await tx.releaseEvent.create({
+        data: {
+          releaseId: release.id,
+          toStatus: 'APPROVED',
+          message: `Retour à la version ${source.number}, déploiement en cours.`,
+        },
+      });
+      return { release, cancelled: previous ?? undefined };
+    });
+
+    await this.audit.log({
+      actorId: user.id,
+      action: 'release.rolled_back',
+      targetType: 'release',
+      targetId: created.release.id,
+      metadata: { appId: source.appId, number: created.release.number, from: source.number },
+      ip,
+    });
+    if (created.cancelled) await this.enqueue('close-release', created.cancelled.id);
+    try {
+      await this.gitops.approveRelease(created.release.id);
+    } catch (err) {
+      // reconcile-releases queues an APPROVED release again after a minute.
+      this.logger.error(
+        { err, releaseId: created.release.id },
+        `Could not queue approve-release for rollback ${created.release.id}`,
+      );
+    }
+    return this.toRelease(created.release);
   }
 
   /** Admin: the releases built and waiting for a verdict, oldest first. */

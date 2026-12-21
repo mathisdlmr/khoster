@@ -458,6 +458,40 @@ spec:
     expect(cr).not.toContain('VITE_API'); // the BUILD variable of setup()
   });
 
+  it('deploys a rollback with the image and tag of its source, without merging anything', async () => {
+    const t = await approved();
+    await t.approve();
+    const source = await prisma.release.update({
+      where: { id: t.releaseId },
+      data: { status: 'SUPERSEDED' },
+    });
+    const rollback = await prisma.release.create({
+      data: {
+        appId: t.app.id,
+        number: 2,
+        status: 'APPROVED',
+        createdBy: source.createdBy,
+        rollbackOf: source.id,
+        imageRef: source.imageRef,
+        imageDigest: source.imageDigest,
+        gitTag: source.gitTag,
+      },
+    });
+    const merges = t.github.calls.filter((c) => c.method === 'pulls.merge').length;
+    await new GitopsProcessor(prisma, t.github.asService(), argocd).process({
+      id: '2',
+      name: 'approve-release',
+      data: { releaseId: rollback.id },
+    } as Job);
+
+    expect(t.github.calls.filter((c) => c.method === 'pulls.merge')).toHaveLength(merges);
+    expect(t.appCr()).toContain(`@${digest}"\n  release: 2\n`);
+    expect(await prisma.release.findUniqueOrThrow({ where: { id: rollback.id } })).toMatchObject({
+      status: 'DEPLOYING',
+      gitTag: `${t.slug}-site-r1`,
+    });
+  });
+
   it('is replayed without a second merge, tag or commit', async () => {
     const t = await approved();
     await t.approve();
