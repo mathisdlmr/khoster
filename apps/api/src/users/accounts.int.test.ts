@@ -114,6 +114,62 @@ describe('GET /api/users/:id/apps', () => {
   });
 });
 
+describe('quotas', () => {
+  const quota = {
+    maxApps: 6,
+    requestsCpuMillis: 400,
+    requestsMemoryMi: 1024,
+    limitsMemoryMi: 2048,
+  };
+
+  it('lets the admin read and set a quota, which rewrites the tenant', async () => {
+    const owner = await newUser();
+    const { auth } = await signIn(owner.email);
+    const admin = await newUser('ADMIN');
+    const adminAuth = (await signIn(admin.email)).auth;
+    const path = `/api/users/${owner.id}/quota`;
+
+    // No Prometheus in the tests: the quota and the app count only.
+    const mine = await request(t.http).get('/api/quota').set(auth).expect(200);
+    expect(mine.body).toEqual({
+      quota: { maxApps: 4, requestsCpuMillis: 250, requestsMemoryMi: 640, limitsMemoryMi: 1280 },
+      apps: 0,
+      used: null,
+      usage: null,
+    });
+    await request(t.http).get(path).set(auth).expect(403);
+    await request(t.http).put(path).set(auth).send(quota).expect(403);
+    await request(t.http).get('/api/quota').expect(401);
+
+    const before = t.tenantJobs.length;
+    const res = await request(t.http).put(path).set(adminAuth).send(quota).expect(200);
+    expect(res.body.quota).toEqual(quota);
+    expect(t.tenantJobs.slice(before)).toEqual([owner.id]);
+    expect((await request(t.http).get(path).set(adminAuth).expect(200)).body.quota).toEqual(quota);
+    const audit = await t.prisma.auditLog.findFirstOrThrow({
+      where: { action: 'user.quota_updated', targetId: owner.id },
+    });
+    expect(audit.metadata).toEqual(quota);
+  });
+
+  it('refuses a quota that cannot hold its apps, and an unknown user', async () => {
+    const owner = await newUser();
+    const admin = await newUser('ADMIN');
+    const adminAuth = (await signIn(admin.email)).auth;
+    const res = await request(t.http)
+      .put(`/api/users/${owner.id}/quota`)
+      .set(adminAuth)
+      .send({ ...quota, requestsCpuMillis: 300 }) // 7 pods × 50m = 350m
+      .expect(400);
+    expect(JSON.stringify(res.body.error.details)).toContain('350 mCPU');
+    await request(t.http)
+      .put('/api/users/01a29480-0000-7000-8000-00000000dead/quota')
+      .set(adminAuth)
+      .send(quota)
+      .expect(404);
+  });
+});
+
 describe('DELETE /api/users/:id', () => {
   it('disables the account, cancels its releases, hides its apps and queues the deletion', async () => {
     const admin = await signIn((await newUser('ADMIN')).email);
