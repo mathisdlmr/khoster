@@ -17,6 +17,7 @@ Conventions : clés primaires `uuid` (v7, triables), `created_at` / `updated_at`
 | `slug` | text, unique | `^[a-z][a-z0-9]{1,19}$` ; sert dans les URLs et le nom du namespace. Pas de tiret, pour que `<app>-<user>` reste non ambigu |
 | `role` | enum `ADMIN`, `USER` | |
 | `status` | enum `ACTIVE`, `DISABLED` | |
+| `quota_max_apps`, `quota_requests_cpu_millis`, `quota_requests_memory_mi`, `quota_limits_memory_mi` | int | Quota du tenant (4, 250, 640, 1280 par défaut), écrit dans le Tenant par `create-tenant` ([ADR 0018](../adr/0018-quotas-par-utilisateur.md)) |
 | `created_at`, `updated_at` | timestamptz | |
 
 Le slug ne peut pas être modifié après création : il est présent dans les noms de namespace, les URLs, les chemins Git et les noms d'images.
@@ -71,7 +72,7 @@ Le hostname est vérifié contre une liste de noms réservés et contre les host
 | `id` | uuid | |
 | `app_id` | uuid → apps | |
 | `key` | text | `^[A-Z_][A-Z0-9_]*$`, unique par app et scope |
-| `scope` | enum `BUILD`, `RUNTIME` | `BUILD` : en clair, finit dans le bundle public. `RUNTIME` : Next.js uniquement |
+| `scope` | enum `BUILD`, `RUNTIME` | `BUILD` : en clair, finit dans le bundle public. `RUNTIME` : Next.js uniquement, réglées sur la page de l'app (`PUT`/`DELETE /api/apps/:id/variables/:key`) et appliquées au site en ligne sans relecture : le job gitops `sync-app` réécrit la CR de la release déployée |
 | `value` | text, null | Valeur des variables non secrètes |
 | `is_secret` | boolean | Si vrai, la valeur est stockée dans Infisical et `value` reste null |
 

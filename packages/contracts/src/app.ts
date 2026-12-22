@@ -3,9 +3,6 @@ import { releaseSchema, releaseStatusSchema } from './release';
 
 // User-facing messages are in French: the web forms show them as is.
 
-/** Per user, from the PRD. */
-export const MAX_APPS_PER_USER = 4;
-
 export const PLATFORM_DOMAIN = 'mdlmr.fr';
 
 /**
@@ -70,6 +67,10 @@ export const putSecretRequestSchema = z.object({
   value: z.string().min(1, 'La valeur est vide.').max(4096),
 });
 export type PutSecretRequest = z.infer<typeof putSecretRequestSchema>;
+
+/** PUT /api/apps/:id/variables/:key: a runtime variable, applied to the running site at once. */
+export const putVariableRequestSchema = z.object({ value: z.string().max(4096) });
+export type PutVariableRequest = z.infer<typeof putVariableRequestSchema>;
 
 export const createAppRequestSchema = z
   .object({
@@ -142,6 +143,8 @@ export const LOG_WINDOWS = ['15m', '1h', '6h', '24h'] as const;
 export const appLogsQuerySchema = z.object({
   since: z.enum(LOG_WINDOWS).default('1h'),
   limit: z.coerce.number().int().min(1).max(1000).default(200),
+  /** Drops the kubelet's health checks (user agent kube-probe/<version>), hidden by default. */
+  probes: z.enum(['hide', 'show']).default('hide'),
 });
 export type AppLogsQuery = z.infer<typeof appLogsQuerySchema>;
 
@@ -155,7 +158,7 @@ export type LogLine = z.infer<typeof logLineSchema>;
 /** GET /api/apps/:id/activity: CPU, memory and traffic of the site, read in Prometheus. */
 export const ACTIVITY_WINDOWS = ['1h', '6h', '24h', '7d'] as const;
 export const appActivityQuerySchema = z.object({
-  since: z.enum(ACTIVITY_WINDOWS).default('6h'),
+  since: z.enum(ACTIVITY_WINDOWS).default('24h'),
 });
 export type AppActivityQuery = z.infer<typeof appActivityQuerySchema>;
 

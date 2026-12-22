@@ -16,7 +16,7 @@ import { startPostgres } from './postgres';
 /**
  * The real app on throwaway Postgres and Redis containers. Start once per test file (beforeAll,
  * timeout 120 s). `controllers` adds test-only routes (e.g. an admin route for authz matrices).
- * Emails and gitops jobs are captured in `emails`, `tenantJobs`, `approveJobs`, `deleteAppJobs` and `deleteAccountJobs` instead of being queued; uploads
+ * Emails and gitops jobs are captured in `emails`, `tenantJobs`, `approveJobs`, `syncAppJobs`, `deleteAppJobs` and `deleteAccountJobs` instead of being queued; uploads
  * go to the in-memory `storage`.
  */
 export async function startTestApp(options: { controllers?: Type[] } = {}) {
@@ -27,6 +27,7 @@ export async function startTestApp(options: { controllers?: Type[] } = {}) {
   const emails: SendEmailJob[] = [];
   const tenantJobs: string[] = [];
   const approveJobs: string[] = [];
+  const syncAppJobs: string[] = [];
   const deleteAppJobs: string[] = [];
   const deleteAccountJobs: string[] = [];
   /** Fake Infisical: `/<user>/<app>/<KEY>` → value; `failing` makes every call throw. */
@@ -53,7 +54,9 @@ export async function startTestApp(options: { controllers?: Type[] } = {}) {
     .overrideProvider(GitopsService)
     .useValue({
       createTenant: async (userId: string) => void tenantJobs.push(userId),
+      syncTenant: async (userId: string) => void tenantJobs.push(userId),
       approveRelease: async (releaseId: string) => void approveJobs.push(releaseId),
+      syncApp: async (appId: string) => void syncAppJobs.push(appId),
       deleteApp: async (appId: string) => void deleteAppJobs.push(appId),
       deleteAccount: async (userId: string) => void deleteAccountJobs.push(userId),
     })
@@ -84,6 +87,7 @@ export async function startTestApp(options: { controllers?: Type[] } = {}) {
     emails,
     tenantJobs,
     approveJobs,
+    syncAppJobs,
     deleteAppJobs,
     deleteAccountJobs,
     infisical,

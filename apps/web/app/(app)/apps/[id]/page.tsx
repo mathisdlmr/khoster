@@ -10,12 +10,14 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { AppActivityPanel } from '@/components/app-activity';
 import { AppLogs } from '@/components/app-logs';
 import { AppSecrets } from '@/components/app-secrets';
 import { AppTile, typeLabels } from '@/components/app-tile';
+import { AppVariables } from '@/components/app-variables';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { DropZone } from '@/components/drop-zone';
 import { Field } from '@/components/field';
 import { ReleaseChip } from '@/components/release-chip';
@@ -54,6 +56,13 @@ function CurrentRelease({ appId, releaseId }: { appId: string; releaseId: string
     },
     onError: (error) => toast.error(errorMessage(error)),
   });
+
+  // The verdict reaches this query first: refresh the app now, its chip would wait for its own poll.
+  const status = release.data?.status;
+  useEffect(() => {
+    if (status && !isMoving(status))
+      void queryClient.invalidateQueries({ queryKey: ['apps', appId] });
+  }, [status, appId, queryClient]);
 
   if (release.isError) return <p className="text-err">{errorMessage(release.error)}</p>;
   const r = release.data;
@@ -111,10 +120,12 @@ function History({ appId }: { appId: string }) {
     queryFn: () => apiJson<Release[]>(`/api/apps/${appId}/releases`),
     refetchInterval: (query) => poll(query.state.data?.find((r) => isMoving(r.status))?.status),
   });
+  const [target, setTarget] = useState<Release>();
   const rollback = useMutation({
     mutationFn: (release: Release) =>
       apiJson<Release>(`/api/releases/${release.id}/rollback`, { method: 'POST' }),
     onSuccess: (release) => {
+      setTarget(undefined);
       toast.success(`Release v${release.number} en route : retour à une version précédente`);
       void queryClient.invalidateQueries({ queryKey: ['apps'] });
     },
@@ -140,7 +151,7 @@ function History({ appId }: { appId: string }) {
                 size="sm"
                 variant="secondary"
                 disabled={rollback.isPending}
-                onClick={() => rollback.mutate(release)}
+                onClick={() => setTarget(release)}
                 aria-label={`Revenir à cette version (v${release.number})`}
               >
                 <ArrowCounterClockwiseIcon weight="fill" aria-hidden /> Revenir à cette version
@@ -150,6 +161,17 @@ function History({ appId }: { appId: string }) {
           </li>
         ))}
       </ul>
+      <ConfirmDialog
+        open={target !== undefined}
+        title={`Revenir à la v${target?.number ?? ''} ?`}
+        confirmLabel="Revenir à cette version"
+        busy={rollback.isPending}
+        onConfirm={() => target && rollback.mutate(target)}
+        onClose={() => setTarget(undefined)}
+      >
+        Le site repasse sur l&apos;image déjà construite de la v{target?.number}, sans nouvelle
+        relecture. La version en ligne reste dans l&apos;historique : tu pourras y revenir.
+      </ConfirmDialog>
     </Box>
   );
 }
@@ -255,10 +277,16 @@ export default function AppPage() {
           </Box>
         )}
         <div className="grid gap-3">
-          <DropZone busy={upload.isPending} onFile={(file) => upload.mutate(file)} />
+          <DropZone
+            key={upload.data?.id} // a sent zip clears the zone
+            busy={upload.isPending}
+            sendLabel={a.currentReleaseId ? 'Mettre à jour' : 'Mettre en ligne'}
+            onSend={(file) => upload.mutate(file)}
+          />
           {a.currentReleaseId && <AppActivityPanel appId={a.id} />}
           {a.currentReleaseId && <AppLogs appId={a.id} />}
           <History appId={a.id} />
+          {a.type === 'NEXTJS' && <AppVariables app={a} />}
           {a.type === 'NEXTJS' && <AppSecrets app={a} />}
           <DeleteApp app={a} />
         </div>

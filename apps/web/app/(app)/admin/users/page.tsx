@@ -9,6 +9,7 @@ import {
 import { zodResolver } from '@hookform/resolvers/zod';
 import { CheckCircleIcon, ProhibitIcon, ShieldStarIcon } from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
 import { type ReactNode, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -152,7 +153,9 @@ function Users({ me }: { me: string }) {
         return (
           <li key={user.id} className="flex flex-wrap items-center gap-3 py-2.5">
             <div className="grid min-w-48 flex-1">
-              <span className="font-semibold">{user.displayName}</span>
+              <Link href={`/admin/users/${user.id}`} className="w-fit font-semibold">
+                {user.displayName}
+              </Link>
               <span className="font-mono text-[12px] text-muted-foreground">
                 {user.slug} · {user.email}
               </span>
