@@ -44,7 +44,7 @@ Les utilisateurs sont de confiance et l'administrateur relit tout le code avant 
 | Apps | Créer, renommer, supprimer une app ; trois types : statique, React (SPA), Next.js |
 | Apps | URL automatique `<app>-<user>.mdlmr.fr` en HTTPS (wildcard existant) |
 | Apps | Variables d'environnement : de build (publiques, intégrées au bundle) et runtime (secrets possibles, Next.js uniquement) |
-| Apps | Ressources fixes : 256 Mo de mémoire par app, 4 apps maximum par utilisateur |
+| Apps | Ressources fixes : 256 Mo de mémoire par app, 4 apps maximum par utilisateur par défaut, quota réglable par l'admin (ADR 0018) |
 | Releases | Upload d'un zip, validation, build GitHub Actions, suivi du statut en temps réel |
 | Releases | File d'approbation pour l'admin : lien vers la PR, logs CI, digest de l'image, approuver ou refuser avec commentaire |
 | Releases | Historique des versions et rollback vers une version déjà approuvée |
