@@ -16,6 +16,7 @@ import { AppActivityPanel } from '@/components/app-activity';
 import { AppLogs } from '@/components/app-logs';
 import { AppSecrets } from '@/components/app-secrets';
 import { AppTile, typeLabels } from '@/components/app-tile';
+import { AppVariables } from '@/components/app-variables';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { DropZone } from '@/components/drop-zone';
 import { Field } from '@/components/field';
@@ -278,6 +279,7 @@ export default function AppPage() {
           {a.currentReleaseId && <AppActivityPanel appId={a.id} />}
           {a.currentReleaseId && <AppLogs appId={a.id} />}
           <History appId={a.id} />
+          {a.type === 'NEXTJS' && <AppVariables app={a} />}
           {a.type === 'NEXTJS' && <AppSecrets app={a} />}
           <DeleteApp app={a} />
         </div>
