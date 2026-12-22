@@ -13,7 +13,7 @@ metadata:
   name: alice
 spec:
   displayName: Alice
-  quota:                  # 4 apps + 1 pod de marge pour les rolling updates
+  quota:                  # écrit par l'API depuis le quota de l'utilisateur (ADR 0018) ; défauts : 4 apps + 1 pod de marge
     requestsCpu: 250m
     requestsMemory: 640Mi
     limitsMemory: 1280Mi
