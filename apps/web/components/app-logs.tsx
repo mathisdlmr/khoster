@@ -19,15 +19,26 @@ const windowLabels: Record<(typeof LOG_WINDOWS)[number], string> = {
 /** The site's last lines, newest first. Refreshed on demand: no streaming. */
 export function AppLogs({ appId }: { appId: string }) {
   const [since, setSince] = useState<(typeof LOG_WINDOWS)[number]>('1h');
+  const [hideProbes, setHideProbes] = useState(true);
+  const probes = hideProbes ? 'hide' : 'show';
   const logs = useQuery({
-    queryKey: ['apps', appId, 'logs', since],
-    queryFn: () => apiJson<LogLine[]>(`/api/apps/${appId}/logs?since=${since}`),
+    queryKey: ['apps', appId, 'logs', since, probes],
+    queryFn: () => apiJson<LogLine[]>(`/api/apps/${appId}/logs?since=${since}&probes=${probes}`),
     retry: false,
   });
   return (
     <section className="grid content-start gap-3 rounded-xl border bg-card p-4">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="flex-1">Logs</h2>
+        <label className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+          <input
+            type="checkbox"
+            checked={hideProbes}
+            onChange={(event) => setHideProbes(event.target.checked)}
+            className="accent-primary"
+          />
+          Masquer les sondes kube-probe
+        </label>
         <label className="sr-only" htmlFor="logs-since">
           Période
         </label>

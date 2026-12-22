@@ -44,6 +44,19 @@ describe('ActivityService', () => {
     expect(searchParams.get('query')).toContain('[1440s]');
   });
 
+  it('gives one daily average per point over 7 days', async () => {
+    const urls: URL[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      urls.push(new URL(url));
+      return new Response(JSON.stringify({ data: { result: [] } }));
+    });
+    await new ActivityService(config).read('paule', 'blog', { since: '7d' });
+    for (const { searchParams } of urls) {
+      expect(searchParams.get('step')).toBe('86400');
+      expect(searchParams.get('query')).toMatch(/\[86400s:?\]/);
+    }
+  });
+
   it('answers 503 when Prometheus is off or fails', async () => {
     await expect(new ActivityService({} as Config).read('p', 'b', { since: '1h' })).rejects.toThrow(
       ServiceUnavailableException,

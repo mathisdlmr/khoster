@@ -142,6 +142,8 @@ export const LOG_WINDOWS = ['15m', '1h', '6h', '24h'] as const;
 export const appLogsQuerySchema = z.object({
   since: z.enum(LOG_WINDOWS).default('1h'),
   limit: z.coerce.number().int().min(1).max(1000).default(200),
+  /** Drops the kubelet's health checks (user agent kube-probe/<version>), hidden by default. */
+  probes: z.enum(['hide', 'show']).default('hide'),
 });
 export type AppLogsQuery = z.infer<typeof appLogsQuerySchema>;
 
@@ -155,7 +157,7 @@ export type LogLine = z.infer<typeof logLineSchema>;
 /** GET /api/apps/:id/activity: CPU, memory and traffic of the site, read in Prometheus. */
 export const ACTIVITY_WINDOWS = ['1h', '6h', '24h', '7d'] as const;
 export const appActivityQuerySchema = z.object({
-  since: z.enum(ACTIVITY_WINDOWS).default('6h'),
+  since: z.enum(ACTIVITY_WINDOWS).default('24h'),
 });
 export type AppActivityQuery = z.infer<typeof appActivityQuerySchema>;
 
