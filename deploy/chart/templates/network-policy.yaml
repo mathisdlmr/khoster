@@ -11,9 +11,17 @@ spec:
         - host
         - remote-node
         - kube-apiserver
-    - fromEndpoints: # metrics scraping
+    - fromEndpoints: # metrics scraping, metrics ports only: Redis has no password
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: monitoring
+      toPorts:
+        - ports:
+            - port: "9464" # api, worker
+              protocol: TCP
+            - port: "8080" # operator
+              protocol: TCP
+            - port: "9187" # CloudNativePG
+              protocol: TCP
     - fromEndpoints: # same namespace
         - {}
 ---

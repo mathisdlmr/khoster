@@ -6,6 +6,8 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startTestApp } from '../../test/app';
 import { makeZip } from '../../test/zip';
+import type { Redis } from 'ioredis';
+import { REDIS } from '../redis';
 import { RELEASES_QUEUE } from './releases.queue';
 
 let t: Awaited<ReturnType<typeof startTestApp>>;
@@ -80,6 +82,14 @@ describe('authorization', () => {
 });
 
 describe('upload', () => {
+  it('refuses a user past 20 uploads in the hour, before reading the zip', async () => {
+    const { user, auth } = await newUser();
+    const appId = await newApp(auth);
+    await t.app.get<Redis>(REDIS).set(`ratelimit:upload:user:${user.id}`, 20);
+    await upload(appId, auth).expect(429);
+    expect(await t.prisma.release.count({ where: { appId } })).toBe(0);
+  });
+
   it('stores the zip, records the release UPLOADED and queues process-upload', async () => {
     const { user, auth } = await newUser();
     const appId = await newApp(auth);

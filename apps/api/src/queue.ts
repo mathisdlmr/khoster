@@ -1,7 +1,25 @@
 import { BullModule, OnWorkerEvent, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import type { Job } from 'bullmq';
+import { BullMQOtel } from 'bullmq-otel';
 import { CONFIG, type Config } from './config';
+import { jobDuration, jobFailures, jobsCompleted } from './metrics';
+
+/** Metric labels of a job: the email template too, an email failing is worth knowing which. */
+export function jobMetricLabels(job: Job) {
+  const template = (job.data as { template?: unknown } | undefined)?.template;
+  return {
+    queue: job.queueName,
+    job: job.name,
+    template: typeof template === 'string' ? template : '',
+  };
+}
+
+function observeDuration(job: Job) {
+  if (job.processedOn && job.finishedOn) {
+    jobDuration.observe(jobMetricLabels(job), (job.finishedOn - job.processedOn) / 1000);
+  }
+}
 
 /** ioredis options from a redis:// or rediss:// URL (ioredis itself only takes options). */
 export function redisConnection(url: string) {
@@ -18,7 +36,11 @@ export function redisConnection(url: string) {
 
 export const queueModule = BullModule.forRootAsync({
   inject: [CONFIG],
-  useFactory: (config: Config) => ({ connection: redisConnection(config.REDIS_URL) }),
+  useFactory: (config: Config) => ({
+    connection: redisConnection(config.REDIS_URL),
+    // Carries the trace context in each job: a trace runs from the API request to the worker.
+    telemetry: new BullMQOtel({ tracerName: 'khoster' }),
+  }),
 });
 
 /**
@@ -46,11 +68,20 @@ export abstract class LoggedWorkerHost extends WorkerHost {
       err,
     };
     const label = `${job.queueName}/${job.name} (job ${job.id})`;
-    if (job.attemptsMade >= attempts) {
+    const final = job.attemptsMade >= attempts;
+    jobFailures.inc({ ...jobMetricLabels(job), final: String(final) });
+    observeDuration(job);
+    if (final) {
       this.logger.error(fields, `Job ${label} failed after ${attempts} attempts, giving up`);
     } else {
       this.logger.warn(fields, `Job ${label} failed, attempt ${job.attemptsMade}/${attempts}`);
     }
+  }
+
+  @OnWorkerEvent('completed')
+  onCompleted(job: Job) {
+    jobsCompleted.inc(jobMetricLabels(job));
+    observeDuration(job);
   }
 
   /** The worker lost a job's lock (crash, blocked event loop): BullMQ hands it to another run. */

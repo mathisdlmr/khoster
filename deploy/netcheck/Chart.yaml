@@ -1,0 +1,5 @@
+apiVersion: v2
+name: khoster-netcheck
+description: Daily network isolation check between two Khoster tenants (docs/specs/02-operator.md)
+type: application
+version: 0.1.0

@@ -47,8 +47,12 @@ const envSchema = z.object({
   ARGOCD_URL: z.preprocess((v) => (v === '' ? undefined : v), z.url().optional()),
   /** Token of the khoster-worker role of the khoster-tenants project (get only). */
   ARGOCD_TOKEN: z.string().optional(),
+  /** OTLP over HTTP (Alloy, port 4318). Empty: no traces. Read by tracing.ts before Nest. */
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.preprocess((v) => (v === '' ? undefined : v), z.url().optional()),
   /** Loki of the homelab (site logs). Empty: logs are unavailable (dev, tests). */
   LOKI_URL: z.preprocess((v) => (v === '' ? undefined : v), z.url().optional()),
+  /** Prometheus of the homelab (activity of the sites). Empty: activity is unavailable. */
+  PROMETHEUS_URL: z.preprocess((v) => (v === '' ? undefined : v), z.url().optional()),
   /** Secret variables of the apps (ADR 0016). Empty: secrets are unavailable (dev, tests). */
   INFISICAL_URL: z.preprocess((v) => (v === '' ? undefined : v), z.url().optional()),
   /** Identity of the API on the khoster-tenants project (write). */

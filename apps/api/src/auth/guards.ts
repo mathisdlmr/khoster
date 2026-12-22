@@ -10,6 +10,7 @@ import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
 import { type AuthUser, IS_PUBLIC, ROLES } from './decorators';
+import { PrismaService } from '../prisma/prisma.service';
 
 interface AccessTokenPayload {
   sub: string;
@@ -25,6 +26,7 @@ export class JwtAuthGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly jwt: JwtService,
+    private readonly prisma: PrismaService,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -37,13 +39,24 @@ export class JwtAuthGuard implements CanActivate {
     try {
       const payload = await this.jwt.verifyAsync<AccessTokenPayload>(token);
       req.user = { id: payload.sub, role: payload.role, slug: payload.slug };
-      return true;
     } catch {
       throw new UnauthorizedException({
         code: 'TOKEN_EXPIRED',
         message: 'Access token invalid or expired',
       });
     }
+    // A disabled or deleted account keeps its access token up to 15 min: reads are harmless, a
+    // write (new app, secret, upload) would outlive the deletion. One indexed read per write.
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      const user = await this.prisma.user.findUnique({
+        where: { id: req.user.id },
+        select: { status: true },
+      });
+      if (user?.status !== 'ACTIVE') {
+        throw new UnauthorizedException({ code: 'ACCOUNT_DISABLED', message: 'Account disabled' });
+      }
+    }
+    return true;
   }
 }
 

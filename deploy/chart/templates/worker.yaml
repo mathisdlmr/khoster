@@ -31,6 +31,8 @@ spec:
             {{- include "khoster.backendEnv" . | nindent 12 }}
             - name: METRICS_PORT
               value: "9464"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT # traces, OTLP over HTTP (needs the monitoring ingress rule of the homelab)
+              value: {{ .Values.tracing.otlpEndpoint | quote }}
             - name: SMTP_USER
               valueFrom:
                 secretKeyRef:

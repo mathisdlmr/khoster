@@ -2,6 +2,7 @@ import { createAppAuth } from '@octokit/auth-app';
 import { Octokit } from '@octokit/rest';
 import { Global, Inject, Injectable, Logger, Module } from '@nestjs/common';
 import { CONFIG, type Config } from '../config';
+import { githubErrors, githubRateLimit } from '../metrics';
 
 export interface Repo {
   owner: string;
@@ -63,7 +64,12 @@ export class GitHubService {
     // The installation token allows 5000 requests per hour: keep an eye on what is left.
     octokit.hook.after('request', (response) => {
       const remaining = Number(response.headers['x-ratelimit-remaining']);
+      if (Number.isFinite(remaining)) githubRateLimit.set(remaining);
       if (remaining < 500) this.logger.warn({ remaining }, 'GitHub rate limit running low');
+    });
+    octokit.hook.error('request', (error) => {
+      githubErrors.inc({ status: String((error as { status?: number }).status ?? 0) });
+      throw error;
     });
     return octokit;
   }

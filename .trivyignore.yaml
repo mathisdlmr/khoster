@@ -1,0 +1,9 @@
+# Accepted Trivy findings, each with its reason. Paths are relative to the scanned directory.
+misconfigurations:
+  - id: KSV-0056
+    paths:
+      - chart/templates/operator-clusterrole.yaml
+    statement: >-
+      The operator exists to create the Services, Ingresses and CiliumNetworkPolicies of the
+      tenants (docs/specs/02-operator.md, RBAC). It only changes objects carrying its managed-by
+      label (internal/controller/ensure.go) and never reads Secrets.

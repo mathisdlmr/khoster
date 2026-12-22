@@ -10,6 +10,18 @@ const config: NextConfig = {
   turbopack: { rules: { '*.css': { loaders: ['@tailwindcss/turbopack'] } } },
   // Dev and e2e only: in production the Ingress routes /api to the api Service (same origin, no
   // CORS), so the production image is built without API_URL. The e2e test sets it on a `next build`.
+  // Tenant sites are same-site with the dashboard: framed, it would carry the session (clickjacking).
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     const api =
       process.env.API_URL ??

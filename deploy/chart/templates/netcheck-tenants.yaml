@@ -1,0 +1,17 @@
+{{- /* The two tenants of the network isolation check: the operator builds their namespaces and
+       tenant-isolation policies like any other. Their workloads come from deploy/netcheck, a
+       separate Application: they cannot be applied before the operator has made the namespaces.
+       Both slugs are reserved (RESERVED_SLUGS): no account can take them. */}}
+{{- if .Values.networkCheck.enabled }}
+{{- range list "netchecka" "netcheckb" }}
+---
+apiVersion: khoster.mdlmr.fr/v1alpha1
+kind: Tenant
+metadata:
+  name: {{ . }}
+  labels:
+    {{- include "khoster.labels" (dict "name" "khoster-netcheck" "version" $.Chart.Version) | nindent 4 }}
+spec:
+  displayName: Network isolation check
+{{- end }}
+{{- end }}

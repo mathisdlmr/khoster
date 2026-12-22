@@ -11,12 +11,14 @@ import { PrismaService } from '../prisma/prisma.service';
 import { LoggedWorkerHost } from '../queue';
 import { StorageService } from '../storage/storage.service';
 import { checkProject } from './project-check';
-import { closeRelease, pushRelease } from './push-release';
+import { binaryFileCount, closeRelease, MAX_BINARY_FILES, pushRelease } from './push-release';
 import { ReleaseNotifier } from '../notifications/release-notifier';
 import { ReleaseReconciler } from './reconcile';
 import { RELEASES_QUEUE, type RecordBuildJob, type ReleaseJob } from './releases.queue';
 import { transition, TransitionConflict } from './transitions';
 import { extractZip, InvalidUpload, readZipEntry } from './unzip';
+import { Redis } from 'ioredis';
+import { REDIS } from '../redis';
 
 const CANCELLED_COMMENT = 'Release annulée dans Khoster.';
 const PLATFORM_ERROR =
@@ -42,8 +44,30 @@ export class ReleasesProcessor extends LoggedWorkerHost {
     @Inject(CONFIG) private readonly config: Config,
     private readonly reconciler: ReleaseReconciler,
     private readonly notifier: ReleaseNotifier,
+    @Inject(REDIS) private readonly redis: Redis,
   ) {
     super();
+  }
+
+  /**
+   * GitHub allows about 500 content creations an hour for the whole platform: one user's binaries
+   * (one createBlob each) stay under MAX_BINARY_FILES an hour, whatever the number of uploads.
+   * ponytail: a retried push counts its blobs again; reuse the blobs already in the repo if that bites.
+   */
+  private async spendBlobBudget(userId: string, blobs: number): Promise<void> {
+    if (blobs === 0) return;
+    const key = `ratelimit:blobs:user:${userId}`;
+    const [[, spent]] = (await this.redis
+      .multi()
+      .incrby(key, blobs)
+      .expire(key, 3600, 'NX')
+      .exec()) as [[Error | null, number]];
+    if (spent > MAX_BINARY_FILES) {
+      await this.redis.decrby(key, blobs); // a refused release spends nothing
+      throw new InvalidUpload(
+        `Trop de fichiers binaires envoyés cette heure-ci (${MAX_BINARY_FILES} au plus) : réessaie dans une heure.`,
+      );
+    }
   }
 
   async process(job: Job): Promise<void> {
@@ -103,6 +127,13 @@ export class ReleasesProcessor extends LoggedWorkerHost {
       try {
         extracted = await extractZip(zip, src, app.type);
         await checkProject(src, extracted.files, app.type);
+        const binaries = await binaryFileCount(src, extracted.files);
+        if (binaries > MAX_BINARY_FILES) {
+          throw new InvalidUpload(
+            `Le site contient plus de ${MAX_BINARY_FILES} fichiers binaires (images, polices...) : réduis-en le nombre ou regroupe-les.`,
+          );
+        }
+        await this.spendBlobBudget(app.owner.id, binaries);
       } catch (err) {
         if (!(err instanceof InvalidUpload)) throw err;
         this.logger.log({ releaseId, reason: err.message }, `Release ${releaseId} is invalid`);
