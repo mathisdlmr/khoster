@@ -1,6 +1,6 @@
 'use client';
 
-import type { App } from '@khoster/contracts';
+import type { App, QuotaUsage } from '@khoster/contracts';
 import {
   CheckCircleIcon,
   CubeIcon,
@@ -12,6 +12,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { AppCard } from '@/components/app-card';
+import { QuotaUsagePanel } from '@/components/quota-usage';
 import { Chip } from '@/components/chip';
 import { buttonVariants } from '@/components/ui/button';
 import { apiJson } from '@/lib/api';
@@ -63,6 +64,10 @@ function Summary({ apps }: { apps: App[] }) {
 
 export default function HomePage() {
   const { data: user } = useSession();
+  const quota = useQuery({
+    queryKey: ['quota'],
+    queryFn: () => apiJson<QuotaUsage>('/api/quota'),
+  });
   const apps = useQuery({
     queryKey: ['apps'],
     queryFn: () => apiJson<App[]>('/api/apps'),
@@ -99,6 +104,15 @@ export default function HomePage() {
             <AppCard key={app.id} app={app} />
           ))}
         </div>
+      </section>
+      <section className="mt-9">
+        <h2 className="mb-3">Mes quotas</h2>
+        {quota.isError && <p className="text-err">{errorMessage(quota.error)}</p>}
+        {quota.data && (
+          <div className="rounded-xl border bg-card p-4">
+            <QuotaUsagePanel usage={quota.data} />
+          </div>
+        )}
       </section>
     </>
   );
