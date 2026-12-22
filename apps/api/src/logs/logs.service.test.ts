@@ -10,6 +10,10 @@ const podMatcher = (app: string) =>
   new RegExp(`^${/pod=~"([^"]+)"/.exec(logQuery('t', app))![1]}$`);
 
 describe('logQuery', () => {
+  it('drops the kubelet probes on demand', () => {
+    expect(logQuery('paule', 'blog', 'hide')).toBe(`${logQuery('paule', 'blog')} != "kube-probe/"`);
+  });
+
   it('pins the tenant namespace and the container', () => {
     expect(logQuery('paule', 'blog')).toBe(
       '{namespace="tenant-paule", container="app", pod=~"blog-[a-z0-9]+-[a-z0-9]+"}',
@@ -46,7 +50,11 @@ describe('LogsService', () => {
       },
       { stream: { pod: 'blog-a2-b2' }, values: [['1766311300000000000', 'third']] },
     ]);
-    const lines = await new LogsService(loki).read('paule', 'blog', { since: '1h', limit: 2 });
+    const lines = await new LogsService(loki).read('paule', 'blog', {
+      since: '1h',
+      limit: 2,
+      probes: 'show',
+    });
     expect(lines).toEqual([
       { at: '2025-12-21T10:01:40.000Z', pod: 'blog-a2-b2', line: 'third' },
       { at: '2025-12-21T10:00:00.000Z', pod: 'blog-a1-b1', line: 'second' },
@@ -59,17 +67,25 @@ describe('LogsService', () => {
 
   it('cuts very long lines', async () => {
     answer([{ stream: { pod: 'p' }, values: [['1', 'x'.repeat(5000)]] }]);
-    const [line] = await new LogsService(loki).read('paule', 'blog', { since: '15m', limit: 10 });
+    const [line] = await new LogsService(loki).read('paule', 'blog', {
+      since: '15m',
+      limit: 10,
+      probes: 'show',
+    });
     expect(line!.line).toHaveLength(4097);
   });
 
   it('answers 503 when Loki is off or failing', async () => {
     await expect(
-      new LogsService({} as Config).read('paule', 'blog', { since: '1h', limit: 1 }),
+      new LogsService({} as Config).read('paule', 'blog', {
+        since: '1h',
+        limit: 1,
+        probes: 'show',
+      }),
     ).rejects.toBeInstanceOf(ServiceUnavailableException);
     vi.stubGlobal('fetch', async () => new Response('', { status: 500 }));
     await expect(
-      new LogsService(loki).read('paule', 'blog', { since: '1h', limit: 1 }),
+      new LogsService(loki).read('paule', 'blog', { since: '1h', limit: 1, probes: 'show' }),
     ).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 });
