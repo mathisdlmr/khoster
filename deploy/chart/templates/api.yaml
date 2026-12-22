@@ -51,6 +51,8 @@ spec:
               value: "3001"
             - name: METRICS_PORT
               value: "9464"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT # traces, OTLP over HTTP (needs the monitoring ingress rule of the homelab)
+              value: {{ .Values.tracing.otlpEndpoint | quote }}
             - name: GITHUB_WEBHOOK_SECRET
               valueFrom:
                 secretKeyRef:
@@ -58,6 +60,8 @@ spec:
                   key: GITHUB_WEBHOOK_SECRET
             - name: LOKI_URL # site logs (needs the monitoring ingress rule of the homelab)
               value: {{ .Values.loki.url | quote }}
+            - name: PROMETHEUS_URL # site activity (needs the monitoring ingress rule of the homelab)
+              value: {{ .Values.prometheus.url | quote }}
             # Secret variables of the apps (ADR 0016): the API writes them in Infisical.
             - name: INFISICAL_URL
               value: {{ .Values.infisical.url | quote }}

@@ -5,8 +5,8 @@ on:
   push:
     branches: [main]
 
+# Read only by default; a job that needs more says so.
 permissions:
-  pull-requests: write
   contents: read
 
 jobs:
@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -33,8 +33,8 @@ jobs:
       DATABASE_URL: postgresql://khoster:khoster@localhost:5432/khoster
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -75,6 +75,17 @@ jobs:
         run: |
           helm lint . --set operator.image.tag=ci --set api.image.tag=ci --set web.image.tag=ci
           helm template khoster . --namespace khoster --set operator.image.tag=ci --set api.image.tag=ci --set web.image.tag=ci > /dev/null
+      - name: Lint the network isolation check chart
+        working-directory: deploy/netcheck
+        run: helm lint . && helm template netcheck . > /dev/null
+      - name: Scan the charts (Trivy config, accepted findings in .trivyignore.yaml)
+        working-directory: .
+        run: >-
+          docker run --rm -v "$PWD:/repo:ro" -w /repo aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+          config --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore.yaml deploy
+      - name: Test the alert rules
+        working-directory: deploy/chart/rules
+        run: docker run --rm -v "$PWD:/rules:ro" -w /rules --entrypoint promtool prom/prometheus:v3.5.0@sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996 test rules khoster.rules.test.yaml
 
   operator-image:
     name: Operator image
@@ -89,6 +100,11 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - name: Build
         run: docker build -t "$IMAGE:sha-${GITHUB_SHA::7}" apps/operator
+      - name: Scan (Trivy, fixable HIGH and CRITICAL fail the build)
+        run: >-
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+          image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --scanners vuln --no-progress
+          "$IMAGE:sha-${GITHUB_SHA::7}"
       - name: Push (main only)
         if: github.event_name == 'push'
         run: |
@@ -112,6 +128,11 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - name: Build
         run: docker build -f "apps/${{ matrix.app }}/Dockerfile" -t "$IMAGE:sha-${GITHUB_SHA::7}" .
+      - name: Scan (Trivy, fixable HIGH and CRITICAL fail the build)
+        run: >-
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+          image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --scanners vuln --no-progress
+          "$IMAGE:sha-${GITHUB_SHA::7}"
       - name: Smoke test (read-only filesystem, no capabilities)
         if: matrix.app == 'api'
         run: docker run --rm --read-only --cap-drop ALL --user 1000:1000 --tmpfs /tmp "$IMAGE:sha-${GITHUB_SHA::7}" node -e "require('./dist/app.module'); require('./dist/worker.module'); require('@node-rs/argon2')"
@@ -132,10 +153,13 @@ jobs:
   gitleaks:
     name: Verify secrets leaks (gitleaks)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write # gitleaks comments on the PR
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v3
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

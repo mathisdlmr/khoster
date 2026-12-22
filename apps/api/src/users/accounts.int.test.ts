@@ -74,6 +74,27 @@ describe('active sessions', () => {
   });
 });
 
+describe('a disabled account', () => {
+  it('keeps reading with its access token but can no longer write', async () => {
+    const user = await newUser();
+    const { auth } = await signIn(user.email);
+    await t.prisma.user.update({ where: { id: user.id }, data: { status: 'DISABLED' } });
+    await request(t.http).get('/api/apps').set(auth).expect(200);
+    const res = await request(t.http)
+      .post('/api/apps')
+      .set(auth)
+      .send({ name: 'Site', slug: 'site', type: 'STATIC' })
+      .expect(401);
+    expect(res.body.error.code).toBe('ACCOUNT_DISABLED');
+  });
+
+  it('cannot be framed by a tenant site', async () => {
+    const res = await request(t.http).get('/api/health').expect(200);
+    expect(res.headers['x-frame-options']).toBe('DENY');
+    expect(res.headers['content-security-policy']).toBe("frame-ancestors 'none'");
+  });
+});
+
 describe('DELETE /api/users/:id', () => {
   it('disables the account, cancels its releases, hides its apps and queues the deletion', async () => {
     const admin = await signIn((await newUser('ADMIN')).email);

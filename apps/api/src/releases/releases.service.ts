@@ -32,6 +32,9 @@ import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { RELEASES_QUEUE, type ReleaseJob, releaseJobOptions } from './releases.queue';
 import { transition } from './transitions';
+import { RateLimiter } from '../auth/rate-limiter';
+
+const UPLOADS_PER_HOUR = 20;
 
 type ReleaseRow = Prisma.ReleaseGetPayload<object>;
 
@@ -85,6 +88,7 @@ export class ReleasesService {
     private readonly gitops: GitopsService,
     private readonly notifier: ReleaseNotifier,
     @InjectQueue(RELEASES_QUEUE) private readonly queue: Queue,
+    private readonly limiter: RateLimiter,
   ) {
     queue.on('error', (err) => this.logger.error({ err }, 'Releases queue error'));
   }
@@ -145,6 +149,8 @@ export class ReleasesService {
    */
   async upload(appId: string, user: AuthUser, req: Request): Promise<Release> {
     const app = await this.apps.findOwned(appId, user);
+    // Each upload costs GitHub requests shared by the whole platform (5000 an hour).
+    await this.limiter.consume([`upload:user:${user.id}`], UPLOADS_PER_HOUR, 3600);
     if (Number(req.headers['content-length']) > UPLOAD_LIMITS.zipBytes + 1024 * 1024)
       throw tooLarge();
     const open = await this.prisma.release.findFirst({

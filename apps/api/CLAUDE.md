@@ -20,6 +20,7 @@ docker build -f apps/api/Dockerfile -t khoster-api:dev .   # image (depuis la ra
 ```
 src/
   main.ts            point d'entrée API
+  tracing.ts         OpenTelemetry, importé en premier par main.ts et worker.ts (coupé si OTEL_EXPORTER_OTLP_ENDPOINT est vide)
   app.setup.ts       préfixe /api et trust proxy, partagés par main.ts et les tests
   cli.ts             commandes d'admin (create-admin)
   worker.ts          point d'entrée worker
@@ -36,10 +37,12 @@ src/
   audit/             AuditService.log() (module global), GET /api/audit (admin, pagination par curseur sur l'id)
   apps/              apps : CRUD, propriétaire ou admin, limite de 4, hostname vérifié contre le cluster
   argocd/            ArgoCdService : refresh d'une Application de tenant (worker), coupé si ARGOCD_URL est vide
+  activity/          ActivityService : activité d'un site (CPU, mémoire, requêtes, 5xx) lue dans Prometheus, requêtes construites par l'API seule (`activityQueries`), coupé si PROMETHEUS_URL est vide
   logs/              LogsService : logs d'un site lus dans Loki, requête construite par l'API seule (`logQuery`), coupé si LOKI_URL est vide
   infisical/         InfisicalService : secrets des apps dans le projet `khoster-tenants` (ADR 0016), api seulement, coupé si INFISICAL_URL est vide
   cluster/           ClusterService : lecture seule de l'API Kubernetes (ServiceAccount du pod : Ingresses, CR `App`), coupée par CLUSTER_CHECKS=false
-  queue.ts           connexion BullMQ (REDIS_URL), LoggedWorkerHost
+  queue.ts           connexion BullMQ (REDIS_URL), LoggedWorkerHost (logs et métriques de chaque job)
+  metrics.ts         registre prom-client unique et toutes les métriques `khoster_*` (spec 06) ; metrics.collector.ts les remplit au scrape, worker seul
   github/            GitHubService : seul client GitHub (App khoster, token d'installation), timeout de 30 s par appel
   gitops/            file `gitops` (concurrence 1) : tous les commits dans khoster-gitops ; jobs create-tenant, approve-release (merge, tag, CR `App`), delete-app et delete-account (fichiers du tenant, audit anonymisé, ligne de l'utilisateur ; lancé 5 min après la requête)
   storage/           StorageService : zips déposés dans Garage (S3), seul client S3
@@ -113,6 +116,9 @@ Une image pour tout, seule la commande change : `node dist/main.js` (api), `node
 - Tester une modification de l'image comme en prod : `docker run --network host --read-only --cap-drop ALL --user 1000:1000 --tmpfs /tmp --env-file .env.example khoster-api:dev`.
 
 ## Pièges
+
+- Nest 12 et son Express sont des modules ES : les hooks `require` d'OpenTelemetry ne les voient pas, d'où l'absence des instrumentations Express et Nest (le span HTTP prend le motif de route dans `applyCustomAttributesOnSpan`). Une nouvelle instrumentation ne vaut que pour un paquet CommonJS (pg, ioredis, pino) ou un module de Node (http, fetch).
+- Les spans Redis n'enregistrent que la commande : les clés du rate limiting contiennent emails et IP.
 
 - Vitest passe par `unplugin-swc` (`vitest.config.ts`) : esbuild n'émet pas les métadonnées de décorateurs, sans quoi l'injection de dépendances Nest reçoit `undefined`.
 - `@khoster/contracts` est consommé compilé (`dist/`). Après un changement de schéma : `pnpm --filter @khoster/contracts build`, puis relancer `pnpm dev`.

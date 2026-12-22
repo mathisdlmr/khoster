@@ -24,6 +24,8 @@ RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
     pnpm --filter api deploy --prod --legacy /out
 
 FROM ${NODE_IMAGE}
+# npm is never run in the image, and its bundled dependencies carry CVEs (Trivy).
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 WORKDIR /app
 ENV NODE_ENV=production \
     PRISMA_SCHEMA_ENGINE_BINARY=/app/engines/schema-engine

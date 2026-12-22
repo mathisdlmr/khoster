@@ -95,6 +95,14 @@ argocd:
 loki:
   url: http://loki.monitoring.svc:3100
 
+# Activity of the sites (CPU, memory, Traefik traffic), read by the API. Empty: no activity panel.
+prometheus:
+  url: http://kube-prometheus-stack-prometheus.monitoring.svc:9090
+
+# Traces of the api and the worker, sent to Alloy then Tempo. Empty: no traces.
+tracing:
+  otlpEndpoint: http://alloy.monitoring.svc:4318
+
 # Secret variables of the apps, in the khoster-tenants project (ADR 0016).
 infisical:
   url: https://eu.infisical.com
@@ -130,4 +138,13 @@ adminTools:
         memory: 512Mi
 
 serviceMonitor:
+  enabled: true # ServiceMonitors and the PrometheusRule of the alerts (prometheus-operator CRDs)
+
+# Tenants netchecka and netcheckb of the network isolation check (workloads: deploy/netcheck).
+# Needs the Tenant kind in the khoster AppProject of the homelab.
+networkCheck:
+  enabled: false
+
+# ConfigMaps of the Grafana dashboards, picked up by the Grafana sidecar.
+grafanaDashboards:
   enabled: true

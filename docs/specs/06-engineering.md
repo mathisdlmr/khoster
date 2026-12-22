@@ -61,22 +61,27 @@ Règle : toute logique non triviale (transition, validation, autorisation) arriv
 |---|---|
 | Logs | JSON sur stdout, collectés par Alloy vers Loki |
 | Métriques | `/metrics` (prom-client pour api et worker, controller-runtime pour l'opérateur), `ServiceMonitor` dans le chart |
-| Traces | OpenTelemetry SDK, OTLP vers `alloy.monitoring.svc:4317`, Tempo. Le contexte de trace est propagé dans les données des jobs BullMQ pour relier l'API au worker |
+| Traces | OpenTelemetry (`apps/api/src/tracing.ts`), OTLP sur HTTP vers `alloy.monitoring.svc:4318`, puis Tempo. Spans HTTP (nommés par motif de route), Postgres, Redis (commande seule, sans clé : elles contiennent des emails) et `fetch` sortants. `bullmq-otel` propage le contexte dans les jobs : une trace va de la requête au worker. `traceId` dans chaque ligne de log. Nest 12 étant en ESM, les instrumentations Express et Nest ne s'appliquent pas |
 | Dashboards | JSON dans le repo homelab (`grafana-dashboards/dashboards/Khoster/`) |
-| Alertes | `PrometheusRule` dans le repo homelab, vers Slack |
+| Alertes | `PrometheusRule` et dashboards dans le chart Khoster, alertes vers Slack par l'`AlertmanagerConfig` du homelab |
 
-Métriques métier à exposer :
-- `khoster_releases_total{status}` ;
-- `khoster_release_phase_duration_seconds{phase}` (validation, build, attente de relecture, déploiement) ;
-- `khoster_queue_jobs{queue,state}` ;
-- `khoster_github_api_errors_total` ;
+Métriques métier (préfixe `khoster_`, `apps/api/src/metrics.ts`) :
+- jobs BullMQ, par file, nom de job et template d'email : `jobs_completed_total`, `job_failures_total{final}` (`final="true"` : plus aucune tentative), `job_duration_seconds` ;
+- `queue_jobs{queue,state}` et `releases{status}`, `release_oldest_seconds{status}` (temps depuis le dernier changement), lus à chaque scrape par le worker seul ;
+- `release_phase_duration_seconds{phase}` : temps passé dans un statut, observé quand la release le quitte ;
+- `http_request_duration_seconds{method,route,status}` : le motif de route (`/api/apps/:id`), jamais l'URL brute ;
+- `github_api_errors_total{status}`, `github_rate_limit_remaining` ;
 - côté opérateur, `controller_runtime_reconcile_errors_total` (fournie).
 
-Alertes v1 :
-- échec de réconciliation de l'opérateur pendant 10 min ;
-- release bloquée en `DEPLOYING` depuis plus de 15 min ;
-- jobs en échec définitif dans une file ;
-- Postgres : dernier backup réussi il y a plus de 26 h.
+Alertes (`deploy/chart/rules/khoster.rules.yaml`, testées par `promtool test rules` en CI) :
+- composant absent ou qui ne répond plus (API, worker, opérateur), Postgres indisponible ;
+- plus de 5 % de 5xx sur l'API pendant 10 min ;
+- tout job en échec définitif (file, job et template d'email dans l'alerte), file qui ne se vide plus, quota GitHub bas ;
+- release bloquée : `DEPLOYING` depuis 15 min, `APPROVED` depuis 10 min, `UPLOADED`/`VALIDATING` depuis 30 min, `BUILDING` depuis 1 h ;
+- erreurs de réconciliation de l'opérateur pendant 10 min ;
+- dernier backup Postgres réussi il y a plus de 26 h, archivage des WAL en échec.
+
+Dashboards Grafana (dossier « Khoster ») : Plateforme, Postgres, Opérateur, Sites. Générés par `deploy/chart/dashboards/generate.py` (ne jamais éditer le JSON), livrés en ConfigMaps lues par le sidecar Grafana.
 
 ## Claude Code
 

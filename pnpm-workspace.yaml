@@ -16,3 +16,7 @@ allowBuilds:
   protobufjs: false
   esbuild: false
   msgpackr-extract: false
+
+# Transitive dependencies forced past a vulnerable version (Trivy), until their parent updates.
+overrides:
+  effect@<3.22.1: ^3.22.1 # via prisma (@prisma/config)
