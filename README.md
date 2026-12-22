@@ -35,7 +35,7 @@ flowchart LR
     obs[Prometheus, Loki,<br/>Tempo, Alloy, Grafana]
     garage[(Garage S3)]
   end
-  tenant[namespace tenant-{user}<br/>Deployment, Service, Ingress,<br/>CiliumNetworkPolicy]
+  tenant["namespace tenant-{user}<br/>Deployment, Service, Ingress,<br/>CiliumNetworkPolicy"]
 
   user --> platform --> web & api
   visitor --> sites --> tenant
