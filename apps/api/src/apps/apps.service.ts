@@ -94,9 +94,14 @@ export class AppsService {
     @InjectQueue(RELEASES_QUEUE) private readonly releases: Queue,
   ) {}
 
-  async list(user: AuthUser): Promise<App[]> {
+  list(user: AuthUser): Promise<App[]> {
+    return this.listByOwner(user.id);
+  }
+
+  /** The apps of one account (its own list, or the admin's view of a user). */
+  async listByOwner(ownerId: string): Promise<App[]> {
     const apps = await this.prisma.app.findMany({
-      where: { ownerId: user.id, deletedAt: null },
+      where: { ownerId, deletedAt: null },
       include: appInclude,
       orderBy: { createdAt: 'asc' },
     });
