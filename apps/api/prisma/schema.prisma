@@ -35,6 +35,11 @@ model User {
   slug         String     @unique
   role         Role       @default(USER)
   status       UserStatus @default(ACTIVE)
+  /// Quota of the tenant (spec 02), written to the Tenant CR. Pods: maxApps + 1.
+  quotaMaxApps           Int @default(4) @map("quota_max_apps")
+  quotaRequestsCpuMillis Int @default(250) @map("quota_requests_cpu_millis")
+  quotaRequestsMemoryMi  Int @default(640) @map("quota_requests_memory_mi")
+  quotaLimitsMemoryMi    Int @default(1280) @map("quota_limits_memory_mi")
   createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz
 

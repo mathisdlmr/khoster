@@ -26,6 +26,11 @@ export class GitopsService {
     return this.addOnce('create-tenant', `create-tenant-${userId}`, { userId });
   }
 
+  /** Rewrites the tenant after a quota change. No fixed id, like syncApp. */
+  async syncTenant(userId: string): Promise<void> {
+    await this.queue.add('create-tenant', { userId } satisfies CreateTenantJob, gitopsJobOptions);
+  }
+
   /** Merge, tag and App CR of a release the admin approved (APPROVED → DEPLOYING). */
   approveRelease(releaseId: string): Promise<void> {
     return this.addOnce('approve-release', `approve-release-${releaseId}`, { releaseId });

@@ -5,10 +5,22 @@ import { FakeGitHub } from '../../test/fake-github';
 import type { PrismaService } from '../prisma/prisma.service';
 import { GitopsProcessor } from './gitops.processor';
 
-function setup(users: Record<string, { slug: string; displayName: string }>) {
+const defaults = {
+  quotaMaxApps: 4,
+  quotaRequestsCpuMillis: 250,
+  quotaRequestsMemoryMi: 640,
+  quotaLimitsMemoryMi: 1280,
+};
+
+function setup(
+  users: Record<string, { slug: string; displayName: string } & Partial<typeof defaults>>,
+) {
   const github = new FakeGitHub();
   const prisma = {
-    user: { findUnique: async ({ where }: { where: { id: string } }) => users[where.id] ?? null },
+    user: {
+      findUnique: async ({ where }: { where: { id: string } }) =>
+        users[where.id] ? { ...defaults, ...users[where.id] } : null,
+    },
   } as unknown as PrismaService;
   const processor = new GitopsProcessor(prisma, github.asService(), {
     refreshTenant: async () => {},
@@ -31,7 +43,29 @@ metadata:
     argocd.argoproj.io/sync-wave: "-1" # the namespace must exist before the Apps
 spec:
   displayName: "Alice"
+  quota:
+    requestsCpu: 250m
+    requestsMemory: 640Mi
+    limitsMemory: 1280Mi
+    pods: 5
 `,
+    );
+  });
+
+  it("writes the user's quota, with one pod of headroom over the apps", async () => {
+    const { github, run } = setup({
+      u1: {
+        slug: 'bob',
+        displayName: 'Bob',
+        quotaMaxApps: 6,
+        quotaRequestsCpuMillis: 400,
+        quotaRequestsMemoryMi: 1024,
+        quotaLimitsMemoryMi: 2048,
+      },
+    });
+    await run('u1');
+    expect(github.read(github.gitops, 'tenants/bob/tenant.yaml')).toContain(
+      '  quota:\n    requestsCpu: 400m\n    requestsMemory: 1024Mi\n    limitsMemory: 2048Mi\n    pods: 7\n',
     );
   });
 
