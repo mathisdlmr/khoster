@@ -1,16 +1,18 @@
 'use client';
 
-import type { AdminUser, App } from '@khoster/contracts';
+import type { AdminUser, App, QuotaUsage } from '@khoster/contracts';
 import { ArrowLeftIcon } from '@phosphor-icons/react';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { AppCard } from '@/components/app-card';
+import { QuotaForm } from '@/components/quota-form';
+import { QuotaUsagePanel } from '@/components/quota-usage';
 import { apiJson } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { useSession } from '@/lib/session';
 
-/** One account seen by the admin: its apps (and, later on the page, its quota). */
+/** One account seen by the admin: its apps, its quota and what it uses. */
 export default function AdminUserPage() {
   const { id } = useParams<{ id: string }>();
   const { data: me } = useSession();
@@ -23,6 +25,11 @@ export default function AdminUserPage() {
   const apps = useQuery({
     queryKey: ['users', id, 'apps'],
     queryFn: () => apiJson<App[]>(`/api/users/${id}/apps`),
+    enabled: admin,
+  });
+  const quota = useQuery({
+    queryKey: ['users', id, 'quota'],
+    queryFn: () => apiJson<QuotaUsage>(`/api/users/${id}/quota`),
     enabled: admin,
   });
   if (!admin) return <p>Cette page est réservée à l&apos;admin.</p>;
@@ -53,6 +60,20 @@ export default function AdminUserPage() {
               <AppCard key={app.id} app={app} />
             ))}
           </div>
+        )}
+      </section>
+      <section className="grid gap-3 rounded-xl border bg-card p-4">
+        <h2>Quota</h2>
+        {quota.isError && <p className="text-err">{errorMessage(quota.error)}</p>}
+        {quota.data && (
+          <>
+            <QuotaUsagePanel usage={quota.data} />
+            <QuotaForm
+              key={JSON.stringify(quota.data.quota)}
+              userId={id}
+              quota={quota.data.quota}
+            />
+          </>
         )}
       </section>
     </section>
