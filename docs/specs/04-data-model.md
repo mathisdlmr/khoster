@@ -17,6 +17,7 @@ Conventions : clés primaires `uuid` (v7, triables), `created_at` / `updated_at`
 | `slug` | text, unique | `^[a-z][a-z0-9]{1,19}$` ; sert dans les URLs et le nom du namespace. Pas de tiret, pour que `<app>-<user>` reste non ambigu |
 | `role` | enum `ADMIN`, `USER` | |
 | `status` | enum `ACTIVE`, `DISABLED` | |
+| `quota_max_apps`, `quota_requests_cpu_millis`, `quota_requests_memory_mi`, `quota_limits_memory_mi` | int | Quota du tenant (4, 250, 640, 1280 par défaut), écrit dans le Tenant par `create-tenant` ([ADR 0018](../adr/0018-quotas-par-utilisateur.md)) |
 | `created_at`, `updated_at` | timestamptz | |
 
 Le slug ne peut pas être modifié après création : il est présent dans les noms de namespace, les URLs, les chemins Git et les noms d'images.
