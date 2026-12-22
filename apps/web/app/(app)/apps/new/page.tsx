@@ -9,7 +9,6 @@ import {
   appTypeSchema,
   envKeySchema,
   outputDirSchema,
-  RESERVED_RUNTIME_KEYS,
 } from '@khoster/contracts';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowLeftIcon } from '@phosphor-icons/react';
@@ -46,9 +45,6 @@ const formSchema = z.object({
   type: appTypeSchema,
   outputDir: z.union([z.literal(''), outputDirSchema]),
   env: rows,
-  runtime: rows.refine((env) => !env.some((e) => RESERVED_RUNTIME_KEYS.includes(e.key)), {
-    message: `Noms réservés par la plateforme : ${RESERVED_RUNTIME_KEYS.join(', ')}.`,
-  }),
 });
 const record = (env: { key: string; value: string }[]) =>
   Object.fromEntries(env.map((e) => [e.key, e.value]));
@@ -72,7 +68,7 @@ export default function NewAppPage() {
   const { data: user } = useSession();
   const form = useForm<Form>({
     resolver: zodResolver(formSchema),
-    defaultValues: { name: '', slug: '', type: 'STATIC', outputDir: '', env: [], runtime: [] },
+    defaultValues: { name: '', slug: '', type: 'STATIC', outputDir: '', env: [] },
   });
   const { errors } = form.formState;
   const type = form.watch('type');
@@ -88,7 +84,6 @@ export default function NewAppPage() {
           type: values.type,
           outputDir: values.type === 'REACT' && values.outputDir ? values.outputDir : null,
           buildEnv: record(values.env),
-          runtimeEnv: values.type === 'NEXTJS' ? record(values.runtime) : {},
         },
       }),
     onSuccess: (app) => {
@@ -192,13 +187,10 @@ export default function NewAppPage() {
           hint="Lues au moment du build (par exemple VITE_API_URL). Elles finissent dans le code envoyé aux visiteurs : jamais de secret ici."
         />
         {type === 'NEXTJS' && (
-          <EnvFields
-            form={form}
-            name="runtime"
-            legend="Variables d’exécution"
-            placeholder="API_URL"
-            hint={`Lues par le serveur Next.js à chaque démarrage. Stockées en clair dans le dépôt GitOps : pas de secret pour l’instant. Noms réservés : ${RESERVED_RUNTIME_KEYS.join(', ')}.`}
-          />
+          <p className="text-[13px] text-muted-foreground">
+            Les variables d’exécution et les secrets se règlent sur la page de l’app, une fois
+            créée.
+          </p>
         )}
 
         <Button type="submit" className="w-fit" disabled={create.isPending}>
