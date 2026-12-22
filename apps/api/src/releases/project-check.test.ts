@@ -1,3 +1,6 @@
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { checkProject } from './project-check';
 
@@ -30,4 +33,29 @@ describe('checkProject: the required file is missing at the root', () => {
       /^Il manque un index\.html à la racine du zip\.$/,
     );
   });
+});
+
+describe('checkProject: Next.js routes', () => {
+  async function nextProject() {
+    const dir = await mkdtemp(join(tmpdir(), 'next-'));
+    const pkg = { scripts: { build: 'next build' }, dependencies: { next: '16.0.0' } };
+    await writeFile(join(dir, 'package.json'), JSON.stringify(pkg));
+    return dir;
+  }
+  const base = ['package.json', 'package-lock.json', 'next.config.ts'];
+
+  it('refuses a project whose app/ folder came without its files (zip without -r)', async () => {
+    await expect(checkProject(await nextProject(), base, 'NEXTJS')).rejects.toThrow(
+      /aucun fichier dans app\/ ni dans pages\/.*zip -r/,
+    );
+  });
+
+  it.each(['app/page.tsx', 'pages/index.tsx', 'src/app/page.tsx', 'src/pages/index.js'])(
+    'accepts routes in %s',
+    async (route) => {
+      await expect(checkProject(await nextProject(), [...base, route], 'NEXTJS')).resolves.toBe(
+        undefined,
+      );
+    },
+  );
 });

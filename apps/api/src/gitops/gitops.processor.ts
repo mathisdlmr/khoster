@@ -2,6 +2,7 @@ import { Processor } from '@nestjs/bullmq';
 import type { Job } from 'bullmq';
 import { ArgoCdService } from '../argocd/argocd.service';
 import { GitHubService } from '../github/github.service';
+import type { AppType } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { LoggedWorkerHost } from '../queue';
 import { mergeRelease } from '../releases/push-release';
@@ -13,8 +14,10 @@ import {
   type DeleteAccountJob,
   type DeleteAppJob,
   GITOPS_QUEUE,
+  type SyncAppJob,
 } from './gitops.queue';
 import { deleteFile, putFile } from './repo-files';
+import { userQuota } from '../users/quota';
 import { tenantManifest, tenantPath } from './tenant-manifest';
 
 // ponytail: concurrency 1 holds with a single worker replica; several replicas would need a lock.
@@ -32,6 +35,7 @@ export class GitopsProcessor extends LoggedWorkerHost {
     if (job.name === 'create-tenant') return this.createTenant(job.data as CreateTenantJob);
     if (job.name === 'approve-release') return this.approveRelease(job.data as ApproveReleaseJob);
     if (job.name === 'delete-app') return this.deleteApp(job.data as DeleteAppJob);
+    if (job.name === 'sync-app') return this.syncApp(job.data as SyncAppJob);
     if (job.name === 'delete-account') return this.deleteAccount(job.data as DeleteAccountJob);
     throw new Error(`Unknown job ${job.name}`);
   }
@@ -114,6 +118,78 @@ export class GitopsProcessor extends LoggedWorkerHost {
    * Every step can be replayed (spec 03, "Idempotence"). reconcile-releases then follows the
    * rollout to LIVE or DEPLOY_FAILED.
    */
+  /**
+   * sync-app: the runtime variables changed. Rewrites the CR of the release in place (deploying
+   * or live) with the variables as they are now; the operator rolls the Deployment. Replayable:
+   * an identical file is not committed.
+   */
+  private async syncApp({ appId }: SyncAppJob): Promise<void> {
+    const app = await this.prisma.app.findUnique({
+      where: { id: appId },
+      include: {
+        owner: { select: { slug: true } },
+        envVars: { where: { scope: 'RUNTIME' } },
+        releases: {
+          where: { status: { in: ['DEPLOYING', 'LIVE'] } },
+          orderBy: { number: 'desc' },
+          take: 1,
+        },
+      },
+    });
+    const release = app?.releases[0];
+    if (!app || app.deletedAt || !release?.imageRef || !release.imageDigest) {
+      this.logger.log({ appId }, 'sync-app: no deployed release, the next one takes the variables');
+      return;
+    }
+    const tenant = app.owner.slug;
+    const result = await this.writeAppCr(
+      tenant,
+      app,
+      { imageRef: release.imageRef, imageDigest: release.imageDigest, number: release.number },
+      `feat(apps): update the variables of ${tenant}/${app.slug}`,
+    );
+    this.logger.log({ appId, appCr: result }, `App ${tenant}/${app.slug}: variables synced`);
+  }
+
+  /** The App CR of a release, with the app's variables as they are now, then an ArgoCD refresh. */
+  private async writeAppCr(
+    tenant: string,
+    app: {
+      slug: string;
+      type: AppType;
+      hostname: string;
+      envVars: { key: string; value: string | null; isSecret: boolean }[];
+    },
+    release: { imageRef: string; imageDigest: string; number: number },
+    message: string,
+  ) {
+    const nextjs = app.type === 'NEXTJS';
+    const result = await putFile(
+      this.github.octokit,
+      this.github.gitops,
+      appPath(tenant, app.slug),
+      appManifest({
+        tenant,
+        app: app.slug,
+        type: app.type,
+        imageRef: release.imageRef,
+        imageDigest: release.imageDigest,
+        release: release.number,
+        hostname: app.hostname,
+        // A secret never goes in env: an empty env entry would shadow its envFrom value.
+        env: nextjs
+          ? Object.fromEntries(
+              app.envVars.filter((v) => !v.isSecret).map((v) => [v.key, v.value ?? '']),
+            )
+          : {},
+        secretsRef: nextjs && app.envVars.some((v) => v.isSecret),
+      }),
+      message,
+    );
+    await this.argocd.refreshTenant(tenant);
+    return result;
+  }
+
   private async approveRelease({ releaseId }: ApproveReleaseJob): Promise<void> {
     const release = await this.prisma.release.findUnique({
       where: { id: releaseId },
@@ -153,33 +229,14 @@ export class GitopsProcessor extends LoggedWorkerHost {
         title: `${tenant}/${app}: release ${release.number}`,
       });
     }
-    const nextjs = release.app.type === 'NEXTJS';
-    const result = await putFile(
-      this.github.octokit,
-      this.github.gitops,
-      appPath(tenant, app),
-      appManifest({
-        tenant,
-        app,
-        type: release.app.type,
-        imageRef,
-        imageDigest,
-        release: release.number,
-        hostname: release.app.hostname,
-        // Variables as they are at the approval: changing one takes a new release. A secret
-        // never goes in env: an empty env entry would shadow its envFrom value.
-        env: nextjs
-          ? Object.fromEntries(
-              release.app.envVars.filter((v) => !v.isSecret).map((v) => [v.key, v.value ?? '']),
-            )
-          : {},
-        secretsRef: nextjs && release.app.envVars.some((v) => v.isSecret),
-      }),
+    const result = await this.writeAppCr(
+      tenant,
+      release.app,
+      { imageRef, imageDigest, number: release.number },
       rollback
         ? `feat(apps): roll ${tenant}/${app} back with release ${release.number}`
         : `feat(apps): deploy ${tenant}/${app} release ${release.number}`,
     );
-    await this.argocd.refreshTenant(tenant);
     try {
       await this.prisma.$transaction((tx) =>
         transition(tx, releaseId, 'APPROVED', 'DEPLOYING', {
@@ -209,7 +266,7 @@ export class GitopsProcessor extends LoggedWorkerHost {
       this.github.octokit,
       this.github.gitops,
       tenantPath(user.slug),
-      tenantManifest(user.slug, user.displayName),
+      tenantManifest(user.slug, user.displayName, userQuota(user)),
       `chore(tenants): write tenant ${user.slug}`,
     );
     this.logger.log({ userId, result }, `Tenant ${user.slug}: ${result}`);

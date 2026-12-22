@@ -46,6 +46,8 @@ Chaque décision prise pendant le cadrage a son fichier dans [adr/](adr/). Une s
 | [0014](adr/0014-cookie-refresh-path.md) | Cookie de refresh `__Host-` en `Path=/` |
 | [0015](adr/0015-interfaces-admin-pgadmin-redisinsight.md) | pgAdmin et RedisInsight derrière Cloudflare Access |
 | [0016](adr/0016-projet-infisical-des-tenants.md) | Projet Infisical dédié aux secrets des tenants, `ClusterSecretStore` `infisical-tenants` |
+| [0017](adr/0017-variables-d-execution-a-chaud.md) | Variables d'exécution appliquées au site en ligne sans nouvelle release (job `sync-app`) |
+| [0018](adr/0018-quotas-par-utilisateur.md) | Quotas réglables par utilisateur, écrits dans le Tenant, consommation lue dans Prometheus |
 
 ## Capacité
 

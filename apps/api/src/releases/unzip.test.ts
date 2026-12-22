@@ -174,7 +174,11 @@ describe('checkProject', () => {
     await expect(check([pkg(base), lock], 'NEXTJS')).rejects.toThrow(/Next.js/);
     await expect(
       check(
-        [pkg({ ...base, dependencies: { next: '16' } }), { name: 'yarn.lock', data: '' }],
+        [
+          pkg({ ...base, dependencies: { next: '16' } }),
+          { name: 'yarn.lock', data: '' },
+          { name: 'app/page.tsx', data: 'export default () => null' },
+        ],
         'NEXTJS',
       ),
     ).resolves.toBeUndefined();

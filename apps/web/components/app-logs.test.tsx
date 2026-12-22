@@ -22,8 +22,10 @@ describe('AppLogs', () => {
       </QueryClientProvider>,
     );
     expect(await screen.findByText('GET / 200')).toBeTruthy();
-    expect(apiJson).toHaveBeenLastCalledWith('/api/apps/a1/logs?since=1h');
+    expect(apiJson).toHaveBeenLastCalledWith('/api/apps/a1/logs?since=1h&probes=hide');
     await userEvent.selectOptions(screen.getByLabelText('Période'), '6h');
-    expect(apiJson).toHaveBeenLastCalledWith('/api/apps/a1/logs?since=6h');
+    expect(apiJson).toHaveBeenLastCalledWith('/api/apps/a1/logs?since=6h&probes=hide');
+    await userEvent.click(screen.getByLabelText('Masquer les sondes kube-probe'));
+    expect(apiJson).toHaveBeenLastCalledWith('/api/apps/a1/logs?since=6h&probes=show');
   });
 });

@@ -11,17 +11,23 @@ const windowLabels: Record<(typeof ACTIVITY_WINDOWS)[number], string> = {
   '1h': '1 h',
   '6h': '6 h',
   '24h': '24 h',
-  '7d': '7 jours',
+  '7d': '7 jours (moyenne par jour)',
 };
 
 const decimal = (n: number, digits = 1) =>
   n.toLocaleString('fr-FR', { maximumFractionDigits: digits });
-const perMinute = (rps: number) => `${decimal(rps * 60)} /min`;
+const perHour = (rps: number) => `${decimal(rps * 3600)} /h`;
+/** Millicores, or microcores under one: an idle site would always read « 0 m ». */
+export const cpu = (cores: number) =>
+  cores > 0 && cores < 0.001
+    ? `${decimal(cores * 1e6, 0)} µCPU`
+    : `${decimal(cores * 1000, 0)} mCPU`;
 const at = new Intl.DateTimeFormat('fr-FR', {
   weekday: 'short',
   hour: '2-digit',
   minute: '2-digit',
 });
+const day = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
 
 const tiles: {
   key: keyof AppActivity;
@@ -30,14 +36,9 @@ const tiles: {
   /** 5xx are a status: the error color, labelled, never a series color. */
   stroke: string;
 }[] = [
-  { key: 'requests', label: 'Requêtes', format: perMinute, stroke: 'var(--primary)' },
-  { key: 'errors', label: 'Erreurs 5xx', format: perMinute, stroke: 'var(--err)' },
-  {
-    key: 'cpu',
-    label: 'CPU',
-    format: (v) => `${decimal(v * 1000, 0)} m`,
-    stroke: 'var(--primary)',
-  },
+  { key: 'requests', label: 'Requêtes', format: perHour, stroke: 'var(--primary)' },
+  { key: 'errors', label: 'Erreurs 5xx', format: perHour, stroke: 'var(--err)' },
+  { key: 'cpu', label: 'CPU', format: cpu, stroke: 'var(--primary)' },
   { key: 'memory', label: 'Mémoire', format: megabytes, stroke: 'var(--primary)' },
 ];
 
@@ -50,11 +51,14 @@ export function Sparkline({
   format,
   stroke,
   label,
+  daily = false,
 }: {
   points: [number, number][];
   format: (v: number) => string;
   stroke: string;
   label: string;
+  /** One point per day: the hover names the day, not a time. */
+  daily?: boolean;
 }) {
   const [hover, setHover] = useState<number>();
   if (points.length < 2) {
@@ -70,7 +74,9 @@ export function Sparkline({
   return (
     <div className="grid gap-1">
       <p className="h-4 text-[12px] text-muted-foreground" aria-live="polite">
-        {shown ? `${at.format(shown[0])} : ${format(shown[1])}` : `max ${format(max)}`}
+        {shown
+          ? `${(daily ? day : at).format(shown[0])} : ${format(shown[1])}`
+          : `max ${format(max)}`}
       </p>
       <svg
         viewBox={`0 0 ${W} ${H}`}
@@ -116,7 +122,7 @@ export function Sparkline({
 
 /** Traffic and consumption of the site, read in Prometheus. No IPs, no visitors: aggregates only. */
 export function AppActivityPanel({ appId }: { appId: string }) {
-  const [since, setSince] = useState<(typeof ACTIVITY_WINDOWS)[number]>('6h');
+  const [since, setSince] = useState<(typeof ACTIVITY_WINDOWS)[number]>('24h');
   const activity = useQuery({
     queryKey: ['apps', appId, 'activity', since],
     queryFn: () => apiJson<AppActivity>(`/api/apps/${appId}/activity?since=${since}`),
@@ -157,7 +163,13 @@ export function AppActivityPanel({ appId }: { appId: string }) {
                     {last === undefined ? '—' : format(last)}
                   </span>
                 </div>
-                <Sparkline points={points} format={format} stroke={stroke} label={label} />
+                <Sparkline
+                  points={points}
+                  format={format}
+                  stroke={stroke}
+                  label={label}
+                  daily={since === '7d'}
+                />
               </div>
             );
           })}

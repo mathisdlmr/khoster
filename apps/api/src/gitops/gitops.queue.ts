@@ -15,6 +15,10 @@ export interface DeleteAppJob {
   appId: string;
 }
 
+export interface SyncAppJob {
+  appId: string;
+}
+
 export interface DeleteAccountJob {
   userId: string;
 }

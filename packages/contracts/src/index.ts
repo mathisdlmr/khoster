@@ -6,3 +6,4 @@ export * from './invitation';
 export * from './app';
 export * from './release';
 export * from './audit';
+export * from './quota';

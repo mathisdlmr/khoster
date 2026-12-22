@@ -493,6 +493,37 @@ spec:
     expect(release.events.at(-1)).toMatchObject({ fromStatus: 'APPROVED', toStatus: 'DEPLOYING' });
   });
 
+  it('sync-app rewrites the CR of the deployed release with the variables as they are now', async () => {
+    const t = await approved();
+    const sync = () =>
+      new GitopsProcessor(prisma, t.github.asService(), argocd).process({
+        id: '2',
+        name: 'sync-app',
+        data: { appId: t.app.id },
+      } as Job);
+    await sync(); // APPROVED, not deployed yet: nothing to rewrite
+    expect(t.appCr()).toBeUndefined();
+
+    await t.approve();
+    await prisma.app.update({
+      where: { id: t.app.id },
+      data: {
+        type: 'NEXTJS',
+        envVars: { create: [{ key: 'GREETING', scope: 'RUNTIME', value: 'salut' }] },
+      },
+    });
+    await sync();
+    const cr = t.appCr()!;
+    expect(cr).toContain(`image: "ghcr.io/acme/khoster-apps/${t.slug}-site@${digest}"`);
+    expect(cr).toContain('release: 1');
+    expect(cr).toContain('    - name: GREETING\n      value: "salut"\n');
+    const commits = t.github.calls.filter((c) => c.method === 'createOrUpdateFileContents');
+    await sync(); // unchanged: no new commit
+    expect(t.github.calls.filter((c) => c.method === 'createOrUpdateFileContents')).toHaveLength(
+      commits.length,
+    );
+  });
+
   it('writes the runtime variables of a Next.js app in the CR, never its build variables', async () => {
     const t = await approved();
     await prisma.app.update({

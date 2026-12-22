@@ -177,6 +177,14 @@ describe('creation', () => {
     ]);
   });
 
+  it('follows the max apps of the user quota', async () => {
+    const { user, auth } = await newUser();
+    await t.prisma.user.update({ where: { id: user.id }, data: { quotaMaxApps: 1 } });
+    await createApp(auth, { name: 'A', slug: 'one', type: 'STATIC' }).expect(201);
+    const res = await createApp(auth, { name: 'B', slug: 'two', type: 'STATIC' }).expect(409);
+    expect(res.body.error.message).toBe('1 apps per user at most');
+  });
+
   it('refuses a hostname already served by a cluster Ingress, and fails closed', async () => {
     const { user, auth } = await newUser();
     const cluster = t.app.get(ClusterService);
