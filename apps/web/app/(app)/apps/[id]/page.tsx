@@ -10,7 +10,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { AppActivityPanel } from '@/components/app-activity';
 import { AppLogs } from '@/components/app-logs';
@@ -56,6 +56,13 @@ function CurrentRelease({ appId, releaseId }: { appId: string; releaseId: string
     },
     onError: (error) => toast.error(errorMessage(error)),
   });
+
+  // The verdict reaches this query first: refresh the app now, its chip would wait for its own poll.
+  const status = release.data?.status;
+  useEffect(() => {
+    if (status && !isMoving(status))
+      void queryClient.invalidateQueries({ queryKey: ['apps', appId] });
+  }, [status, appId, queryClient]);
 
   if (release.isError) return <p className="text-err">{errorMessage(release.error)}</p>;
   const r = release.data;
