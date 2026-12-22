@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "grafana-dashboards": {
+      "commit": "ec7a90c03fcb6a453bf79e14de611b23d04c1c53",
+      "computedHash": "747ec4d65f01db5d44f3f2913d22df51129f50e1792d9bfabe8029e3eb4b3aff",
+      "skillPath": "plugins/observability-monitoring/skills/grafana-dashboards/SKILL.md",
+      "source": "wshobson/agents",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
