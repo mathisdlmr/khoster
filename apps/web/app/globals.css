@@ -113,6 +113,12 @@
 }
 
 @layer base {
+  /* Sizes are in px: on a computer screen the whole interface is scaled up a notch. */
+  @media (min-width: 1024px) {
+    html {
+      zoom: 1.1;
+    }
+  }
   * {
     @apply border-border;
   }
