@@ -41,7 +41,7 @@ function Summary({ apps }: { apps: App[] }) {
     <>
       {live > 0 && (
         <Chip tone="ok" icon={CheckCircleIcon}>
-          {plural(live, 'en ligne', 'en ligne')}
+          {plural(live, 'app en ligne', 'apps en ligne')}
         </Chip>
       )}
       {moving > 0 && (
@@ -51,12 +51,12 @@ function Summary({ apps }: { apps: App[] }) {
       )}
       {waiting > 0 && (
         <Chip tone="warn" icon={HourglassMediumIcon}>
-          {plural(waiting, 'en attente de relecture', 'en attente de relecture')}
+          {plural(waiting, 'app en attente de relecture', 'apps en attente de relecture')}
         </Chip>
       )}
       {failed > 0 && (
         <Chip tone="err" icon={XCircleIcon}>
-          {plural(failed, 'échec à corriger', 'échecs à corriger')}
+          {plural(failed, 'app en échec à corriger', 'app en échecs à corriger')}
         </Chip>
       )}
     </>
