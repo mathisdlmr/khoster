@@ -84,5 +84,5 @@ test('creates an app, uploads a zip and follows the release until the verdict', 
 
   await page.getByRole('link', { name: 'Mes apps' }).first().click();
   await expect(page.getByRole('link', { name: 'Mon Portfolio !' })).toBeVisible();
-  await expect(page.getByText('1 échec à corriger')).toBeVisible();
+  await expect(page.getByText('1 app en échec à corriger')).toBeVisible();
 });
