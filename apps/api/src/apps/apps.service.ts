@@ -199,6 +199,7 @@ export class AppsService {
         include: appInclude,
       });
     });
+    if (input.runtimeEnv) await this.gitops.syncApp(id);
     await this.audit.log({
       actorId: user.id,
       action: 'app.updated',
@@ -219,6 +220,61 @@ export class AppsService {
    * Soft delete: frees the slug and hostname. ponytail: the site itself (App CR, image) is not
    * removed yet, that comes with deployments in M5.
    */
+  /** Creates or replaces a runtime variable; the running site gets it at once (sync-app). */
+  async putVariable(
+    id: string,
+    key: string,
+    value: string,
+    user: AuthUser,
+    ip?: string,
+  ): Promise<App> {
+    const app = await this.findOwned(id, user);
+    if (app.type !== 'NEXTJS') throw nextjsOnly();
+    if (app.envVars.some((v) => v.isSecret && v.key === key)) throw keyTaken(key);
+    const count = app.envVars.filter((v) => v.scope === 'RUNTIME' && !v.isSecret).length;
+    if (count >= 50 && !app.envVars.some((v) => v.scope === 'RUNTIME' && v.key === key)) {
+      throw new BadRequestException({
+        code: 'TOO_MANY_VARIABLES',
+        message: '50 variables au plus',
+      });
+    }
+    await this.prisma.envVar.upsert({
+      where: { appId_scope_key: { appId: id, scope: 'RUNTIME', key } },
+      create: { appId: id, scope: 'RUNTIME', key, value },
+      update: { value },
+    });
+    await this.gitops.syncApp(id);
+    await this.audit.log({
+      actorId: user.id,
+      action: 'app.variable_set',
+      targetType: 'app',
+      targetId: id,
+      metadata: { key },
+      ip,
+    });
+    return toApp(await this.findOwned(id, user));
+  }
+
+  async deleteVariable(id: string, key: string, user: AuthUser, ip?: string): Promise<App> {
+    const app = await this.findOwned(id, user);
+    if (!app.envVars.some((v) => v.scope === 'RUNTIME' && !v.isSecret && v.key === key)) {
+      throw new NotFoundException({ code: 'VARIABLE_NOT_FOUND', message: 'Variable not found' });
+    }
+    await this.prisma.envVar.delete({
+      where: { appId_scope_key: { appId: id, scope: 'RUNTIME', key } },
+    });
+    await this.gitops.syncApp(id);
+    await this.audit.log({
+      actorId: user.id,
+      action: 'app.variable_deleted',
+      targetType: 'app',
+      targetId: id,
+      metadata: { key },
+      ip,
+    });
+    return toApp(await this.findOwned(id, user));
+  }
+
   /** Creates or replaces a secret variable: the value goes to Infisical, only the name stays here. */
   async putSecret(
     id: string,
@@ -240,6 +296,7 @@ export class AppsService {
       create: { appId: id, scope: 'RUNTIME', key, isSecret: true, value: null },
       update: {}, // updatedAt moves anyway: the value changed in Infisical
     });
+    await this.gitops.syncApp(id); // the first secret turns secretsRef on
     await this.audit.log({
       actorId: user.id,
       action: 'app.secret_set',
@@ -262,6 +319,7 @@ export class AppsService {
     await this.prisma.envVar.delete({
       where: { appId_scope_key: { appId: id, scope: 'RUNTIME', key } },
     });
+    await this.gitops.syncApp(id); // the last secret turns secretsRef off
     await this.audit.log({
       actorId: user.id,
       action: 'app.secret_deleted',

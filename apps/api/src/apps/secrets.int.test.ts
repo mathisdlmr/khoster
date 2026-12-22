@@ -135,6 +135,53 @@ describe('secret variables', () => {
   });
 });
 
+describe('runtime variables', () => {
+  const putVar = (path: string, key: string, auth: Auth, value = 'v1') =>
+    request(t.http).put(`${path}/variables/${key}`).set(auth).send({ value });
+  const syncJobs = (appId: string) => t.syncAppJobs.filter((id) => id === appId).length;
+
+  it('sets, replaces and deletes one variable, and syncs the running site each time', async () => {
+    const { owner, id, path } = await nextApp();
+    const res = await putVar(path, 'GREETING', owner.auth, 'bonjour').expect(200);
+    expect(appSchema.parse(res.body).runtimeEnv).toEqual({ API_URL: 'x', GREETING: 'bonjour' });
+    await putVar(path, 'GREETING', owner.auth, 'salut').expect(200);
+    const del = await request(t.http).delete(`${path}/variables/API_URL`).set(owner.auth);
+    expect(del.status).toBe(200);
+    expect(del.body.runtimeEnv).toEqual({ GREETING: 'salut' });
+    expect(syncJobs(id)).toBe(3);
+    const audit = await t.prisma.auditLog.findMany({
+      where: { targetId: id, action: { startsWith: 'app.variable_' } },
+    });
+    expect(audit.map((a) => a.action).sort()).toEqual([
+      'app.variable_deleted',
+      'app.variable_set',
+      'app.variable_set',
+    ]);
+  });
+
+  it('refuses the name of a secret, reserved names and non Next.js apps', async () => {
+    const { owner, path } = await nextApp();
+    await put(path, 'TOKEN', owner.auth).expect(200);
+    expect((await putVar(path, 'TOKEN', owner.auth).expect(409)).body.error.code).toBe(
+      'ENV_KEY_TAKEN',
+    );
+    await putVar(path, 'PATH', owner.auth).expect(400);
+    await request(t.http).delete(`${path}/variables/TOKEN`).set(owner.auth).expect(404);
+    const statik = await nextApp('STATIC');
+    await putVar(statik.path, 'X', statik.owner.auth).expect(400);
+  });
+
+  it('is the owner or admin only', async () => {
+    const { path } = await nextApp();
+    const other = await newUser();
+    const admin = await newUser('ADMIN');
+    await request(t.http).put(`${path}/variables/X`).send({ value: 'v' }).expect(401);
+    await putVar(path, 'X', other.auth).expect(404);
+    await putVar(path, 'X', admin.auth).expect(200);
+    await request(t.http).delete(`${path}/variables/X`).set(other.auth).expect(404);
+  });
+});
+
 describe('GET /api/apps/:id/logs', () => {
   it('is the owner or admin only, and validates the window', async () => {
     const { owner, path } = await nextApp('STATIC');

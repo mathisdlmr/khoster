@@ -10,6 +10,8 @@ import {
   createAppRequestSchema,
   type PutSecretRequest,
   putSecretRequestSchema,
+  type PutVariableRequest,
+  putVariableRequestSchema,
   secretKeySchema,
   type UpdateAppRequest,
   updateAppRequestSchema,
@@ -82,6 +84,27 @@ export class AppsController {
   @Get(':id')
   async get(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser): Promise<App> {
     return toApp(await this.apps.findOwned(id, user));
+  }
+
+  @Put(':id/variables/:key')
+  putVariable(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('key', new ZodValidationPipe(secretKeySchema)) key: string,
+    @Body(new ZodValidationPipe(putVariableRequestSchema)) body: PutVariableRequest,
+    @CurrentUser() user: AuthUser,
+    @Req() req: Request,
+  ): Promise<App> {
+    return this.apps.putVariable(id, key, body.value, user, req.ip);
+  }
+
+  @Delete(':id/variables/:key')
+  deleteVariable(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('key', new ZodValidationPipe(secretKeySchema)) key: string,
+    @CurrentUser() user: AuthUser,
+    @Req() req: Request,
+  ): Promise<App> {
+    return this.apps.deleteVariable(id, key, user, req.ip);
   }
 
   @Put(':id/secrets/:key')

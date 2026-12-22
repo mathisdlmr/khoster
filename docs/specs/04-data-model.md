@@ -71,7 +71,7 @@ Le hostname est vérifié contre une liste de noms réservés et contre les host
 | `id` | uuid | |
 | `app_id` | uuid → apps | |
 | `key` | text | `^[A-Z_][A-Z0-9_]*$`, unique par app et scope |
-| `scope` | enum `BUILD`, `RUNTIME` | `BUILD` : en clair, finit dans le bundle public. `RUNTIME` : Next.js uniquement |
+| `scope` | enum `BUILD`, `RUNTIME` | `BUILD` : en clair, finit dans le bundle public. `RUNTIME` : Next.js uniquement, réglées sur la page de l'app (`PUT`/`DELETE /api/apps/:id/variables/:key`) et appliquées au site en ligne sans relecture : le job gitops `sync-app` réécrit la CR de la release déployée |
 | `value` | text, null | Valeur des variables non secrètes |
 | `is_secret` | boolean | Si vrai, la valeur est stockée dans Infisical et `value` reste null |
 

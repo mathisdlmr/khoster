@@ -44,7 +44,7 @@ src/
   queue.ts           connexion BullMQ (REDIS_URL), LoggedWorkerHost (logs et métriques de chaque job)
   metrics.ts         registre prom-client unique et toutes les métriques `khoster_*` (spec 06) ; metrics.collector.ts les remplit au scrape, worker seul
   github/            GitHubService : seul client GitHub (App khoster, token d'installation), timeout de 30 s par appel
-  gitops/            file `gitops` (concurrence 1) : tous les commits dans khoster-gitops ; jobs create-tenant, approve-release (merge, tag, CR `App`), delete-app et delete-account (fichiers du tenant, audit anonymisé, ligne de l'utilisateur ; lancé 5 min après la requête)
+  gitops/            file `gitops` (concurrence 1) : tous les commits dans khoster-gitops ; jobs create-tenant, approve-release (merge, tag, CR `App`), sync-app (CR de la release déployée réécrite avec les variables du moment, sans id fixe : chaque modification a son job), delete-app et delete-account (fichiers du tenant, audit anonymisé, ligne de l'utilisateur ; lancé 5 min après la requête)
   storage/           StorageService : zips déposés dans Garage (S3), seul client S3
   releases/          upload (flux vers Garage), approbation et refus (admin), table de transitions, file `releases` : process-upload (validation, PR) et close-release (PR d'une release annulée ou refusée)
   webhooks/          POST /api/webhooks/github : signature HMAC sur le corps brut, dédoublonnage par X-GitHub-Delivery

@@ -71,6 +71,10 @@ export const putSecretRequestSchema = z.object({
 });
 export type PutSecretRequest = z.infer<typeof putSecretRequestSchema>;
 
+/** PUT /api/apps/:id/variables/:key: a runtime variable, applied to the running site at once. */
+export const putVariableRequestSchema = z.object({ value: z.string().max(4096) });
+export type PutVariableRequest = z.infer<typeof putVariableRequestSchema>;
+
 export const createAppRequestSchema = z
   .object({
     name: appNameSchema,
