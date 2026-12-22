@@ -20,3 +20,4 @@ allowBuilds:
 # Transitive dependencies forced past a vulnerable version (Trivy), until their parent updates.
 overrides:
   effect@<3.22.1: ^3.22.1 # via prisma (@prisma/config)
+  mysql2@<3.25.0: ^3.25.0 # via prisma (unused driver)
