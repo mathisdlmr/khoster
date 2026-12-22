@@ -95,6 +95,25 @@ describe('a disabled account', () => {
   });
 });
 
+describe('GET /api/users/:id/apps', () => {
+  it("lists a user's apps for the admin only", async () => {
+    const owner = await newUser();
+    const { auth } = await signIn(owner.email);
+    await request(t.http)
+      .post('/api/apps')
+      .set(auth)
+      .send({ name: 'Blog', slug: 'blog', type: 'STATIC' })
+      .expect(201);
+    const admin = await newUser('ADMIN');
+    const adminAuth = (await signIn(admin.email)).auth;
+    const path = `/api/users/${owner.id}/apps`;
+    await request(t.http).get(path).expect(401);
+    await request(t.http).get(path).set(auth).expect(403);
+    const res = await request(t.http).get(path).set(adminAuth).expect(200);
+    expect(res.body.map((a: { slug: string }) => a.slug)).toEqual(['blog']);
+  });
+});
+
 describe('DELETE /api/users/:id', () => {
   it('disables the account, cancels its releases, hides its apps and queues the deletion', async () => {
     const admin = await signIn((await newUser('ADMIN')).email);

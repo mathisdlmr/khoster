@@ -9,13 +9,23 @@ import { PrismaModule, PrismaService } from './prisma/prisma.service';
 import { queueModule } from './queue';
 import { UsersModule } from './users/users.module';
 import { slugFromEmail, UsersService } from './users/users.service';
+import { ClusterModule } from './cluster/cluster.service';
 
 const usage = `Usage:
   cli create-admin --email <email> [--name <display name>] [--slug <slug>]
   cli backfill-tenants      queue the tenant of every account (idempotent)`;
 
 @Module({
-  imports: [ConfigModule, PrismaModule, AuditModule, UsersModule, queueModule, GitopsModule],
+  // ClusterModule: global in the app, needed by AppsService through UsersModule.
+  imports: [
+    ConfigModule,
+    PrismaModule,
+    AuditModule,
+    ClusterModule,
+    UsersModule,
+    queueModule,
+    GitopsModule,
+  ],
 })
 class CliModule {}
 
