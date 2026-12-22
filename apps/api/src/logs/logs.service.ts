@@ -11,8 +11,9 @@ const WINDOW_MS = { '15m': 15 * 60_000, '1h': 3_600_000, '6h': 6 * 3_600_000, '2
  * are `<app>-<replicaset hash>-<suffix>`; both generated parts have no dash, so `blog` never
  * matches the pods of `blog-v2`. Slugs are [a-z0-9-]: nothing to escape.
  */
-export function logQuery(tenant: string, app: string): string {
-  return `{namespace="tenant-${tenant}", container="app", pod=~"${app}-[a-z0-9]+-[a-z0-9]+"}`;
+export function logQuery(tenant: string, app: string, probes: 'hide' | 'show' = 'show'): string {
+  const selector = `{namespace="tenant-${tenant}", container="app", pod=~"${app}-[a-z0-9]+-[a-z0-9]+"}`;
+  return probes === 'hide' ? `${selector} != "kube-probe/"` : selector;
 }
 
 interface LokiStreams {
@@ -26,12 +27,16 @@ export class LogsService {
   constructor(@Inject(CONFIG) private readonly config: Config) {}
 
   /** Most recent first. 503 when Loki is off or fails: the page says so, nothing else breaks. */
-  async read(tenant: string, app: string, { since, limit }: AppLogsQuery): Promise<LogLine[]> {
+  async read(
+    tenant: string,
+    app: string,
+    { since, limit, probes }: AppLogsQuery,
+  ): Promise<LogLine[]> {
     const { LOKI_URL } = this.config;
     if (!LOKI_URL) throw new ServiceUnavailableException();
     const end = Date.now();
     const params = new URLSearchParams({
-      query: logQuery(tenant, app),
+      query: logQuery(tenant, app, probes),
       start: `${(end - WINDOW_MS[since]) * 1_000_000}`,
       end: `${end * 1_000_000}`,
       limit: String(limit),
