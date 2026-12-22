@@ -35,7 +35,19 @@ export async function checkProject(dir: string, files: string[], type: AppType):
       "« next » n'est pas dans les dépendances : ce n'est pas un projet Next.js.",
     );
   }
+  // A zip made without recursion (`zip x.zip *`) keeps the folders but not their files.
+  if (
+    type === 'NEXTJS' &&
+    !files.some((file) => NEXT_ROUTE_DIRS.some((dir) => file.startsWith(dir)))
+  ) {
+    throw new InvalidUpload(
+      "Il n'y a aucun fichier dans app/ ni dans pages/ (ou src/app/, src/pages/). Si ton projet en a, ils manquent au zip : compresse le dossier avec tout son contenu (zip -r, ou « Compresser » depuis l'explorateur).",
+    );
+  }
 }
+
+/** Where Next.js looks for routes: without one of them, `next build` fails. */
+const NEXT_ROUTE_DIRS = ['app/', 'pages/', 'src/app/', 'src/pages/'];
 
 /** Points to the folder to zip when the file is only found deeper (a parent folder was zipped). */
 function missingAtRoot(name: string, files: string[]): string {
