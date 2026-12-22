@@ -26,6 +26,10 @@ export function activityQueries(tenant: string, app: string, rateWindow: string)
   };
 }
 
+interface PromVector {
+  data: { result: { metric: Record<string, string>; value: [number, string] }[] };
+}
+
 interface PromMatrix {
   data: { result: { values: [number, string][] }[] };
 }
@@ -35,6 +39,28 @@ export class ActivityService {
   private readonly logger = new Logger(ActivityService.name);
 
   constructor(@Inject(CONFIG) private readonly config: Config) {}
+
+  /** One instant query; undefined when Prometheus is off or fails (logged), the caller shows less. */
+  async instant(
+    query: string,
+  ): Promise<{ labels: Record<string, string>; value: number }[] | undefined> {
+    const { PROMETHEUS_URL } = this.config;
+    if (!PROMETHEUS_URL) return undefined;
+    try {
+      const res = await fetch(`${PROMETHEUS_URL}/api/v1/query?${new URLSearchParams({ query })}`, {
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+      if (!res.ok) throw new Error(`Prometheus answered HTTP ${res.status}`);
+      const body = (await res.json()) as PromVector;
+      return body.data.result.map(({ metric, value }) => ({
+        labels: metric,
+        value: Number(value[1]),
+      }));
+    } catch (err) {
+      this.logger.warn({ err, query }, 'Prometheus instant query failed');
+      return undefined;
+    }
+  }
 
   /** 503 when Prometheus is off or fails: the panel says so, nothing else breaks. */
   async read(tenant: string, app: string, { since }: AppActivityQuery): Promise<AppActivity> {

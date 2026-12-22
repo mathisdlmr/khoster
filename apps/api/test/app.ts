@@ -54,6 +54,7 @@ export async function startTestApp(options: { controllers?: Type[] } = {}) {
     .overrideProvider(GitopsService)
     .useValue({
       createTenant: async (userId: string) => void tenantJobs.push(userId),
+      syncTenant: async (userId: string) => void tenantJobs.push(userId),
       approveRelease: async (releaseId: string) => void approveJobs.push(releaseId),
       syncApp: async (appId: string) => void syncAppJobs.push(appId),
       deleteApp: async (appId: string) => void deleteAppJobs.push(appId),

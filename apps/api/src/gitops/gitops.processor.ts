@@ -17,6 +17,7 @@ import {
   type SyncAppJob,
 } from './gitops.queue';
 import { deleteFile, putFile } from './repo-files';
+import { userQuota } from '../users/quota';
 import { tenantManifest, tenantPath } from './tenant-manifest';
 
 // ponytail: concurrency 1 holds with a single worker replica; several replicas would need a lock.
@@ -265,7 +266,7 @@ export class GitopsProcessor extends LoggedWorkerHost {
       this.github.octokit,
       this.github.gitops,
       tenantPath(user.slug),
-      tenantManifest(user.slug, user.displayName),
+      tenantManifest(user.slug, user.displayName, userQuota(user)),
       `chore(tenants): write tenant ${user.slug}`,
     );
     this.logger.log({ userId, result }, `Tenant ${user.slug}: ${result}`);

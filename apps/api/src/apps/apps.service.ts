@@ -3,7 +3,6 @@ import {
   appHostname,
   CANCELLABLE_RELEASE_STATUSES,
   type CreateAppRequest,
-  MAX_APPS_PER_USER,
   type UpdateAppRequest,
 } from '@khoster/contracts';
 import {
@@ -125,12 +124,13 @@ export class AppsService {
     const app = await this.prisma
       .$transaction(async (tx) => {
         // Serialises the creations of one user, so two parallel requests cannot pass the limit.
-        await tx.$queryRaw`SELECT id FROM users WHERE id = ${user.id}::uuid FOR UPDATE`;
+        const [{ max }] = await tx.$queryRaw<{ max: number }[]>`
+          SELECT quota_max_apps AS max FROM users WHERE id = ${user.id}::uuid FOR UPDATE`;
         const count = await tx.app.count({ where: { ownerId: user.id, deletedAt: null } });
-        if (count >= MAX_APPS_PER_USER) {
+        if (count >= max) {
           throw new ConflictException({
             code: 'APP_LIMIT_REACHED',
-            message: `${MAX_APPS_PER_USER} apps per user at most`,
+            message: `${max} apps per user at most`,
           });
         }
         return tx.app.create({

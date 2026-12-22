@@ -3,9 +3,6 @@ import { releaseSchema, releaseStatusSchema } from './release';
 
 // User-facing messages are in French: the web forms show them as is.
 
-/** Per user, from the PRD. */
-export const MAX_APPS_PER_USER = 4;
-
 export const PLATFORM_DOMAIN = 'mdlmr.fr';
 
 /**
