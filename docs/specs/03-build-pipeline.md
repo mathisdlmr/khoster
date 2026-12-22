@@ -27,7 +27,7 @@ Rejet immédiat (release `INVALID`, motif affiché à l'utilisateur) :
 - un type incohérent avec le contenu :
   - `static` : un `index.html` à la racine (après retrait d'un éventuel dossier racine unique) ;
   - `react` : un `package.json` avec un script `build` et un lockfile (`package-lock.json`, `pnpm-lock.yaml` ou `yarn.lock`) ;
-  - `nextjs` : comme `react`, avec `next` dans les dépendances.
+  - `nextjs` : comme `react`, avec `next` dans les dépendances et au moins un fichier dans `app/`, `pages/`, `src/app/` ou `src/pages/` (un zip fait sans récursion garde les dossiers mais pas leurs fichiers, et `next build` échoue).
   - si le fichier attendu (`index.html` ou `package.json`) n'est trouvé que plus bas, le message nomme le dossier le moins profond qui le contient : la personne a zippé le dossier parent.
 
 Retirés automatiquement et signalés dans la timeline : `node_modules/`, `.git`, `.next/`, `.env*`, `.DS_Store`, `__MACOSX/` à n'importe quelle profondeur ; `dist/` et `build/` à la racine des projets `react` et `nextjs` seulement (dans un site `static`, ce sont du contenu) ; un `khoster.json` à la racine, que la plateforme écrit elle-même (une copie fournie choisirait le type et le tag de l'image).
