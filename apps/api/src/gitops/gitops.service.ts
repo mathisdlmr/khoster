@@ -8,6 +8,7 @@ import {
   type DeleteAccountJob,
   type DeleteAppJob,
   GITOPS_QUEUE,
+  type SyncAppJob,
   gitopsJobOptions,
 } from './gitops.queue';
 
@@ -28,6 +29,14 @@ export class GitopsService {
   /** Merge, tag and App CR of a release the admin approved (APPROVED → DEPLOYING). */
   approveRelease(releaseId: string): Promise<void> {
     return this.addOnce('approve-release', `approve-release-${releaseId}`, { releaseId });
+  }
+
+  /**
+   * Rewrites the App CR of a deployed app with its current variables. No fixed id: a change made
+   * while a sync runs gets its own job, which reads the database again.
+   */
+  async syncApp(appId: string): Promise<void> {
+    await this.queue.add('sync-app', { appId } satisfies SyncAppJob, gitopsJobOptions);
   }
 
   /** Removes the App CR of a deleted app: ArgoCD prunes it, the operator's objects go with it. */
