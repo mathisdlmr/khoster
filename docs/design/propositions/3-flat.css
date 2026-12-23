@@ -1,0 +1,58 @@
+/* 3. Flat design : de grands aplats, aucune ombre, aucun trait. La couleur fait la structure. */
+@import url('https://fonts.googleapis.com/css2?family=Lexend:wght@300..700&family=Geist+Mono&display=swap');
+:root {
+  --font: "Lexend", sans-serif;
+  --bg: #fff; --surface: #edf4f3; --ink: #0f2e33; --soft: #48656a; --line: #cfdfde; --edge: #cfdfde; --field: #fff;
+  --accent: #0b6e75; --on-accent: #fff; --track: #cfdfde;
+  --ok: #17663a; --ok-bg: #bfe8cd; --info: #0f5484; --info-bg: #c5e3f8; --warn: #7a4a00; --warn-bg: #ffe0a3; --err: #a52a1a; --err-bg: #ffd0c4;
+  --iw: 2; --radius: 14px; --btn-radius: 10px; --meter-radius: 8px; --pad: 24px; --gap: 18px; --w: 1140px;
+}
+body { font-weight: 350; }
+h1 { font-size: 36px; font-weight: 600; letter-spacing: -.02em; } h2, h3 { font-weight: 600; }
+.nav { background: var(--accent); color: #fff; padding: 22px; }
+.nav .mark { background: #ffc24b; color: var(--ink); border-radius: 10px; }
+.nav nav a { color: #e2f1f1; border-radius: 10px; }
+.nav nav a:hover { color: #fff; background: #0a5f65; }
+.nav nav a[aria-current] { background: #fff; color: var(--accent); }
+.count { background: #ffc24b; color: var(--ink); margin-left: auto; font-weight: 600; }
+.avatar { background: #ff8a6b; color: var(--ink); }
+.nav .icon-btn, .nav .icon-btn:hover { color: #fff; }
+.nav :focus-visible { outline-color: #ffc24b; }
+.chip { padding: 5px 11px 5px 8px; border-radius: 8px; }
+.chip.ok { background: var(--ok-bg); } .chip.info { background: var(--info-bg); } .chip.warn { background: var(--warn-bg); } .chip.err { background: var(--err-bg); } .chip.mute { background: var(--line); }
+.summary { gap: 8px; }
+.app-list { grid-template-columns: repeat(4, 1fr); }
+.app { padding: 22px 20px; border-radius: var(--radius); min-height: 270px; align-content: stretch; grid-template-rows: auto 1fr auto auto; }
+.app h3 { font-size: 23px; } .app .id { align-self: end; }
+.app .url, .app .facts { color: inherit; }
+.app .tile { width: auto; height: auto; justify-self: start; } .app .tile .i { width: 40px; height: 40px; }
+.app .chip { background: #fff; white-space: normal; }
+.app.t1 { background: #ffc24b; } .app.t2 { background: #7cc6ee; } .app.t3 { background: #ffa58c; } .app.t4 { background: #a8d9b4; }
+.app-head { padding: 26px; border-radius: var(--radius); background: #7cc6ee; }
+.app-head .type, .app-head .url { color: var(--ink); } .app-head .tile .i { width: 40px; height: 40px; }
+.app-head .chip { background: #fff; }
+.review .tile { border-radius: 12px; } .review.t3 .tile { background: #ffa58c; } .review.t1 .tile { background: #ffc24b; }
+.meter i { height: 12px; }
+.steps { grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.steps li { display: grid; grid-template-columns: 1fr; align-content: start; gap: 4px; padding: 14px 12px !important; border-radius: 10px; background: #fff; font-size: 14px; }
+.steps li::before { display: none; }
+.steps .done { background: var(--ok-bg); } .steps .now { background: var(--info-bg); }
+.steps small { color: inherit; }
+.dot, .done .dot, .now .dot { background: none; justify-content: start; width: 28px; height: 28px; grid-row: auto; }
+.dot .i { width: 24px; height: 24px; }
+.release-foot { grid-template-columns: 1fr auto auto; align-items: center; gap: 20px; }
+.detail { grid-template-columns: 1.5fr 1fr; } .release { grid-column: 1 / -1; }
+.drop { border: 0; background: #ffe0a3; padding: 40px 20px; } .drop > span:last-child, .blob { color: var(--ink); }
+.line { display: none; } .bars { display: block; } figure rect { rx: 2px; }
+pre { background: #0f2e33; color: #e2f1f1; }
+.login .mark { border-radius: 10px; }
+body:has(#connexion:target) { background: var(--accent); }
+.login { background: #fff; }
+@media (min-width: 900px) {
+  body { display: grid; grid-template-columns: 240px 1fr; }
+  body:has(#connexion:target) { display: block; }
+  .nav { position: sticky; top: 0; height: 100vh; flex-direction: column; align-items: stretch; gap: 32px; }
+  .nav nav { flex-direction: column; } .me { margin: auto 0 60px; } .me .account { margin-right: auto; }
+}
+@media (max-width: 1250px) { .app-list { grid-template-columns: 1fr 1fr; } .app { min-height: 230px; } .steps { grid-template-columns: repeat(3, 1fr); } .detail, .release-foot { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .app-list { grid-template-columns: 1fr; } .app { min-height: 200px; } .steps { grid-template-columns: 1fr 1fr; } }

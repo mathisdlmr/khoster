@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Khoster, propositions de design</title>
+<link rel="stylesheet" href="base.css">
+<script>
+  // One markup, eight stylesheets: ?s=1..8 picks the style, #accueil/#app/#relecture/#connexion the screen.
+  const STYLES = [
+    ['neo-brutalisme', 'Néo-brutalisme'], ['minimalisme', 'Minimalisme'], ['flat', 'Flat design'],
+    ['neumorphisme', 'Neumorphisme'], ['apple', 'Style Apple'], ['meta', 'Style Meta'],
+    ['suisse', 'Suisse'], ['nuit', 'Nuit verte'],
+  ];
+  const current = Math.min(8, Math.max(1, Number(new URLSearchParams(location.search).get('s')) || 1));
+  document.write(`<link rel="stylesheet" href="${current}-${STYLES[current - 1][0]}.css">`);
+</script>
+</head>
+<body>
+
+<svg hidden>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></symbol>
+  <symbol id="i-review" viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4.500 3 7.500 7 9 4-1.500 7-4.500 7-9V6zM9 12l2 2 4-4"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2.200.7 3.500 2.500 3.500 5.500"/></symbol>
+  <symbol id="i-log" viewBox="0 0 24 24"><path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M14 4h5v16h-5M4 12h11M11 8l4 4-4 4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H5M11 6l-6 6 6 6"/></symbol>
+  <symbol id="i-html" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.500 5l-3 14"/></symbol>
+  <symbol id="i-react" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.500"/><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M12 4 21 20H3z"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="i-build" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.600 5.600l2.900 2.900M15.500 15.500l2.900 2.900M5.600 18.400l2.900-2.900M15.500 8.500l2.900-2.900"/></symbol>
+  <symbol id="i-wait" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/></symbol>
+  <symbol id="i-err" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></symbol>
+  <symbol id="i-old" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></symbol>
+  <symbol id="i-zip" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM11 3v3M11 9v2M11 14v3"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+  <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M12 3c3.500 2.500 4.500 6 4 10l-1.500 3h-5L8 13c-.5-4 .5-7.500 4-10zM8 11l-3 4v3l4-2M16 11l3 4v3l-4-2M12 19v2"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M4 10h11a5 5 0 0 1 0 10h-4M8 6l-4 4 4 4"/></symbol>
+  <symbol id="i-pr" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="19" r="2"/><path d="M6 7v10M18 17V9a4 4 0 0 0-4-4h-3"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="m4 20 1-5L16 4l4 4L9 19z"/></symbol>
+  <symbol id="i-bin" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8M16 7l3 3"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19 14.500A8 8 0 0 1 9.500 5a7.500 7.500 0 1 0 9.500 9.500z"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.500-5.800M20 3v5h-5"/></symbol>
+</svg>
+
+<header class="nav">
+  <a class="brand" href="#accueil" aria-label="Khoster, accueil"><span class="mark" aria-hidden="true">k</span><span class="word">khoster</span></a>
+  <nav aria-label="Navigation principale">
+    <a href="#accueil"><svg class="i"><use href="#i-home"/></svg><span>Mes apps</span></a>
+    <a href="#relecture"><svg class="i"><use href="#i-review"/></svg><span>Relecture</span> <b class="count" aria-label="2 à relire">2</b></a>
+    <a href="#accueil" data-off><svg class="i"><use href="#i-users"/></svg><span>Utilisateurs</span></a>
+    <a href="#accueil" data-off><svg class="i"><use href="#i-log"/></svg><span>Journal</span></a>
+  </nav>
+  <div class="me">
+    <a class="account" href="#accueil" data-off aria-label="Mon compte, Alice"><span class="avatar" aria-hidden="true">A</span><span class="who">Alice</span></a>
+    <a class="icon-btn" href="#accueil" data-off aria-label="Changer de thème"><svg class="i"><use href="#i-moon"/></svg></a>
+    <a class="icon-btn" href="#connexion" aria-label="Se déconnecter"><svg class="i"><use href="#i-out"/></svg></a>
+  </div>
+</header>
+
+<main>
+
+<!-- ───────────── Accueil ───────────── -->
+<section id="accueil" class="screen home">
+  <header class="hello">
+    <h1>Salut Alice.</h1>
+    <ul class="summary">
+      <li class="chip ok"><svg class="i"><use href="#i-ok"/></svg>1 app en ligne</li>
+      <li class="chip info"><svg class="i pulse"><use href="#i-build"/></svg>1 build en cours</li>
+      <li class="chip warn"><svg class="i"><use href="#i-wait"/></svg>1 en attente de relecture</li>
+      <li class="chip err"><svg class="i"><use href="#i-err"/></svg>1 échec à corriger</li>
+    </ul>
+  </header>
+
+  <section class="apps">
+    <div class="head"><h2>Mes apps</h2><button class="btn primary"><svg class="i"><use href="#i-plus"/></svg>Nouvelle app</button></div>
+    <ul class="app-list">
+      <li class="app t1">
+        <span class="tile"><svg class="i"><use href="#i-html"/></svg></span>
+        <div class="id"><h3><a href="#app">Portfolio</a></h3><span class="url">portfolio-alice.mdlmr.fr</span></div>
+        <span class="chip ok"><svg class="i"><use href="#i-ok"/></svg>En ligne</span>
+        <p class="facts"><span>Site statique</span><span>v3</span><span>il y a 2 h</span></p>
+      </li>
+      <li class="app t2">
+        <span class="tile"><svg class="i"><use href="#i-next"/></svg></span>
+        <div class="id"><h3><a href="#app">Atelier</a></h3><span class="url">atelier-alice.mdlmr.fr</span></div>
+        <span class="chip info"><svg class="i pulse"><use href="#i-build"/></svg>Build en cours</span>
+        <p class="facts"><span>Next.js</span><span>v5</span><span>il y a 1 min</span></p>
+      </li>
+      <li class="app t3">
+        <span class="tile"><svg class="i"><use href="#i-react"/></svg></span>
+        <div class="id"><h3><a href="#app">Recettes</a></h3><span class="url">recettes-alice.mdlmr.fr</span></div>
+        <span class="chip warn"><svg class="i"><use href="#i-wait"/></svg>En attente de relecture</span>
+        <p class="facts"><span>React</span><span>v1</span><span>il y a 40 min</span></p>
+      </li>
+      <li class="app t4">
+        <span class="tile"><svg class="i"><use href="#i-react"/></svg></span>
+        <div class="id"><h3><a href="#app">Mariage</a></h3><span class="url">mariage-alice.mdlmr.fr</span></div>
+        <span class="chip err"><svg class="i"><use href="#i-err"/></svg>Échec du build</span>
+        <p class="facts"><span>React</span><span>v2</span><span>hier</span></p>
+      </li>
+    </ul>
+  </section>
+
+  <section class="quotas box">
+    <h2>Mes quotas</h2>
+    <div class="meters">
+      <div class="meter"><span>Apps</span><b>4 / 5</b><i role="meter" aria-label="Apps" aria-valuemin="0" aria-valuemax="5" aria-valuenow="4" style="--v:80%"></i></div>
+      <div class="meter"><span>CPU réservé</span><b>100 / 300 mCPU</b><i role="meter" aria-label="CPU réservé" aria-valuemin="0" aria-valuemax="300" aria-valuenow="100" style="--v:33%"></i></div>
+      <div class="meter"><span>Mémoire réservée</span><b>256 / 768 Mo</b><i role="meter" aria-label="Mémoire réservée" aria-valuemin="0" aria-valuemax="768" aria-valuenow="256" style="--v:33%"></i></div>
+      <div class="meter"><span>Mémoire maximale</span><b>512 / 1 536 Mo</b><i role="meter" aria-label="Mémoire maximale" aria-valuemin="0" aria-valuemax="1536" aria-valuenow="512" style="--v:33%"></i></div>
+    </div>
+    <div class="usage">
+      <h3>Utilisation moyenne sur 24 h</h3>
+      <table>
+        <thead><tr><th>App</th><th>CPU</th><th>Mémoire</th></tr></thead>
+        <tbody>
+          <tr><td>Portfolio</td><td>420 µCPU (1 %)</td><td>9 Mo (7 %)</td></tr>
+          <tr><td>Atelier</td><td>6 mCPU (12 %)</td><td>84 Mo (66 %)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</section>
+
+<!-- ───────────── Page d'une app ───────────── -->
+<section id="app" class="screen">
+  <a class="back" href="#accueil"><svg class="i"><use href="#i-back"/></svg>Mes apps</a>
+  <header class="app-head t2">
+    <span class="tile"><svg class="i"><use href="#i-next"/></svg></span>
+    <div class="id"><h1>Atelier</h1><a class="url" href="#app">atelier-alice.mdlmr.fr</a></div>
+    <span class="type">Next.js</span>
+    <span class="chip info"><svg class="i pulse"><use href="#i-build"/></svg>Build en cours</span>
+  </header>
+
+  <div class="detail">
+    <section class="release box">
+      <h2>Release v5</h2>
+      <ol class="steps">
+        <li class="done"><span class="dot"><svg class="i"><use href="#i-zip"/></svg></span><b>Zip reçu</b><small>14:02</small></li>
+        <li class="done"><span class="dot"><svg class="i"><use href="#i-ok"/></svg></span><b>Archive vérifiée</b><small>14:02</small></li>
+        <li class="now" aria-current="step"><span class="dot"><svg class="i pulse"><use href="#i-build"/></svg></span><b>Construction de l'image</b><small>En cours depuis 14:03</small></li>
+        <li><span class="dot"><svg class="i"><use href="#i-review"/></svg></span><b>Relecture par l'admin</b><small>À venir</small></li>
+        <li><span class="dot"><svg class="i"><use href="#i-rocket"/></svg></span><b>Déploiement</b><small>À venir</small></li>
+        <li><span class="dot"><svg class="i"><use href="#i-globe"/></svg></span><b>En ligne</b><small>À venir</small></li>
+      </ol>
+      <div class="release-foot">
+        <p class="hint">Retirés du zip : <code>node_modules/, .env.local</code>. Les fichiers .env ne sont jamais publiés.</p>
+        <p class="links"><a href="#app"><svg class="i"><use href="#i-pr"/></svg>Voir la PR</a><a href="#app"><svg class="i"><use href="#i-play"/></svg>Voir le run CI</a></p>
+        <button class="btn danger">Annuler cette release</button>
+      </div>
+    </section>
+
+    <div class="col-main">
+      <label class="drop">
+        <input type="file" accept=".zip">
+        <span class="blob"><svg class="i"><use href="#i-up"/></svg></span>
+        <strong>Lâche ton zip ici</strong>
+        <span>Ou clique pour le choisir, 50 Mo au plus. L'admin relit, et c'est en ligne.</span>
+      </label>
+
+      <section class="activity box">
+        <div class="head"><h2>Activité</h2><select aria-label="Période de l'activité"><option>24 h</option><option>1 h</option><option>6 h</option><option>7 jours</option></select></div>
+        <div class="charts">
+          <figure data-points="12,8,5,3,2,2,4,11,26,38,44,41,52,60,57,49,46,55,63,58,47,36,24,18"><figcaption>Requêtes <b>18 /h</b></figcaption></figure>
+          <figure class="bad" data-points="0,0,0,0,0,0,0,0,0,1,0,0,0,3,1,0,0,0,0,0,0,0,0,0"><figcaption>Erreurs 5xx <b>0 /h</b></figcaption></figure>
+          <figure data-points="3,3,2,2,2,2,2,4,6,8,9,8,10,12,11,9,9,10,12,11,9,7,5,4"><figcaption>CPU <b>4 mCPU</b></figcaption></figure>
+          <figure data-points="78,78,77,77,77,77,78,80,82,85,86,86,88,91,92,91,90,91,92,92,90,88,86,84"><figcaption>Mémoire <b>84 Mo</b></figcaption></figure>
+        </div>
+      </section>
+
+      <section class="logs box">
+        <div class="head"><h2>Logs</h2>
+          <label class="check"><input type="checkbox" checked>Masquer les sondes</label>
+          <select aria-label="Période des logs"><option>1 h</option><option>15 min</option><option>6 h</option><option>24 h</option></select>
+          <button class="icon-btn" aria-label="Rafraîchir les logs"><svg class="i"><use href="#i-refresh"/></svg></button>
+        </div>
+<pre tabindex="0"><time>14:03:41</time>GET /atelier/ceramique 200 in 18ms
+<time>14:03:12</time>GET /api/creneaux 200 in 42ms
+<time>14:01:55</time>GET / 200 in 11ms
+<time>13:58:20</time>POST /api/reservation 201 in 96ms
+<time>13:58:03</time>GET /atelier/tournage 200 in 21ms
+<time>13:40:10</time>Ready in 412ms</pre>
+      </section>
+    </div>
+
+    <div class="col-side">
+      <section class="history box">
+        <h2>Historique</h2>
+        <ul class="rows">
+          <li><b>v5</b><span class="chip info"><svg class="i pulse"><use href="#i-build"/></svg>Build en cours</span><small>il y a 1 min</small></li>
+          <li><b>v4</b><span class="chip ok"><svg class="i"><use href="#i-ok"/></svg>En ligne</span><small>il y a 6 j</small></li>
+          <li><b>v3</b><span class="chip err"><svg class="i"><use href="#i-err"/></svg>Refusée</span><small>il y a 7 j</small></li>
+          <li><b>v2</b><span class="chip mute"><svg class="i"><use href="#i-old"/></svg>Remplacée</span><small>il y a 12 j</small><button class="btn small" data-dialog><svg class="i"><use href="#i-undo"/></svg>Revenir à cette version</button></li>
+        </ul>
+      </section>
+
+      <section class="variables box">
+        <h2>Variables</h2>
+        <p class="hint">Lues au démarrage du serveur. Le site en ligne redémarre dès l'enregistrement.</p>
+        <ul class="rows">
+          <li><code>API_URL</code><small class="grow">https://api.example.org</small><button class="icon-btn" aria-label="Modifier API_URL"><svg class="i"><use href="#i-pen"/></svg></button><button class="icon-btn" aria-label="Supprimer API_URL"><svg class="i"><use href="#i-bin"/></svg></button></li>
+        </ul>
+        <form class="pair"><label>Nom<input class="mono" placeholder="TZ"></label><label>Valeur<input class="mono" placeholder="Europe/Paris"></label><button type="button" class="btn">Enregistrer la variable</button></form>
+      </section>
+
+      <section class="secrets box">
+        <h2>Secrets</h2>
+        <p class="hint">Jamais réaffichés. Pris en compte au prochain déploiement.</p>
+        <ul class="rows">
+          <li><svg class="i"><use href="#i-key"/></svg><code>DATABASE_URL</code><small class="grow">••••••</small><button class="icon-btn" aria-label="Supprimer DATABASE_URL"><svg class="i"><use href="#i-bin"/></svg></button></li>
+        </ul>
+        <form class="pair"><label>Nom<input class="mono" placeholder="SMTP_PASSWORD"></label><label>Valeur<input type="password" autocomplete="off"></label><button type="button" class="btn">Enregistrer le secret</button></form>
+      </section>
+
+      <section class="delete box">
+        <h2>Supprimer l'app</h2>
+        <p class="hint">Le site est retiré et son historique avec. Pour confirmer, tape le nom de l'app.</p>
+        <form class="inline"><label>Nom de l'app (Atelier)<input></label><button type="button" class="btn danger" disabled>Supprimer</button></form>
+      </section>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────── Relecture (admin) ───────────── -->
+<section id="relecture" class="screen">
+  <h1>Relecture</h1>
+  <div class="queue">
+    <article class="box review t3">
+      <header><span class="tile"><svg class="i"><use href="#i-react"/></svg></span>
+        <div class="id"><h2>Recettes v1</h2><span class="url">recettes-alice.mdlmr.fr</span></div>
+        <p class="facts"><span>React</span><span>par alice</span><span>il y a 40 min</span></p></header>
+      <p class="links"><a href="#relecture"><svg class="i"><use href="#i-pr"/></svg>Voir le diff</a><a href="#relecture"><svg class="i"><use href="#i-play"/></svg>Voir le run CI</a></p>
+      <dl><dt>Zip</dt><dd>2,4 Mo</dd><dt>Image</dt><dd><code>sha256:9f2c41d07ab3e6…c81b</code></dd><dt>Retirés</dt><dd><code>node_modules/</code></dd><dt>Variables de build</dt><dd><code>VITE_API_URL=https://api.example.org</code></dd></dl>
+      <div class="acts"><button class="btn primary">Approuver</button>
+        <details><summary class="btn">Refuser…</summary><form><label>Motif du refus (envoyé à la personne)<textarea rows="3"></textarea></label><button type="button" class="btn danger">Refuser</button></form></details></div>
+    </article>
+    <article class="box review t1">
+      <header><span class="tile"><svg class="i"><use href="#i-html"/></svg></span>
+        <div class="id"><h2>Club photo v7</h2><span class="url">club-photo-bruno.mdlmr.fr</span></div>
+        <p class="facts"><span>Site statique</span><span>par bruno</span><span>il y a 12 min</span></p></header>
+      <p class="links"><a href="#relecture"><svg class="i"><use href="#i-pr"/></svg>Voir le diff</a><a href="#relecture"><svg class="i"><use href="#i-play"/></svg>Voir le run CI</a></p>
+      <dl><dt>Zip</dt><dd>18,1 Mo</dd><dt>Image</dt><dd><code>sha256:41be7700c2d9f5…07ae</code></dd></dl>
+      <div class="acts"><button class="btn primary">Approuver</button>
+        <details><summary class="btn">Refuser…</summary><form><label>Motif du refus (envoyé à la personne)<textarea rows="3"></textarea></label><button type="button" class="btn danger">Refuser</button></form></details></div>
+    </article>
+  </div>
+</section>
+
+<!-- ───────────── Connexion ───────────── -->
+<section id="connexion" class="screen">
+  <div class="login box">
+    <a class="brand" href="#accueil"><span class="mark" aria-hidden="true">k</span><span class="word">khoster</span></a>
+    <h1>Connexion</h1>
+    <form>
+      <label>Email<input type="email" value="alice@example.org" autocomplete="off"></label>
+      <label>Mot de passe<input type="password" aria-invalid="true" aria-describedby="login-err" autocomplete="off"><small id="login-err" class="error">Email ou mot de passe incorrect.</small></label>
+      <a class="btn primary" href="#accueil">Se connecter</a>
+    </form>
+    <a class="forgot" href="#connexion">Mot de passe oublié ?</a>
+  </div>
+</section>
+</main>
+
+<dialog class="box" aria-labelledby="dialog-title">
+  <h2 id="dialog-title">Revenir à la v2 ?</h2>
+  <p class="hint">Le site repasse sur l'image déjà construite de la v2, sans nouvelle relecture. La version en ligne reste dans l'historique.</p>
+  <form method="dialog"><button class="btn">Annuler</button><button class="btn primary">Revenir à cette version</button></form>
+</dialog>
+
+<!-- Outil de comparaison : ne fait pas partie des maquettes -->
+<aside class="switcher" aria-label="Changer de proposition">
+  <button data-step="-1" aria-label="Proposition précédente">‹</button>
+  <select id="style" aria-label="Proposition"></select>
+  <button data-step="1" aria-label="Proposition suivante">›</button>
+  <select id="screen" aria-label="Écran"><option value="accueil">Accueil</option><option value="app">Page d'une app</option><option value="relecture">Relecture</option><option value="connexion">Connexion</option></select>
+</aside>
+
+<script>
+  const $ = (s) => document.querySelector(s);
+  const go = (n) => { location.href = `?s=${((n + 7) % 8) + 1}${location.hash}`; };
+  $('#style').innerHTML = STYLES.map(([, name], i) => `<option value="${i + 1}">${i + 1}. ${name}</option>`).join('');
+  $('#style').value = current;
+  $('#style').onchange = (e) => go(Number(e.target.value));
+  $('#screen').onchange = (e) => { location.hash = e.target.value; };
+  document.querySelectorAll('[data-step]').forEach((b) => { b.onclick = () => go(current + Number(b.dataset.step)); });
+  document.querySelector('[data-dialog]').onclick = () => $('dialog').showModal();
+  document.querySelectorAll('[data-off]').forEach((a) => { a.onclick = (e) => e.preventDefault(); a.title = 'Non maquetté'; });
+
+  function sync() {
+    const screen = location.hash.slice(1) || 'accueil';
+    $('#screen').value = screen;
+    const active = screen === 'app' ? 'accueil' : screen;
+    document.querySelectorAll('.nav nav a:not([data-off])').forEach((a) => {
+      if (a.hash === `#${active}`) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    });
+    scrollTo(0, 0);
+  }
+  addEventListener('hashchange', sync);
+  sync();
+
+  // Each chart carries both a line and bars: the stylesheet shows one of them.
+  document.querySelectorAll('figure[data-points]').forEach((f) => {
+    const p = f.dataset.points.split(',').map(Number);
+    const max = Math.max(...p);
+    const y = (v) => 58 - (v / max) * 54;
+    const line = p.map((v, i) => `${(i * 240) / (p.length - 1)},${y(v)}`).join(' ');
+    f.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 240 60" preserveAspectRatio="none" role="img" aria-label="Maximum ${max} sur 24 h">
+      <g class="line"><polygon points="0,60 ${line} 240,60"/><polyline points="${line}"/></g>
+      <g class="bars">${p.map((v, i) => `<rect x="${i * 10 + 1}" width="8" y="${y(v)}" height="${60 - y(v)}"/>`).join('')}</g></svg>`);
+  });
+</script>
+</body>
+</html>

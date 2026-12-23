@@ -1,0 +1,48 @@
+/* 8. Nuit verte : thème sombre vert bouteille, titres en serif, laiton discret. Posé, presque un carton d'invitation. */
+@import url('https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300..600&family=Source+Sans+3:wght@400..700&family=Geist+Mono&display=swap');
+:root {
+  color-scheme: dark;
+  --font: "Source Sans 3", sans-serif; --head: "Newsreader", Georgia, serif;
+  --bg: #17362f; --surface: #1e433a; --ink: #f1f0e6; --soft: #b3c6bc; --line: #36594f; --edge: #72948a; --field: #17362f;
+  --accent: #e0c58f; --on-accent: #1b2f28; --track: #36594f;
+  --ok: #a5e0b0; --ok-bg: #2a5a47; --info: #b4d5f5; --info-bg: #2a5060; --warn: #f5cf87; --warn-bg: #504c2c; --err: #ffb9a6; --err-bg: #5b3b34;
+  --iw: 1.4; --radius: 4px; --btn-radius: 4px; --meter-radius: 3px; --pad: 28px; --gap: 24px; --w: 1120px;
+}
+body { font-size: 17px; }
+h1, h2, h3, .brand, .drop strong { font-weight: 400; }
+h1 { font-size: 58px; letter-spacing: -.02em; } h2 { font-size: 28px; letter-spacing: -.01em; } .usage h3 { font-size: 20px; }
+.nav { width: min(var(--w), 100% - 40px); margin: 0 auto; padding: 22px 0; border-bottom: 1px solid var(--line); }
+.nav .mark { display: none; } .brand { font-size: 30px; font-weight: 400; }
+.nav nav a .i { display: none; } .nav nav a[aria-current] { color: var(--accent); font-weight: 500; }
+.count { background: none; color: var(--accent); padding: 0; min-width: 0; font-size: 15px; }
+.avatar { background: none; border: 1px solid var(--accent); color: var(--accent); font: 400 19px var(--head); }
+.home { gap: 56px !important; }
+.hello { justify-items: center; text-align: center; padding: 36px 0 0; gap: 20px; } .summary { justify-content: center; gap: 8px 28px; }
+.chip { font-weight: 500; font-size: 15px; }
+.app-list { grid-template-columns: 1fr 1fr; gap: 0 56px; }
+.app { grid-template-columns: 1fr auto; gap: 4px 20px; padding: 26px 0; border-top: 1px solid var(--line); align-items: baseline; }
+.app .tile { display: none; }
+.app h3 { font-size: 38px; letter-spacing: -.015em; } .app:hover h3 a { color: var(--accent); text-decoration: none; }
+.app .facts { grid-column: 1 / -1; } .url, .facts { font-size: 16px; }
+.btn { font-weight: 500; font-size: 16px; } .btn:hover { filter: brightness(1.1); } .btn.primary { font-weight: 600; }
+.quotas { grid-template-columns: 1fr 1fr; gap: 24px 56px; padding: 36px; } .quotas h2 { grid-column: 1 / -1; } .meters { grid-template-columns: 1fr; } .usage { margin: 0; }
+.meter i { height: 4px; }
+.app-head .tile { display: none; } .app-head { padding-bottom: 12px; }
+.detail { grid-template-columns: 1fr 1fr; } .release { grid-column: 1 / -1; padding: 36px; }
+.steps { grid-template-columns: repeat(6, 1fr); }
+.steps li { display: block; text-align: center; padding: 0 8px !important; } .steps b, .steps small { display: block; } .steps b { font-weight: 500; }
+.steps li:not(:last-child)::before { left: calc(50% + 24px); right: calc(-50% + 24px); top: 17px; bottom: auto; width: auto; height: 1px; }
+.dot { width: 36px; height: 36px; margin: 0 auto 12px; background: none; border: 1px solid var(--edge); } .done .dot, .now .dot { border-color: transparent; }
+.done .dot { background: var(--ok-bg); } .now .dot { background: var(--info-bg); }
+.release-foot { grid-template-columns: 1fr auto auto; align-items: center; gap: 28px; margin-top: 16px; border-top: 1px solid var(--line); padding-top: 20px; }
+.drop { border-width: 1px; border-color: var(--accent); padding: 44px 20px; } .drop strong { font-size: 28px; font-weight: 400; }
+figure polyline { stroke-width: 1.5; } figcaption b { font: 400 22px var(--head); }
+.charts { grid-template-columns: 1fr; }
+pre { background: #0f2721; color: #dfe8e0; }
+.review { padding: 32px; } .tile { color: var(--accent); }
+.login { padding: 44px; } .login .brand { justify-self: center; } .login .mark { display: none; } .login h1 { font-size: 40px; text-align: center; } .forgot { justify-self: center; }
+@media (max-width: 899px) {
+  h1 { font-size: 42px; } .app-list, .quotas, .detail, .release-foot { grid-template-columns: 1fr; }
+  .steps { grid-template-columns: 1fr; gap: 14px; } .steps li { display: grid; grid-template-columns: 36px 1fr; text-align: left; padding: 0 !important; } .steps li::before { display: none; } .dot { margin: 0; }
+}
+@media (max-width: 480px) { .app { grid-template-columns: 1fr; } .quotas, .release, .login { padding: 24px; } }
