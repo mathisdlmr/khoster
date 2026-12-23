@@ -76,7 +76,7 @@ Seul nouveau composant d'infra : l'opérateur CloudNativePG, à ajouter dans le 
 
 | Couche | Choix |
 |---|---|
-| Frontend | Next.js (App Router), TypeScript, Tailwind CSS, shadcn/ui, TanStack Query, React Hook Form + Zod, Phosphor Icons (Fill), polices Bricolage Grotesque + Geist Mono |
+| Frontend | Next.js (App Router), TypeScript, Tailwind CSS, shadcn/ui, TanStack Query, React Hook Form + Zod, Phosphor Icons (Bold), polices Figtree + Geist Mono |
 | API et worker | NestJS, Prisma, BullMQ, nestjs-pino, prom-client, OpenTelemetry SDK, `@kubernetes/client-node` (lecture des CRs), Octokit |
 | Contrats | Schémas Zod partagés (`packages/contracts`), OpenAPI généré par l'API |
 | Opérateur | Go, kubebuilder, controller-runtime, envtest + Ginkgo |

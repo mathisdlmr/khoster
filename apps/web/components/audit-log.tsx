@@ -43,14 +43,14 @@ export function AuditLog() {
   return (
     <div className="grid gap-3">
       <div className="flex items-center gap-2">
-        <label htmlFor="audit-domain" className="text-[13px] font-semibold">
+        <label htmlFor="audit-domain" className="text-sm font-semibold">
           Actions
         </label>
         <select
           id="audit-domain"
           value={domain}
           onChange={(event) => setDomain(event.target.value as typeof domain)}
-          className="rounded-full border bg-background px-3 py-1 text-[13px]"
+          className="h-[38px] rounded-full border bg-card px-3 text-sm"
         >
           <option value="">Toutes</option>
           {AUDIT_DOMAINS.map((d) => (
@@ -61,21 +61,21 @@ export function AuditLog() {
         </select>
       </div>
       {log.isError && <p className="text-err">{errorMessage(log.error)}</p>}
-      <ul className="divide-y rounded-xl border bg-card px-4">
+      <ul className="divide-y panel px-4">
         {entries.map((e) => (
           <li key={e.id} className="grid gap-0.5 py-2.5 sm:grid-cols-[10rem_1fr]">
-            <time dateTime={e.createdAt} className="text-[12.5px] text-muted-foreground">
+            <time dateTime={e.createdAt} className="text-sm text-muted-foreground">
               {when.format(new Date(e.createdAt))}
             </time>
             <div className="grid gap-0.5">
               <span>
-                <span className="font-mono text-[13px] font-semibold">{e.action}</span>{' '}
+                <span className="font-mono text-sm font-semibold">{e.action}</span>{' '}
                 <span className="text-muted-foreground">
                   par {e.actor ? e.actor.displayName : 'le système ou un compte supprimé'}
                 </span>
               </span>
               {(Object.keys(e.metadata).length > 0 || e.ip) && (
-                <span className="font-mono text-[12px] text-muted-foreground [overflow-wrap:anywhere]">
+                <span className="font-mono text-[13px] text-muted-foreground [overflow-wrap:anywhere]">
                   {Object.keys(e.metadata).length > 0 && JSON.stringify(e.metadata)}
                   {e.ip && ` · ${e.ip}`}
                 </span>

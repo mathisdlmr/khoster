@@ -17,7 +17,7 @@ Deux objectifs de même poids : un produit utilisé pour de vrai, et une vitrine
 | `docs/README.md` | Index du cahier des charges : specs, ADR, questions ouvertes |
 | `docs/specs/` | `00-prd` produit, `01-architecture`, `02-operator`, `03-build-pipeline`, `04-data-model`, `05-security`, `06-engineering` (conventions), `07-design-system`, `08-roadmap` |
 | `docs/adr/` | Décisions. Revenir sur une décision = écrire un nouvel ADR qui remplace l'ancien |
-| `docs/design/reference.html` | Maquette de référence du design system |
+| `docs/design/propositions/index.html?s=6` | Maquette de référence du design system |
 | `tasks/` | Plan et tâches du milestone en cours |
 
 Avant une tâche, lire la spec qui la concerne (pas toutes). Les specs font foi ; en cas d'écart avec le code, le signaler.
