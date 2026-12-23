@@ -67,7 +67,10 @@ function Body(p: ReleaseProps) {
       return (
         <Text>
           {release[0]!.toUpperCase() + release.slice(1)} est en ligne sur{' '}
-          <Link href={p.siteUrl}>{p.siteUrl?.replace(/^https:\/\//, '')}</Link>.
+          <Link href={p.siteUrl} style={{ color: colors.primary }}>
+            {p.siteUrl?.replace(/^https:\/\//, '')}
+          </Link>
+          .
         </Text>
       );
     case 'rejected':
@@ -88,7 +91,11 @@ function Body(p: ReleaseProps) {
           L'image de {release} n'a pas pu être construite.{' '}
           {p.runUrl ? (
             <>
-              Les <Link href={p.runUrl}>logs du build</Link> disent pourquoi.
+              Les{' '}
+              <Link href={p.runUrl} style={{ color: colors.primary }}>
+                logs du build
+              </Link>{' '}
+              disent pourquoi.
             </>
           ) : null}{' '}
           Corrige le projet et dépose un nouveau zip.
