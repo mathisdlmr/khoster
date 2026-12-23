@@ -41,9 +41,9 @@ export function AppSecrets({ app }: { app: App }) {
   });
 
   return (
-    <section className="grid content-start gap-3 rounded-xl border bg-card p-4">
+    <section className="grid grid-cols-1 content-start gap-3 panel p-[18px]">
       <h2>Secrets</h2>
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         Lus par le serveur Next.js, jamais affichés ni envoyés aux visiteurs. Une modification prend
         effet au prochain déploiement.
       </p>
@@ -51,9 +51,9 @@ export function AppSecrets({ app }: { app: App }) {
         <ul className="divide-y">
           {app.secretKeys.map((name) => (
             <li key={name} className="flex items-center gap-2 py-2">
-              <KeyIcon weight="fill" aria-hidden className="text-muted-foreground" />
-              <span className="flex-1 font-mono text-[13px]">{name}</span>
-              <span className="text-[12.5px] text-muted-foreground">••••••</span>
+              <KeyIcon weight="bold" aria-hidden className="text-muted-foreground" />
+              <span className="flex-1 font-mono text-sm">{name}</span>
+              <span className="text-sm text-muted-foreground">••••••</span>
               <Button
                 size="icon"
                 variant="ghost"
@@ -61,7 +61,7 @@ export function AppSecrets({ app }: { app: App }) {
                 disabled={remove.isPending}
                 onClick={() => remove.mutate(name)}
               >
-                <TrashIcon weight="fill" aria-hidden />
+                <TrashIcon weight="bold" aria-hidden />
               </Button>
             </li>
           ))}

@@ -62,7 +62,7 @@ export function Sparkline({
 }) {
   const [hover, setHover] = useState<number>();
   if (points.length < 2) {
-    return <p className="h-12 text-[12.5px] text-muted-foreground">Pas encore de données.</p>;
+    return <p className="h-12 text-sm text-muted-foreground">Pas encore de données.</p>;
   }
   const t0 = points[0]![0];
   const t1 = points.at(-1)![0];
@@ -73,7 +73,7 @@ export function Sparkline({
   const shown = hover === undefined ? undefined : points[hover];
   return (
     <div className="grid gap-1">
-      <p className="h-4 text-[12px] text-muted-foreground" aria-live="polite">
+      <p className="h-4 text-[13px] text-muted-foreground" aria-live="polite">
         {shown
           ? `${(daily ? day : at).format(shown[0])} : ${format(shown[1])}`
           : `max ${format(max)}`}
@@ -130,7 +130,7 @@ export function AppActivityPanel({ appId }: { appId: string }) {
     refetchInterval: 60_000,
   });
   return (
-    <section className="grid content-start gap-3 rounded-xl border bg-card p-4">
+    <section className="grid grid-cols-1 content-start gap-3 panel p-[18px]">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="flex-1">Activité</h2>
         <label className="sr-only" htmlFor="activity-since">
@@ -140,7 +140,7 @@ export function AppActivityPanel({ appId }: { appId: string }) {
           id="activity-since"
           value={since}
           onChange={(event) => setSince(event.target.value as typeof since)}
-          className="rounded-full border bg-background px-3 py-1 text-[13px]"
+          className="h-[38px] rounded-full border bg-card px-3 text-sm"
         >
           {ACTIVITY_WINDOWS.map((w) => (
             <option key={w} value={w}>
@@ -158,8 +158,8 @@ export function AppActivityPanel({ appId }: { appId: string }) {
             return (
               <div key={key} className="grid gap-1">
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-[13px] font-semibold">{label}</span>
-                  <span className="font-mono text-[15px] tabular-nums">
+                  <span className="text-sm font-semibold">{label}</span>
+                  <span className="text-lg font-bold tabular-nums">
                     {last === undefined ? '—' : format(last)}
                   </span>
                 </div>

@@ -48,7 +48,7 @@ export default function ForgotPasswordPage() {
           </Button>
         </form>
       )}
-      <Link href="/login" className="text-[13px]">
+      <Link href="/login" className="text-sm">
         Retour à la connexion
       </Link>
     </>

@@ -2,7 +2,7 @@ import type { AppType } from '@khoster/contracts';
 import { AtomIcon, FileHtmlIcon, TriangleIcon } from '@phosphor-icons/react';
 import { cn } from 'cn';
 
-const colours = ['bg-c1', 'bg-c2', 'bg-c3', 'bg-c4'];
+const colours = ['bg-c1 text-c1-fg', 'bg-c2 text-c2-fg', 'bg-c3 text-c3-fg', 'bg-c4 text-c4-fg'];
 export const typeIcons = { STATIC: FileHtmlIcon, REACT: AtomIcon, NEXTJS: TriangleIcon };
 export const typeLabels: Record<AppType, string> = {
   STATIC: 'Site statique',
@@ -17,7 +17,7 @@ function colour(id: string): string {
   return colours[Math.abs(hash) % colours.length]!;
 }
 
-/** Coloured tile with the icon of the app type. */
+/** Coloured disc with the icon of the app type. */
 export function AppTile({
   id,
   type,
@@ -30,13 +30,9 @@ export function AppTile({
   const Icon = typeIcons[type];
   return (
     <span
-      className={cn(
-        'grid size-9 shrink-0 place-items-center rounded-[10px] text-tile-fg',
-        colour(id),
-        className,
-      )}
+      className={cn('grid size-12 shrink-0 place-items-center rounded-full', colour(id), className)}
     >
-      <Icon weight="fill" aria-hidden className="size-[18px]" />
+      <Icon weight="bold" aria-hidden className="size-[45%]" />
     </span>
   );
 }

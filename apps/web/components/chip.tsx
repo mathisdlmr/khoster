@@ -26,12 +26,12 @@ export function Chip({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full py-1 pr-3 pl-2 text-[12.5px] font-semibold',
+        'inline-flex items-center gap-1.5 rounded-full py-1 pr-[11px] pl-[7px] text-sm font-semibold whitespace-nowrap',
         tones[tone],
       )}
     >
       <IconComponent
-        weight="fill"
+        weight="bold"
         aria-hidden
         className={cn('size-4', pulse && 'animate-pulse-status')}
       />

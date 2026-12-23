@@ -38,14 +38,14 @@ export default function AdminUserPage() {
     <section className="grid gap-4">
       <Link
         href="/admin/users"
-        className="flex w-fit items-center gap-1.5 text-[13px] text-muted-foreground"
+        className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground"
       >
-        <ArrowLeftIcon weight="fill" aria-hidden /> Utilisateurs
+        <ArrowLeftIcon weight="bold" aria-hidden /> Utilisateurs
       </Link>
       {user && (
         <div className="grid">
           <h1>{user.displayName}</h1>
-          <span className="font-mono text-[12px] text-muted-foreground">
+          <span className="font-mono text-[13px] text-muted-foreground">
             {user.slug} · {user.email}
           </span>
         </div>
@@ -55,14 +55,14 @@ export default function AdminUserPage() {
         {apps.isError && <p className="text-err">{errorMessage(apps.error)}</p>}
         {apps.data?.length === 0 && <p className="text-muted-foreground">Aucune app.</p>}
         {apps.data && apps.data.length > 0 && (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
+          <div className="grid gap-4 md:grid-cols-2">
             {apps.data.map((app) => (
               <AppCard key={app.id} app={app} />
             ))}
           </div>
         )}
       </section>
-      <section className="grid gap-3 rounded-xl border bg-card p-4">
+      <section className="grid gap-3 panel p-[18px]">
         <h2>Quota</h2>
         {quota.isError && <p className="text-err">{errorMessage(quota.error)}</p>}
         {quota.data && (

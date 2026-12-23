@@ -29,7 +29,7 @@ const date = new Intl.DateTimeFormat('fr-FR', {
 
 function Box({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="grid content-start gap-3.5 rounded-xl border bg-card p-4">
+    <section className="grid grid-cols-1 content-start gap-3.5 panel p-[18px]">
       <h2>{title}</h2>
       {children}
     </section>
@@ -95,9 +95,11 @@ function Invitations() {
   return (
     <ul className="divide-y">
       {invitations.data.map((invitation) => (
-        <li key={invitation.id} className="flex items-center gap-3 py-2.5">
-          <span className="flex-1 font-mono text-[13px]">{invitation.email}</span>
-          <span className="text-[12.5px] text-muted-foreground">
+        <li key={invitation.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
+          <span className="min-w-48 flex-1 font-mono text-sm [overflow-wrap:anywhere]">
+            {invitation.email}
+          </span>
+          <span className="text-sm text-muted-foreground">
             expire le {date.format(new Date(invitation.expiresAt))}
           </span>
           <Button
@@ -156,7 +158,7 @@ function Users({ me }: { me: string }) {
               <Link href={`/admin/users/${user.id}`} className="w-fit font-semibold">
                 {user.displayName}
               </Link>
-              <span className="font-mono text-[12px] text-muted-foreground">
+              <span className="font-mono text-[13px] text-muted-foreground">
                 {user.slug} · {user.email}
               </span>
             </div>
@@ -209,8 +211,8 @@ export default function AdminUsersPage() {
   return (
     <>
       <h1>Utilisateurs</h1>
-      <div className="grid gap-3 md:grid-cols-[1fr_1.3fr]">
-        <div className="grid content-start gap-3">
+      <div className="grid gap-3 lg:grid-cols-[1fr_1.5fr]">
+        <div className="grid grid-cols-1 content-start gap-3">
           <Box title="Inviter">
             <InviteForm />
           </Box>

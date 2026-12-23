@@ -2,12 +2,12 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 
-/* Design system "Kiosque Quotidien": docs/specs/07-design-system.md, docs/design/reference.html. */
+/* Design system "Fil": docs/specs/07-design-system.md, mockup docs/design/propositions/index.html?s=6. */
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: var(--font-bricolage), system-ui, sans-serif;
+  --font-sans: var(--font-figtree), system-ui, sans-serif;
   --font-heading: var(--font-sans);
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
@@ -45,11 +45,14 @@
   --color-c2: var(--c2);
   --color-c3: var(--c3);
   --color-c4: var(--c4);
-  --color-tile-fg: var(--tile-fg);
+  --color-c1-fg: var(--c1-fg);
+  --color-c2-fg: var(--c2-fg);
+  --color-c3-fg: var(--c3-fg);
+  --color-c4-fg: var(--c4-fg);
 
   --radius-sm: 8px; /* code badges */
-  --radius-md: 10px; /* app tiles */
-  --radius-lg: var(--radius); /* cards, boxes, terminal, drop zone */
+  --radius-md: 10px; /* fields, logs, choices */
+  --radius-lg: var(--radius); /* panels, drop zone */
   --radius-xl: var(--radius);
 
   --animate-pulse-status: pulse-status 1.6s ease-in-out infinite;
@@ -62,82 +65,89 @@
 
 :root {
   --radius: 12px;
-  --background: #f7f7f9;
+  --background: #f0f2f5;
   --card: #ffffff;
-  --muted: #f0eff4;
-  --border: #e4e2eb;
-  --foreground: #1d1b26;
-  --muted-foreground: #5c596a;
-  --primary: #5446c2;
+  --muted: #e7eaee;
+  --border: #dfe3e8;
+  --foreground: #1c2b33;
+  --muted-foreground: #596771;
+  --primary: #0a5fe0;
   --primary-foreground: #ffffff;
-  --ring: #5446c2;
-  --ok: #0b6b3a;
-  --ok-bg: #d4f4e2;
-  --info: #1f55c7;
-  --info-bg: #dce7ff;
-  --warn: #8a4b00;
-  --warn-bg: #ffe9c7;
-  --err: #b3261e;
-  --err-bg: #ffdcd8;
-  --c1: #ffe0cc;
-  --c2: #cdeee3;
-  --c3: #ffd9e8;
-  --c4: #d3e7ff;
-  --tile-fg: #3a3550;
+  --ring: #0a5fe0;
+  --ok: #1b6b35;
+  --ok-bg: #dbf3e0;
+  --info: #0a55c8;
+  --info-bg: #e1edff;
+  --warn: #7d4e00;
+  --warn-bg: #fdeecb;
+  --err: #b8202c;
+  --err-bg: #fde3e5;
+  --c1: #ffe2b8;
+  --c1-fg: #7a4400;
+  --c2: #cdf0ea;
+  --c2-fg: #0a5d52;
+  --c3: #f9d9ec;
+  --c3-fg: #8c1d62;
+  --c4: #d5e5ff;
+  --c4-fg: #0a4db8;
+  --shadow: 0 1px 2px rgb(20 35 50 / 0.16);
 }
 
 .dark {
   color-scheme: dark;
-  --background: #17161d;
-  --card: #1f1e27;
-  --muted: #282632;
-  --border: #34313f;
-  --foreground: #ecebf2;
-  --muted-foreground: #a7a3b6;
-  --primary: #b3a8f2;
-  --primary-foreground: #17161d;
-  --ring: #b3a8f2;
-  --ok: #7be0a8;
-  --ok-bg: #173527;
-  --info: #94b6ff;
-  --info-bg: #1c2a4d;
-  --warn: #ffc46b;
-  --warn-bg: #3d2a0e;
-  --err: #ff9a90;
-  --err-bg: #43201d;
-  --c1: #4a3528;
-  --c2: #22433a;
-  --c3: #4a2a3a;
-  --c4: #253a55;
-  --tile-fg: #ecebf2;
+  --background: #14191f;
+  --card: #212830;
+  --muted: #323b45;
+  --border: #38424d;
+  --foreground: #e6eaee;
+  --muted-foreground: #aab4be;
+  --primary: #7db0ff;
+  --primary-foreground: #0b1a30;
+  --ring: #7db0ff;
+  --ok: #86d99b;
+  --ok-bg: #1d3a27;
+  --info: #93bdff;
+  --info-bg: #1c3357;
+  --warn: #f3c56a;
+  --warn-bg: #40300f;
+  --err: #ff9d9d;
+  --err-bg: #4a2226;
+  --c1: #4d3714;
+  --c1-fg: #ffcf8f;
+  --c2: #17423c;
+  --c2-fg: #93e0d2;
+  --c3: #4b2340;
+  --c3-fg: #f7b3dc;
+  --c4: #1f3a63;
+  --c4-fg: #a9caff;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+}
+
+/* The white surface everything sits on: a hair of shadow, no border. */
+@utility panel {
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
 }
 
 @layer base {
-  /* Sizes are in px: on a computer screen the whole interface is scaled up a notch. */
-  @media (min-width: 1024px) {
-    html {
-      zoom: 1.1;
-    }
-  }
   * {
     @apply border-border;
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    font-size: 14px;
+    font-size: 16px;
     line-height: 1.5;
-    font-optical-sizing: auto;
   }
   h1 {
-    font-size: 26px;
-    line-height: 1.25;
-    font-weight: 600;
-    letter-spacing: -0.02em;
+    font-size: 30px;
+    line-height: 1.15;
+    font-weight: 700;
   }
   h2 {
-    font-size: 19px;
-    font-weight: 600;
-    letter-spacing: -0.01em;
+    font-size: 20px;
+    line-height: 1.2;
+    font-weight: 700;
   }
   a {
     @apply text-primary font-medium;
@@ -147,7 +157,7 @@
   }
   :focus-visible {
     outline: 3px solid var(--ring);
-    outline-offset: 3px;
+    outline-offset: 2px;
   }
   a,
   button {

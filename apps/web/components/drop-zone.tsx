@@ -54,7 +54,7 @@ export function DropZone({
         onDragLeave={() => setOver(false)}
         onDrop={onDrop}
         className={cn(
-          'relative grid cursor-pointer content-center justify-items-center gap-2.5 rounded-xl border-2 border-dashed border-[color-mix(in_srgb,var(--primary)_45%,var(--border))] bg-card p-6 text-center transition-colors duration-150',
+          'relative grid cursor-pointer content-center justify-items-center gap-2.5 rounded-xl border-2 border-dashed border-[color-mix(in_srgb,var(--primary)_45%,var(--border))] bg-card px-5 py-8 text-center transition-colors duration-150',
           'hover:bg-[color-mix(in_srgb,var(--primary)_7%,var(--card))] has-[:focus-visible]:bg-[color-mix(in_srgb,var(--primary)_7%,var(--card))] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary',
           over && 'bg-[color-mix(in_srgb,var(--primary)_7%,var(--card))]',
           busy && 'cursor-progress opacity-70',
@@ -71,14 +71,14 @@ export function DropZone({
             event.target.value = ''; // the same file can be picked again
           }}
         />
-        <span className="grid size-[52px] place-items-center rounded-2xl bg-muted text-primary">
+        <span className="grid size-[52px] place-items-center rounded-full bg-info-bg text-info">
           <CloudArrowUpIcon
-            weight="fill"
+            weight="bold"
             aria-hidden
             className={cn('size-[26px]', busy && 'animate-pulse-status')}
           />
         </span>
-        <strong className="text-base font-semibold">
+        <strong className="text-[19px] leading-tight font-bold">
           {busy ? 'Envoi en cours…' : file ? 'Le zip a bien été chargé' : 'Lâche ton zip ici'}
         </strong>
         {file ? (
@@ -99,7 +99,7 @@ export function DropZone({
         </Button>
       )}
       {error && (
-        <p role="alert" className="text-[12.5px] font-semibold text-err">
+        <p role="alert" className="text-sm font-semibold text-err">
           {error}
         </p>
       )}

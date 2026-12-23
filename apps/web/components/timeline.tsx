@@ -32,19 +32,22 @@ export function Timeline({ release }: { release: ReleaseDetails }) {
       {steps.map((step, i) => {
         const StepIcon = step.state === 'failed' ? XCircleIcon : icons[step.key];
         return (
-          <li key={step.key} className="relative grid grid-cols-[28px_1fr] gap-3 pb-3 last:pb-0">
+          <li
+            key={step.key}
+            className="relative grid grid-cols-[32px_1fr] gap-3 pb-4 leading-snug last:pb-0"
+          >
             {i < steps.length - 1 && (
               <span
                 aria-hidden
                 className={cn(
-                  'absolute top-[30px] bottom-0.5 left-[13px] w-0.5 rounded-full',
-                  step.state === 'done' ? 'bg-ok-bg' : 'bg-muted',
+                  'absolute top-8 bottom-0 left-[15px] w-0.5',
+                  step.state === 'done' ? 'bg-ok' : 'bg-muted',
                 )}
               />
             )}
             <span
               className={cn(
-                'grid size-7 place-items-center rounded-[9px]',
+                'grid size-8 place-items-center rounded-full',
                 step.state === 'done' && 'bg-ok-bg text-ok',
                 step.state === 'now' && 'bg-info-bg text-info',
                 step.state === 'failed' && 'bg-err-bg text-err',
@@ -52,9 +55,9 @@ export function Timeline({ release }: { release: ReleaseDetails }) {
               )}
             >
               <StepIcon
-                weight="fill"
+                weight="bold"
                 aria-hidden
-                className={cn('size-[15px]', step.state === 'now' && 'animate-pulse-status')}
+                className={cn('size-[17px]', step.state === 'now' && 'animate-pulse-status')}
               />
             </span>
             <div className="grid">
@@ -64,7 +67,7 @@ export function Timeline({ release }: { release: ReleaseDetails }) {
               </b>
               <small
                 className={cn(
-                  'text-[13px] text-muted-foreground',
+                  'text-sm text-muted-foreground',
                   step.state === 'failed' && 'text-err',
                 )}
               >
