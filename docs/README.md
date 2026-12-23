@@ -52,8 +52,3 @@ Chaque décision prise pendant le cadrage a son fichier dans [adr/](adr/). Une s
 ## Capacité
 
 Les NUC ont environ 20 Go de mémoire libre. La plateforme en réserve environ 3 Go (Postgres 1 Go, api et worker 512 Mo chacun, web 256 Mo, Redis 256 Mo, opérateur 128 Mo, marge). Il reste de quoi faire tourner une soixantaine d'apps à 256 Mo, bien au-delà du besoin de quelques proches.
-
-## Questions ouvertes
-
-- Images GHCR privées : GHCR n'accepte pas forcément les tokens de GitHub App pour le pull. Un PAT classique `read:packages` est probablement nécessaire pour le pull secret des tenants. À vérifier au milestone M4.
-- `CreateNamespace=true` d'ArgoCD dans un AppProject qui n'autorise pas `Namespace` : à vérifier. La spec actuelle fait créer les namespaces par l'opérateur, ce qui évite la question.
