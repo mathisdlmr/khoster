@@ -23,7 +23,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <>
       <Nav user={user} onLogout={logout} />
-      <main className="mx-auto grid w-[min(1100px,calc(100%-32px))] gap-9 pt-8 pb-20">
+      <main className="mx-auto grid grid-cols-1 w-[min(1280px,calc(100%-32px))] gap-6 pt-7 pb-20">
         {children}
       </main>
     </>

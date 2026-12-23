@@ -14,7 +14,7 @@ export function Field({
     [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined;
   return (
     <div className="grid gap-1.5">
-      <Label htmlFor={id} className="text-[13px] font-semibold">
+      <Label htmlFor={id} className="text-sm font-semibold">
         {label}
       </Label>
       <Input
@@ -24,12 +24,12 @@ export function Field({
         {...input}
       />
       {hint && (
-        <p id={`${id}-hint`} className="text-[12.5px] text-muted-foreground">
+        <p id={`${id}-hint`} className="text-sm text-muted-foreground">
           {hint}
         </p>
       )}
       {error && (
-        <p id={`${id}-error`} className="text-[12.5px] font-semibold text-err">
+        <p id={`${id}-error`} className="text-sm font-semibold text-err">
           {error}
         </p>
       )}
@@ -40,10 +40,7 @@ export function Field({
 export function FormError({ message }: { message?: string }) {
   if (!message) return null;
   return (
-    <p
-      role="alert"
-      className="rounded-[10px] bg-err-bg px-3 py-2 text-[13px] font-semibold text-err"
-    >
+    <p role="alert" className="rounded-[10px] bg-err-bg px-3 py-2 text-sm font-semibold text-err">
       {message}
     </p>
   );

@@ -33,10 +33,10 @@ export function ConfirmDialog({
       ref={ref}
       onClose={onClose}
       aria-labelledby="confirm-dialog-title"
-      className="m-auto w-[min(440px,calc(100vw-32px))] rounded-xl border bg-card p-5 text-foreground backdrop:bg-black/40"
+      className="m-auto w-[min(440px,calc(100vw-32px))] panel p-5 text-foreground backdrop:bg-black/40"
     >
       <h2 id="confirm-dialog-title">{title}</h2>
-      <p className="mt-2 text-[13px] text-muted-foreground">{children}</p>
+      <p className="mt-2 text-sm text-muted-foreground">{children}</p>
       <div className="mt-4 flex justify-end gap-2">
         <Button variant="secondary" onClick={onClose}>
           Annuler

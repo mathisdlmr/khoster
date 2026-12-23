@@ -22,8 +22,8 @@ function Env({ title, env }: { title: string; env: Record<string, string> }) {
   if (entries.length === 0) return null;
   return (
     <div className="grid gap-1">
-      <h4 className="text-[13px] font-semibold">{title}</h4>
-      <ul className="font-mono text-[12px] [overflow-wrap:anywhere]">
+      <h4 className="text-sm font-semibold">{title}</h4>
+      <ul className="font-mono text-[13px] [overflow-wrap:anywhere]">
         {entries.map(([key, value]) => (
           <li key={key}>
             {key}=<span className="text-muted-foreground">{value}</span>
@@ -50,7 +50,7 @@ function RejectForm({ busy, onReject }: { busy: boolean; onReject: (comment: str
         onReject(parsed.data.comment);
       }}
     >
-      <Label htmlFor={id} className="text-[13px] font-semibold">
+      <Label htmlFor={id} className="text-sm font-semibold">
         Motif du refus (envoyé à la personne)
       </Label>
       <textarea
@@ -59,9 +59,9 @@ function RejectForm({ busy, onReject }: { busy: boolean; onReject: (comment: str
         value={comment}
         onChange={(event) => setComment(event.target.value)}
         aria-invalid={error ? true : undefined}
-        className="rounded-[10px] border bg-background px-3 py-2 text-sm"
+        className="rounded-[10px] border bg-card px-3 py-2 text-base"
       />
-      {error && <p className="text-[12.5px] font-semibold text-err">{error}</p>}
+      {error && <p className="text-sm font-semibold text-err">{error}</p>}
       <Button type="submit" variant="destructive" size="sm" className="w-fit" disabled={busy}>
         Refuser
       </Button>
@@ -95,17 +95,17 @@ function PendingCard({ release }: { release: PendingRelease }) {
   const busy = approve.isPending || reject.isPending;
 
   return (
-    <article aria-label={label} className="grid gap-3 rounded-xl border bg-card p-4">
+    <article aria-label={label} className="grid gap-3 panel p-[18px]">
       <div className="flex flex-wrap items-center gap-3">
         <AppTile id={app.id} type={app.type} />
         <div className="grid">
           <h3 className="text-base font-semibold">
             {app.name} <span className="text-muted-foreground">v{release.number}</span>
           </h3>
-          <span className="font-mono text-xs">{app.hostname}</span>
+          <span className="text-sm">{app.hostname}</span>
         </div>
         <span className="flex-1" />
-        <span className="text-[12.5px] text-muted-foreground">
+        <span className="text-sm text-muted-foreground">
           {typeLabels[app.type]} · {app.owner.slug} · {ago(release.updatedAt)}
         </span>
       </div>
@@ -118,7 +118,7 @@ function PendingCard({ release }: { release: PendingRelease }) {
             rel="noreferrer"
             className="flex items-center gap-1"
           >
-            <GitPullRequestIcon weight="fill" aria-hidden /> Voir le diff
+            <GitPullRequestIcon weight="bold" aria-hidden /> Voir le diff
           </a>
         )}
         {release.buildRunUrl && (
@@ -128,22 +128,22 @@ function PendingCard({ release }: { release: PendingRelease }) {
             rel="noreferrer"
             className="flex items-center gap-1"
           >
-            <PlayCircleIcon weight="fill" aria-hidden /> Voir le run CI
+            <PlayCircleIcon weight="bold" aria-hidden /> Voir le run CI
           </a>
         )}
       </div>
 
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[13px]">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
         <dt className="text-muted-foreground">Zip</dt>
         <dd>{megabytes(release.archiveSize)}</dd>
         <dt className="text-muted-foreground">Image</dt>
-        <dd className="font-mono text-[12px] [overflow-wrap:anywhere]">
+        <dd className="font-mono text-[13px] [overflow-wrap:anywhere]">
           {release.imageDigest ?? '—'}
         </dd>
         {release.removedFiles.length > 0 && (
           <>
             <dt className="text-muted-foreground">Retirés</dt>
-            <dd className="font-mono text-[12px] [overflow-wrap:anywhere]">
+            <dd className="font-mono text-[13px] [overflow-wrap:anywhere]">
               {release.removedFiles.map((f) => f.path).join(', ')}
             </dd>
           </>
@@ -154,11 +154,11 @@ function PendingCard({ release }: { release: PendingRelease }) {
 
       <div className="flex flex-wrap gap-2">
         <Button size="sm" disabled={busy} onClick={() => approve.mutate()}>
-          <CheckCircleIcon weight="fill" aria-hidden /> Approuver
+          <CheckCircleIcon weight="bold" aria-hidden /> Approuver
         </Button>
         {!rejecting && (
           <Button size="sm" variant="secondary" disabled={busy} onClick={() => setRejecting(true)}>
-            <XCircleIcon weight="fill" aria-hidden /> Refuser…
+            <XCircleIcon weight="bold" aria-hidden /> Refuser…
           </Button>
         )}
       </div>
