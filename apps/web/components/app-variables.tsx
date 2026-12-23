@@ -42,9 +42,9 @@ export function AppVariables({ app }: { app: App }) {
   const entries = Object.entries(app.runtimeEnv).sort(([a], [b]) => a.localeCompare(b));
 
   return (
-    <section className="grid content-start gap-3 rounded-xl border bg-card p-4">
+    <section className="grid grid-cols-1 content-start gap-3 panel p-[18px]">
       <h2>Variables</h2>
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         Lues par le serveur Next.js à son démarrage.{' '}
         {app.currentReleaseId && 'Le site en ligne redémarre avec elles dès l’enregistrement. '}
         Stockées en clair dans le dépôt GitOps : une valeur sensible va dans les secrets.
@@ -53,8 +53,8 @@ export function AppVariables({ app }: { app: App }) {
         <ul className="divide-y">
           {entries.map(([name, val]) => (
             <li key={name} className="flex items-center gap-2 py-2">
-              <span className="font-mono text-[13px]">{name}</span>
-              <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-muted-foreground">
+              <span className="font-mono text-sm">{name}</span>
+              <span className="min-w-0 flex-1 truncate font-mono text-sm text-muted-foreground">
                 {val}
               </span>
               <Button
@@ -66,7 +66,7 @@ export function AppVariables({ app }: { app: App }) {
                   setValue(val);
                 }}
               >
-                <PencilSimpleIcon weight="fill" aria-hidden />
+                <PencilSimpleIcon weight="bold" aria-hidden />
               </Button>
               <Button
                 size="icon"
@@ -75,7 +75,7 @@ export function AppVariables({ app }: { app: App }) {
                 disabled={remove.isPending}
                 onClick={() => remove.mutate(name)}
               >
-                <TrashIcon weight="fill" aria-hidden />
+                <TrashIcon weight="bold" aria-hidden />
               </Button>
             </li>
           ))}

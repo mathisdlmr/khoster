@@ -79,17 +79,19 @@ export default function HomePage() {
   });
 
   return (
-    <>
-      <section>
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[250px_minmax(0,1fr)_320px]">
+      <section className="lg:max-xl:col-span-2">
         <h1>Salut {user?.displayName}.</h1>
-        <div className="mt-3 flex flex-wrap gap-2">{apps.data && <Summary apps={apps.data} />}</div>
+        <div className="mt-4 flex flex-wrap gap-2 xl:flex-col xl:items-start">
+          {apps.data && <Summary apps={apps.data} />}
+        </div>
       </section>
-      <section className="mt-9">
-        <div className="mb-3 flex items-center gap-3">
+      <section>
+        <div className="mb-4 flex items-center gap-3">
           <h2>Mes apps</h2>
           <span className="flex-1" />
           <Link href="/apps/new" className={buttonVariants({ className: 'hover:no-underline' })}>
-            <PlusCircleIcon weight="fill" aria-hidden />
+            <PlusCircleIcon weight="bold" aria-hidden />
             Nouvelle app
           </Link>
         </div>
@@ -99,21 +101,17 @@ export default function HomePage() {
             Crée ta première app : un nom, un type, et tu pourras y déposer ton site.
           </p>
         )}
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
+        <div className="grid gap-4">
           {apps.data?.map((app) => (
             <AppCard key={app.id} app={app} />
           ))}
         </div>
       </section>
-      <section className="mt-9">
-        <h2 className="mb-3">Mes quotas</h2>
+      <section className="panel p-[18px]">
+        <h2 className="mb-3.5">Mes quotas</h2>
         {quota.isError && <p className="text-err">{errorMessage(quota.error)}</p>}
-        {quota.data && (
-          <div className="rounded-xl border bg-card p-4">
-            <QuotaUsagePanel usage={quota.data} />
-          </div>
-        )}
+        {quota.data && <QuotaUsagePanel usage={quota.data} />}
       </section>
-    </>
+    </div>
   );
 }

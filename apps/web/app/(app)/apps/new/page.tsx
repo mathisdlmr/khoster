@@ -102,13 +102,13 @@ export default function NewAppPage() {
   const nameField = form.register('name');
   return (
     <section className="mx-auto grid max-w-xl gap-5">
-      <Link href="/" className="flex w-fit items-center gap-1.5 text-[13px] text-muted-foreground">
-        <ArrowLeftIcon weight="fill" aria-hidden /> Mes apps
+      <Link href="/" className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground">
+        <ArrowLeftIcon weight="bold" aria-hidden /> Mes apps
       </Link>
       <h1>Nouvelle app</h1>
       <form
         noValidate
-        className="grid gap-4 rounded-xl border bg-card p-4"
+        className="grid gap-4 panel p-[18px]"
         onSubmit={form.handleSubmit((values) => create.mutate(values))}
       >
         <FormError message={errors.root?.message} />
@@ -137,7 +137,7 @@ export default function NewAppPage() {
         />
 
         <fieldset className="grid gap-1.5">
-          <legend className="mb-1.5 text-[13px] font-semibold">Type</legend>
+          <legend className="mb-1.5 text-sm font-semibold">Type</legend>
           <div className="grid gap-2 sm:grid-cols-3">
             {appTypeSchema.options.map((option) => {
               const Icon = typeIcons[option];
@@ -156,15 +156,15 @@ export default function NewAppPage() {
                     {...form.register('type')}
                   />
                   <span className="flex items-center gap-1.5 font-semibold">
-                    <Icon weight="fill" aria-hidden className="size-[18px]" />
+                    <Icon weight="bold" aria-hidden className="size-[18px]" />
                     {typeLabels[option]}
                   </span>
-                  <span className="text-[12.5px] text-muted-foreground">{typeHints[option]}</span>
+                  <span className="text-sm text-muted-foreground">{typeHints[option]}</span>
                 </label>
               );
             })}
           </div>
-          <p className="text-[12.5px] text-muted-foreground">Le type ne pourra plus changer.</p>
+          <p className="text-sm text-muted-foreground">Le type ne pourra plus changer.</p>
         </fieldset>
 
         {type === 'REACT' && (
@@ -187,7 +187,7 @@ export default function NewAppPage() {
           hint="Lues au moment du build (par exemple VITE_API_URL). Elles finissent dans le code envoyé aux visiteurs : jamais de secret ici."
         />
         {type === 'NEXTJS' && (
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Les variables d’exécution et les secrets se règlent sur la page de l’app, une fois
             créée.
           </p>
