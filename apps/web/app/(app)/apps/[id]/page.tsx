@@ -33,7 +33,7 @@ const poll = (status: Release['status'] | undefined) => (status && isMoving(stat
 
 function Box({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
-    <section className="grid content-start gap-3 rounded-xl border bg-card p-4">
+    <section className="grid grid-cols-1 content-start gap-3 panel p-[18px]">
       {title && <h2>{title}</h2>}
       {children}
     </section>
@@ -72,7 +72,7 @@ function CurrentRelease({ appId, releaseId }: { appId: string; releaseId: string
     <Box title={`Release v${r.number}`}>
       <Timeline release={r} />
       {removed.length > 0 && (
-        <p className="text-[12.5px] text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Retirés du zip :{' '}
           <span className="font-mono">{removed.map((f) => f.path).join(', ')}</span>
           {removed.some((f) => f.path.split('/').at(-1)!.startsWith('.env')) &&
@@ -83,7 +83,7 @@ function CurrentRelease({ appId, releaseId }: { appId: string; releaseId: string
         <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
           {r.prUrl && (
             <a href={r.prUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1">
-              <GitPullRequestIcon weight="fill" aria-hidden /> Voir la PR
+              <GitPullRequestIcon weight="bold" aria-hidden /> Voir la PR
             </a>
           )}
           {r.buildRunUrl && (
@@ -93,7 +93,7 @@ function CurrentRelease({ appId, releaseId }: { appId: string; releaseId: string
               rel="noreferrer"
               className="flex items-center gap-1"
             >
-              <PlayCircleIcon weight="fill" aria-hidden /> Voir le run CI
+              <PlayCircleIcon weight="bold" aria-hidden /> Voir le run CI
             </a>
           )}
         </div>
@@ -141,7 +141,7 @@ function History({ appId }: { appId: string }) {
             <span className="font-semibold">v{release.number}</span>
             <ReleaseChip status={release.status} />
             {release.rollbackOf && numbers.has(release.rollbackOf) && (
-              <span className="text-[12.5px] text-muted-foreground">
+              <span className="text-sm text-muted-foreground">
                 retour à v{numbers.get(release.rollbackOf)}
               </span>
             )}
@@ -154,10 +154,10 @@ function History({ appId }: { appId: string }) {
                 onClick={() => setTarget(release)}
                 aria-label={`Revenir à cette version (v${release.number})`}
               >
-                <ArrowCounterClockwiseIcon weight="fill" aria-hidden /> Revenir à cette version
+                <ArrowCounterClockwiseIcon weight="bold" aria-hidden /> Revenir à cette version
               </Button>
             )}
-            <span className="text-[12.5px] text-muted-foreground">{ago(release.createdAt)}</span>
+            <span className="text-sm text-muted-foreground">{ago(release.createdAt)}</span>
           </li>
         ))}
       </ul>
@@ -192,7 +192,7 @@ function DeleteApp({ app }: { app: App }) {
   });
   return (
     <Box title="Supprimer l’app">
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         Le site {app.hostname} est retiré et son historique avec. Pour confirmer, tape le nom de
         l’app.
       </p>
@@ -249,23 +249,23 @@ export default function AppPage() {
   const a = app.data;
   if (!a) return null;
   return (
-    <section className="grid gap-4">
-      <Link href="/" className="flex w-fit items-center gap-1.5 text-[13px] text-muted-foreground">
-        <ArrowLeftIcon weight="fill" aria-hidden /> Mes apps
+    <section className="grid grid-cols-1 gap-4">
+      <Link href="/" className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground">
+        <ArrowLeftIcon weight="bold" aria-hidden /> Mes apps
       </Link>
-      <div className="flex flex-wrap items-center gap-3">
-        <AppTile id={a.id} type={a.type} />
+      <div className="panel flex flex-wrap items-center gap-x-4 gap-y-3 p-5">
+        <AppTile id={a.id} type={a.type} className="size-[72px]" />
         <div className="grid">
-          <h1 className="text-2xl">{a.name}</h1>
-          <a href={a.url} target="_blank" rel="noreferrer" className="w-fit font-mono text-xs">
+          <h1>{a.name}</h1>
+          <a href={a.url} target="_blank" rel="noreferrer" className="w-fit text-sm">
             {a.hostname}
           </a>
         </div>
         <span className="flex-1" />
-        <span className="text-[12.5px] text-muted-foreground">{typeLabels[a.type]}</span>
+        <span className="text-sm text-muted-foreground">{typeLabels[a.type]}</span>
         {a.latestRelease && <ReleaseChip status={a.latestRelease.status} />}
       </div>
-      <div className="grid items-start gap-3 min-[880px]:grid-cols-[320px_1fr]">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[290px_minmax(0,1fr)] xl:grid-cols-[290px_minmax(0,1fr)_330px]">
         {a.latestRelease ? (
           <CurrentRelease appId={a.id} releaseId={a.latestRelease.id} />
         ) : (
@@ -276,7 +276,7 @@ export default function AppPage() {
             </p>
           </Box>
         )}
-        <div className="grid gap-3">
+        <div className="grid grid-cols-1 gap-4">
           <DropZone
             key={upload.data?.id} // a sent zip clears the zone
             busy={upload.isPending}
@@ -285,6 +285,8 @@ export default function AppPage() {
           />
           {a.currentReleaseId && <AppActivityPanel appId={a.id} />}
           {a.currentReleaseId && <AppLogs appId={a.id} />}
+        </div>
+        <div className="grid grid-cols-1 items-start gap-4 md:max-xl:grid-cols-2 lg:max-xl:col-span-2">
           <History appId={a.id} />
           {a.type === 'NEXTJS' && <AppVariables app={a} />}
           {a.type === 'NEXTJS' && <AppSecrets app={a} />}

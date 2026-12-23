@@ -27,10 +27,10 @@ export function AppLogs({ appId }: { appId: string }) {
     retry: false,
   });
   return (
-    <section className="grid content-start gap-3 rounded-xl border bg-card p-4">
+    <section className="grid grid-cols-1 content-start gap-3 panel p-[18px]">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="flex-1">Logs</h2>
-        <label className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+        <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
           <input
             type="checkbox"
             checked={hideProbes}
@@ -46,7 +46,7 @@ export function AppLogs({ appId }: { appId: string }) {
           id="logs-since"
           value={since}
           onChange={(event) => setSince(event.target.value as typeof since)}
-          className="rounded-full border bg-background px-3 py-1 text-[13px]"
+          className="h-[38px] rounded-full border bg-card px-3 text-sm"
         >
           {LOG_WINDOWS.map((w) => (
             <option key={w} value={w}>
@@ -61,7 +61,7 @@ export function AppLogs({ appId }: { appId: string }) {
           disabled={logs.isFetching}
           onClick={() => void logs.refetch()}
         >
-          <ArrowClockwiseIcon weight="fill" aria-hidden />
+          <ArrowClockwiseIcon weight="bold" aria-hidden />
         </Button>
       </div>
       {logs.isError && <p className="text-err">{errorMessage(logs.error)}</p>}
@@ -69,7 +69,7 @@ export function AppLogs({ appId }: { appId: string }) {
         <p className="text-muted-foreground">Aucune ligne sur cette période.</p>
       )}
       {logs.data && logs.data.length > 0 && (
-        <ol className="max-h-96 overflow-auto rounded-[10px] bg-muted p-3 font-mono text-[12px] leading-relaxed">
+        <ol className="max-h-96 overflow-auto rounded-[10px] bg-background p-3.5 font-mono text-[13px] leading-relaxed">
           {logs.data.map((l, i) => (
             <li key={i} className="[overflow-wrap:anywhere] whitespace-pre-wrap">
               <time dateTime={l.at} className="mr-2 text-muted-foreground">

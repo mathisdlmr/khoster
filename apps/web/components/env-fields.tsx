@@ -38,8 +38,8 @@ export function EnvFields<F extends FieldValues>({
   const listError = errors?.message ?? errors?.root?.message;
   return (
     <fieldset className="grid gap-2">
-      <legend className="mb-1 text-[13px] font-semibold">{legend}</legend>
-      <p className="text-[12.5px] text-muted-foreground">{hint}</p>
+      <legend className="mb-1 text-sm font-semibold">{legend}</legend>
+      <p className="text-sm text-muted-foreground">{hint}</p>
       {rows.fields.map((field, i) => {
         const keyError = errors?.[i]?.key?.message;
         return (
@@ -52,7 +52,7 @@ export function EnvFields<F extends FieldValues>({
                 aria-invalid={keyError ? true : undefined}
                 {...form.register(`${name}.${i}.key` as Path<F>)}
               />
-              {keyError && <p className="text-[12.5px] font-semibold text-err">{keyError}</p>}
+              {keyError && <p className="text-sm font-semibold text-err">{keyError}</p>}
             </div>
             <Input
               aria-label={`${legend} : valeur ${i + 1}`}
@@ -67,12 +67,12 @@ export function EnvFields<F extends FieldValues>({
               aria-label={`${legend} : retirer ${i + 1}`}
               onClick={() => rows.remove(i)}
             >
-              <TrashIcon weight="fill" aria-hidden />
+              <TrashIcon weight="bold" aria-hidden />
             </Button>
           </div>
         );
       })}
-      {listError && <p className="text-[12.5px] font-semibold text-err">{listError}</p>}
+      {listError && <p className="text-sm font-semibold text-err">{listError}</p>}
       <Button
         type="button"
         variant="secondary"
@@ -80,7 +80,7 @@ export function EnvFields<F extends FieldValues>({
         className="w-fit"
         onClick={() => rows.append({ key: '', value: '' } as FieldArray<F, ArrayPath<F>>)}
       >
-        <PlusIcon weight="fill" aria-hidden /> Ajouter une variable
+        <PlusIcon weight="bold" aria-hidden /> Ajouter une variable
       </Button>
     </fieldset>
   );

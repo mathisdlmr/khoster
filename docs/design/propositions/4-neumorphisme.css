@@ -1,0 +1,55 @@
+/* 4. Neumorphisme : un seul matériau gris, creux et reliefs. Un trait fin garde les contrôles lisibles (WCAG 1.4.11). */
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400..800&family=Geist+Mono&display=swap');
+:root {
+  --font: "Manrope", sans-serif;
+  --bg: #e4e7eb; --surface: #e4e7eb; --ink: #25292e; --soft: #505962; --line: #cdd2d9; --edge: #7f8893; --field: #e4e7eb;
+  --accent: #b8440a; --on-accent: #fff; --accent-text: #9c3806; --track: #d7dbe1;
+  --ok: #165f38; --ok-bg: #e4e7eb; --info: #1e4f94; --info-bg: #e4e7eb; --warn: #744600; --warn-bg: #e4e7eb; --err: #a3211a; --err-bg: #e4e7eb;
+  --up: 7px 7px 16px #c0c5cd, -7px -7px 16px #fff; --up-s: 3px 3px 7px #c0c5cd, -3px -3px 7px #fff; --in: inset 3px 3px 7px #c3c8d0, inset -3px -3px 7px #fbfcfd;
+  --iw: 1.75; --radius: 24px; --btn-radius: 14px; --field-radius: 14px; --meter-radius: 10px; --pad: 26px; --gap: 30px; --w: 1200px;
+}
+h1 { font-size: 34px; font-weight: 700; letter-spacing: -.03em; } h2, h3 { font-weight: 700; letter-spacing: -.015em; }
+.nav { padding: 16px; }
+.nav .word, .who { display: none; }
+.mark { width: 44px; height: 44px; border-radius: 14px; }
+.nav nav { padding: 10px; gap: 8px; border-radius: 22px; box-shadow: var(--up); }
+.nav nav a { border-radius: 14px; }
+.nav nav a[aria-current] { box-shadow: var(--in); color: var(--accent-text); }
+.avatar { background: none; color: var(--ink); box-shadow: var(--up-s); width: 44px; height: 44px; }
+.box, .app { box-shadow: var(--up); }
+.btn { box-shadow: var(--up-s); }
+.btn:active { box-shadow: var(--in); }
+.btn.primary { box-shadow: 3px 3px 8px #b3b8c1, -3px -3px 7px #fff; }
+input:not([type="checkbox"], [type="file"]), textarea, select { box-shadow: var(--in); }
+.chip { padding: 7px 14px 7px 10px; border-radius: 20px; box-shadow: var(--in); }
+.summary { gap: 14px; }
+.app-list { grid-template-columns: repeat(2, 1fr); }
+.app { border-radius: var(--radius); padding: 24px; grid-template-columns: auto 1fr; gap: 14px 18px; align-items: center; }
+.app h3 { font-size: 21px; }
+.app .chip { grid-column: 1 / -1; } .app .facts { grid-column: 1 / -1; }
+.tile { width: 60px; height: 60px; border-radius: 50%; box-shadow: var(--in); color: var(--accent-text); }
+.tile .i { width: 26px; height: 26px; }
+.meters { grid-template-columns: 1fr; }
+.meter i { height: 14px; box-shadow: inset 1px 1px 3px #9da4ae; background-color: transparent; }
+.dot { box-shadow: var(--in); background: var(--bg); width: 40px; height: 40px; } .done .dot { box-shadow: var(--up-s); } .now .dot { background: var(--accent); color: #fff; box-shadow: var(--up-s); }
+.steps li { grid-template-columns: 40px 1fr; column-gap: 16px; padding-bottom: 20px; } .steps li:not(:last-child)::before { left: 19px; top: 40px; }
+.detail { grid-template: "p r" auto "s s" auto / 1fr 370px; } .release { grid-area: r; } .col-main { grid-area: p; } .col-side { grid-area: s; grid-template-columns: 1fr 1fr; align-items: start; }
+
+.drop { border: 1px dashed var(--edge); box-shadow: var(--in); padding: 40px 20px; }
+.blob { border-radius: 50%; width: 68px; height: 68px; background: var(--bg); box-shadow: var(--up-s); }
+figure svg { padding: 10px; height: 88px; border-radius: 16px; box-shadow: var(--in); overflow: hidden; }
+pre { background: var(--bg); color: var(--ink); box-shadow: var(--in); border-radius: 16px; } pre time { color: var(--soft); opacity: 1; }
+@media (min-width: 900px) {
+  body { display: grid; grid-template-columns: 116px 1fr; }
+  body:has(#connexion:target) { display: block; }
+  .home { grid-template-columns: 1fr 340px !important; gap: 32px !important; } .hello { grid-column: 1 / -1; }
+  .nav { position: sticky; top: 0; height: 100vh; flex-direction: column; padding: 28px 0 84px; gap: 36px; }
+  .nav nav { flex-direction: column; } .nav nav a { position: relative; padding: 14px; } .nav nav a > span { position: absolute; left: calc(100% + 14px); padding: 6px 12px; border-radius: 10px; background: var(--ink); color: #fff; font-size: 14px; opacity: 0; pointer-events: none; z-index: 5; }
+  .nav nav a:is(:hover, :focus-visible) > span { opacity: 1; }
+  .nav .i { width: 23px; height: 23px; } .count { position: absolute; top: 2px; right: 2px; }
+  .me { margin: auto 0 0; flex-direction: column; }
+}
+@media (max-width: 1150px) { .home { grid-template-columns: 1fr !important; } .detail { grid-template: "r" "p" "s" / 1fr; } }
+@media (max-width: 760px) { .col-side { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .app-list { grid-template-columns: 1fr; } }
+dialog.box { box-shadow: 0 12px 40px rgb(20 25 32 / .35); }

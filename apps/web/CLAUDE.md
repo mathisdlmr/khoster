@@ -1,6 +1,6 @@
 # apps/web : dashboard (Next.js)
 
-Next.js App Router, TypeScript. Dashboard utilisateur et admin. Specs : `docs/specs/00-prd.md` (parcours), `07-design-system.md` (charte « Kiosque Quotidien »), maquette de référence `docs/design/reference.html` (elle fait foi en cas de doute sur un rendu).
+Next.js App Router, TypeScript. Dashboard utilisateur et admin. Specs : `docs/specs/00-prd.md` (parcours), `07-design-system.md` (charte « Fil »), maquette de référence `docs/design/propositions/index.html?s=6` (elle fait foi en cas de doute sur un rendu).
 
 ## Commandes
 
@@ -24,7 +24,7 @@ lib/releases.ts      libellés et tons des statuts de release, étapes de la tim
 next.config.ts       loader Tailwind (Turbopack), rewrite /api → API en dev
 ```
 
-Stack : Tailwind CSS v4 (loader `@tailwindcss/turbopack`, pas de PostCSS), shadcn/ui (`components.json`, `pnpm dlx shadcn@latest add <composant>`), next-themes (classe `.dark`), TanStack Query, React Hook Form + Zod, Phosphor Icons (`weight="fill"`, `@phosphor-icons/react/ssr` dans les composants serveur), Bricolage Grotesque + Geist Mono via `next/font/google`.
+Stack : Tailwind CSS v4 (loader `@tailwindcss/turbopack`, pas de PostCSS), shadcn/ui (`components.json`, `pnpm dlx shadcn@latest add <composant>`), next-themes (classe `.dark`), TanStack Query, React Hook Form + Zod, Phosphor Icons (`weight="bold"`, `@phosphor-icons/react/ssr` dans les composants serveur), Figtree + Geist Mono via `next/font/google`.
 
 ## Pièges
 
@@ -39,9 +39,9 @@ Stack : Tailwind CSS v4 (loader `@tailwindcss/turbopack`, pas de PostCSS), shadc
 - Le test e2e partage la base et Mailpit du compose : ses comptes ont un suffixe unique, jamais de reset de base.
 - Formes de requête et de réponse : uniquement les schémas de `@khoster/contracts`, consommé compilé (`dist/`). Après un changement de schéma : `pnpm --filter @khoster/contracts build`, puis relancer `pnpm dev`.
 - Access token en mémoire seulement (jamais `localStorage`) ; le refresh token est un cookie `__Host-` `HttpOnly` que le front ne lit pas.
-- Couleurs : uniquement les classes issues des tokens (`bg-card`, `text-muted-foreground`, `bg-ok-bg text-ok`, `bg-c1`...). Jamais de couleur en dur, sauf le terminal de logs (toujours sombre, voir la spec).
+- Couleurs : uniquement les classes issues des tokens (`bg-card`, `text-muted-foreground`, `bg-ok-bg text-ok`, `bg-c1 text-c1-fg`...). Jamais de couleur en dur.
 - Statuts : composant `Chip` (fond teinté + texte + icône + libellé). Une release : `ReleaseChip`, dont les libellés viennent de `statusMeta` (`lib/releases.ts`).
 - Suivi d'une release : `refetchInterval` de 5 s tant qu'un statut affiché est en cours (`isMoving`), arrêt dès qu'il ne l'est plus. Toute requête qui affiche un statut doit le faire, sinon elle reste figée (l'historique l'a été).
 - Upload : `apiJson` avec un `FormData` en `body` (sans `json`), le navigateur pose lui-même le `Content-Type` multipart.
-- Pas d'ombres : profondeur par les bordures de 1 px et le contraste `--background` / `--card`.
+- Toute surface blanche utilise la classe `panel` (fond, rayon, ombre légère, dans `globals.css`), sans bordure. Un composant placé dans une colonne étroite s'adapte avec `@container`, pas avec la largeur de l'écran.
 - Textes au tutoiement, phrases courtes. Un statut ne repose jamais sur la couleur seule (puce = fond + texte + icône + libellé).

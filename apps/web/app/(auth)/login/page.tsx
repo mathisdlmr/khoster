@@ -57,7 +57,7 @@ export default function LoginPage() {
           Se connecter
         </Button>
       </form>
-      <Link href="/forgot-password" className="text-[13px]">
+      <Link href="/forgot-password" className="text-sm">
         Mot de passe oublié ?
       </Link>
     </>

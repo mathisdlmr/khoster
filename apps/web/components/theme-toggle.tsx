@@ -8,14 +8,14 @@ export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
   return (
     <Button
-      variant="secondary"
+      variant="ghost"
       size="icon"
       aria-label="Changer de thème"
       onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
     >
       {/* Both icons rendered, CSS picks one: no hydration mismatch before the theme is known. */}
-      <MoonIcon weight="fill" aria-hidden className="dark:hidden" />
-      <SunIcon weight="fill" aria-hidden className="hidden dark:block" />
+      <MoonIcon weight="bold" aria-hidden className="dark:hidden" />
+      <SunIcon weight="bold" aria-hidden className="hidden dark:block" />
     </Button>
   );
 }

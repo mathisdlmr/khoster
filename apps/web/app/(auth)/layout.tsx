@@ -9,11 +9,13 @@ export const metadata: Metadata = { referrer: 'no-referrer' };
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div className="mx-auto flex min-h-dvh w-[min(420px,calc(100%-32px))] flex-col justify-center gap-6 py-10">
-      <div className="flex items-center justify-between">
-        <Logo />
-        <ThemeToggle />
-      </div>
-      <main className="grid gap-5 rounded-xl border bg-card p-6">{children}</main>
+      <main className="panel grid gap-5 p-7">
+        <div className="flex items-center justify-between">
+          <Logo />
+          <ThemeToggle />
+        </div>
+        {children}
+      </main>
     </div>
   );
 }

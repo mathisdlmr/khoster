@@ -55,10 +55,10 @@ export function ActiveSessions() {
       <ul className="divide-y">
         {sessions.data.map((s) => (
           <li key={s.id} className="flex flex-wrap items-center gap-3 py-2.5">
-            <DesktopIcon weight="fill" aria-hidden className="text-muted-foreground" />
+            <DesktopIcon weight="bold" aria-hidden className="text-muted-foreground" />
             <div className="grid min-w-48 flex-1">
               <span className="font-semibold">{deviceName(s.userAgent)}</span>
-              <span className="text-[12.5px] text-muted-foreground">
+              <span className="text-sm text-muted-foreground">
                 connecté {ago(s.signedInAt)}, actif {ago(s.lastActiveAt)}
               </span>
             </div>
@@ -83,7 +83,7 @@ export function ActiveSessions() {
       <Button
         variant="destructive"
         size="sm"
-        className="w-fit"
+        className="h-auto min-h-9 w-fit max-w-full py-1.5 whitespace-normal"
         disabled={revokeAll.isPending}
         onClick={() => revokeAll.mutate()}
       >

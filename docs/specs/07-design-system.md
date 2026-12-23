@@ -1,32 +1,31 @@
-# Design system : Kiosque Quotidien
+# Design system : Fil
 
-Direction retenue le 2026-12-16 : « Kiosque », dans sa variante C « Quotidien ». La maquette de référence est `docs/design/reference.html`. En cas de doute sur un rendu, elle fait foi.
+Direction retenue le 2026-12-23 (ADR 0019), en remplacement de « Kiosque Quotidien ». La maquette de référence est la proposition 6 de `docs/design/propositions/index.html` (`?s=6`), sauf pour la barre haute. Les tokens de `apps/web/app/globals.css` font foi pour les valeurs.
 
 ## Identité
 
-- Amical et coloré, mais calme : on ouvre ce dashboard tous les jours, il doit rester lisible et dense.
-- Chaque app a sa tuile de couleur pastel, qui sert de repère visuel.
-- Le violet sert uniquement aux actions (boutons principaux, liens, focus) et n'apparaît pas en décoration.
-- Barre de navigation flottante en forme de pilule, formes arrondies partout.
+- Une interface familière, dans l'esprit des réseaux sociaux de Meta : fil de panneaux blancs sur fond gris, un seul bleu. Aucun logo ni police de Meta n'est repris, et la barre haute s'en écarte volontairement.
+- Le bleu sert aux actions, aux liens et au compteur de relecture, jamais à la décoration.
+- Chaque app a son disque de couleur, qui sert de repère visuel.
 - Ton : tutoiement, phrases courtes (« Dépose ton zip », « 1 échec à corriger »).
 - Le dashboard répond d'abord à une question : « est-ce que mon site est en ligne, et sinon pourquoi ? ».
-- Le thème clair est le thème par défaut. Le thème sombre est complet et se choisit par une bascule, ou automatiquement selon `prefers-color-scheme`.
+- Thème clair et thème sombre complets. Le choix suit `prefers-color-scheme`, une bascule permet d'en changer.
 
 ## Couleurs
 
-Les tokens sont nommés comme les variables d'un thème shadcn/ui. Ils vont dans `apps/web/app/globals.css`.
+Les tokens sont nommés comme les variables d'un thème shadcn/ui.
 
 | Token | Clair | Sombre | Usage |
 |---|---|---|---|
-| `--background` | `#f7f7f9` | `#17161d` | Fond de page |
-| `--card` | `#ffffff` | `#1f1e27` | Cartes, nav, boîtes |
-| `--muted` | `#f0eff4` | `#282632` | Puces, boutons secondaires, fonds d'icônes |
-| `--border` | `#e4e2eb` | `#34313f` | Bordures de 1 px |
-| `--foreground` | `#1d1b26` | `#ecebf2` | Texte principal |
-| `--muted-foreground` | `#5c596a` | `#a7a3b6` | Texte secondaire |
-| `--primary` | `#5446c2` | `#b3a8f2` | Actions, liens |
-| `--primary-foreground` | `#ffffff` | `#17161d` | Texte sur `--primary` |
-| `--ring` | `#5446c2` | `#b3a8f2` | Focus |
+| `--background` | `#f0f2f5` | `#14191f` | Fond de page, bloc de logs |
+| `--card` | `#ffffff` | `#212830` | Panneaux, champs |
+| `--muted` | `#e7eaee` | `#323b45` | Boutons secondaires et destructifs, puces neutres, fond des jauges |
+| `--border` | `#dfe3e8` | `#38424d` | Filets de 1 px |
+| `--foreground` | `#1c2b33` | `#e6eaee` | Texte principal |
+| `--muted-foreground` | `#596771` | `#aab4be` | Texte secondaire |
+| `--primary` | `#0a5fe0` | `#7db0ff` | Actions, liens |
+| `--primary-foreground` | `#ffffff` | `#0b1a30` | Texte sur `--primary` |
+| `--ring` | `#0a5fe0` | `#7db0ff` | Focus |
 
 ### Statuts
 
@@ -34,86 +33,78 @@ Chaque statut est une puce : un fond teinté, un texte de couleur, une icône et
 
 | Token | Clair (texte / fond) | Sombre (texte / fond) | Statuts de release | Icône Phosphor |
 |---|---|---|---|---|
-| `--ok` | `#0b6b3a` / `#d4f4e2` | `#7be0a8` / `#173527` | `LIVE` | `check-circle` |
-| `--info` | `#1f55c7` / `#dce7ff` | `#94b6ff` / `#1c2a4d` | `UPLOADED`, `VALIDATING`, `BUILDING`, `APPROVED`, `DEPLOYING` (icône qui pulse) | `hammer`, `rocket-launch` |
-| `--warn` | `#8a4b00` / `#ffe9c7` | `#ffc46b` / `#3d2a0e` | `AWAITING_APPROVAL` | `hourglass-medium` |
-| `--err` | `#b3261e` / `#ffdcd8` | `#ff9a90` / `#43201d` | `INVALID`, `BUILD_FAILED`, `REJECTED`, `DEPLOY_FAILED` | `x-circle` |
+| `--ok` | `#1b6b35` / `#dbf3e0` | `#86d99b` / `#1d3a27` | `LIVE` | `check-circle` |
+| `--info` | `#0a55c8` / `#e1edff` | `#93bdff` / `#1c3357` | `UPLOADED`, `VALIDATING`, `BUILDING`, `APPROVED`, `DEPLOYING` (icône qui pulse) | `hammer`, `rocket-launch` |
+| `--warn` | `#7d4e00` / `#fdeecb` | `#f3c56a` / `#40300f` | `AWAITING_APPROVAL` | `hourglass-medium` |
+| `--err` | `#b8202c` / `#fde3e5` | `#ff9d9d` / `#4a2226` | `INVALID`, `BUILD_FAILED`, `REJECTED`, `DEPLOY_FAILED` | `x-circle` |
 | `--muted` | (neutre) | (neutre) | `CANCELLED`, `SUPERSEDED` | `minus-circle` |
 
-### Tuiles d'apps
+### Disques d'apps
 
-L'API attribue une couleur à chaque app à sa création (`hash(app.id) % 4`). L'utilisateur pourra la changer plus tard.
+La couleur vient de l'identifiant de l'app (`hash(app.id) % 4`).
 
-| Token | Clair | Sombre |
+| Token | Clair (icône / fond) | Sombre (icône / fond) |
 |---|---|---|
-| `--c1` pêche | `#ffe0cc` | `#4a3528` |
-| `--c2` menthe | `#cdeee3` | `#22433a` |
-| `--c3` rose | `#ffd9e8` | `#4a2a3a` |
-| `--c4` ciel | `#d3e7ff` | `#253a55` |
-| `--tile-fg` | `#3a3550` | `#ecebf2` |
-
-### Terminal (logs)
-
-Le bloc de logs reste sombre dans les deux thèmes : fond `#1b1830` (`#0e0c16` en thème sombre, avec bordure), texte `#d9d5f0`, succès `#7be0a8`, valeurs `#c4b5ff`, horodatages `#9a94b8`.
+| `--c1` ambre | `#7a4400` / `#ffe2b8` | `#ffcf8f` / `#4d3714` |
+| `--c2` menthe | `#0a5d52` / `#cdf0ea` | `#93e0d2` / `#17423c` |
+| `--c3` rose | `#8c1d62` / `#f9d9ec` | `#f7b3dc` / `#4b2340` |
+| `--c4` ciel | `#0a4db8` / `#d5e5ff` | `#a9caff` / `#1f3a63` |
 
 ## Typographie
 
 | Usage | Police | Graisses |
 |---|---|---|
-| Interface et titres | Bricolage Grotesque (axe optique activé) | 400, 500, 600 |
-| Logs, URLs, SHA, digests, variables, raccourcis clavier | Geist Mono | 400, 500 |
+| Interface et titres | Figtree | 400 à 700 |
+| Logs, SHA, digests, variables | Geist Mono | 400, 500 |
 
 Les deux polices se chargent avec `next/font/google`.
 
-| Élément | Taille | Graisse | Interlettrage |
-|---|---|---|---|
-| Corps | 14 px, interligne 1,5 | 400 | normal |
-| `h1` (accueil) | 26 px, interligne 1,25 | 600 | -0,02em |
-| `h2` (sections) | 19 px | 600 | -0,01em |
-| Titre de carte | 16 px | 600 | -0,02em |
-| Boutons | 13 px | 600 | normal |
-| Puces, métadonnées | 12,5 px | 600 / 400 | normal |
-| Logs | 12 px, interligne 1,65 | 400 | normal |
+| Élément | Taille | Graisse |
+|---|---|---|
+| Corps, champs | 16 px, interligne 1,5 | 400 |
+| `h1` | 30 px | 700 |
+| `h2` (panneaux, sections) | 20 px | 700 |
+| Titre de carte | 18 px | 700 |
+| Boutons | 15 px (14 px en petit) | 600 |
+| Puces, métadonnées, aides, étiquettes | 14 px | 400 à 600 |
+| Liens de la barre | 15 px | 500 |
+| Logs | 13 px | 400 |
+
+Les tailles sont les tailles réelles : l'ancien agrandissement `zoom: 1.1` sur ordinateur est supprimé.
 
 ## Espacements et formes
 
-- Base de 4 px, échelle Tailwind par défaut.
-- Espaces courants : 12 px entre les cartes, 14 à 16 px de padding interne, 36 px entre les sections.
-- Largeur de contenu maximale : 1100 px, centrée.
+- Base de 4 px, échelle Tailwind par défaut. 16 px entre les panneaux, 24 px entre les colonnes de l'accueil, 18 px de padding interne.
+- Largeur de contenu maximale : 1280 px. Relecture : 680 px. Journal : 896 px.
+- Un panneau (classe `panel`) : fond `--card`, rayon de 12 px, ombre d'un pixel (`--shadow`), pas de bordure.
 
 | Élément | Rayon |
 |---|---|
-| Cartes, boîtes, terminal, zone de dépôt (`--radius`) | 12 px |
-| Tuiles d'app | 10 px |
-| Icônes de la timeline | 9 px |
-| Badges de code | 8 px |
-| Boutons, puces, nav, champ de recherche | pilule (999 px) |
-| Avatar, boutons ronds | cercle |
-
-Pas d'ombres : la profondeur vient des bordures de 1 px et de la différence entre `--background` et `--card`.
+| Panneaux, zone de dépôt (`--radius`) | 12 px |
+| Champs, bloc de logs, choix du type, logo, avatar, lien actif de la barre | 10 px |
+| Boutons, puces, listes déroulantes | pilule |
+| Disques d'app, étapes de la timeline | cercle |
 
 ## Icônes
 
-- Phosphor Icons, style **Fill**, avec `@phosphor-icons/react` dans Next.js.
-- Taille 18 px dans le texte, 15 px dans la timeline, 18 px dans les tuiles.
+- Phosphor Icons, style **Bold**, avec `@phosphor-icons/react`.
 - Une icône par type d'app : `file-html` (statique), `atom` (React), `triangle` (Next.js).
-- Navigation et actions : `magnifying-glass` (recherche), `upload-simple` (dépôt), `git-pull-request` (PR), `play-circle` (run CI), `check` / `x` (approuver / refuser), `moon` / `sun` (thème).
 
 ## Composants clés
 
 | Composant | Description |
 |---|---|
-| Nav flottante | Pilule collante en haut (12 px du bord), logo, liens « Mes apps / Releases / À approuver » (le dernier pour l'admin seulement), recherche `⌘K`, bascule de thème, avatar. Lien actif : fond `--muted`, graisse 600 |
-| Résumé d'accueil | `h1` « Salut Alice », puis une ligne de puces récapitulatives (« 2 en ligne », « 1 build en cours », « 1 échec à corriger ») |
-| Carte d'app | Tuile colorée + icône du type, nom, URL en mono, puce de statut, puces « v3 » et « il y a 2 h » |
-| Timeline de release | Verticale, une icône carrée arrondie par étape, filet de 2 px entre les étapes (vert une fois l'étape passée), étape courante en `--info` |
-| Terminal | Bloc sombre, en-tête avec titre et lien « Tout voir », logs en Geist Mono |
-| File d'approbation | Liste séparée par des filets. Chaque ligne : tuile, titre, auteur, liens PR et run CI, digest en badge mono, boutons « Approuver » (primaire) et « Refuser » (fond `--err-bg`) |
-| Zone de dépôt | Bordure pointillée de 2 px teintée de `--primary`, icône dans un carré `--muted`, accessible au clavier (input caché, focus visible sur la zone) |
-| Palette de commandes | `⌘K`, avec le composant `Command` de shadcn (cmdk) |
+| Barre haute | Pleine largeur, collante, fond `--background` et filet en bas, alignée sur la largeur du contenu. Logo puis liens en texte seul à gauche, lien actif sur un fond `--card` ; compte, bascule de thème et déconnexion à droite. L'admin voit sur « Relecture » le nombre de releases en attente |
+| Accueil | Trois colonnes : salutation et résumé, fil des apps, quotas |
+| Carte d'app | Disque, nom, adresse, puce de statut, puis un pied avec le type, la version et l'ancienneté. Toute la carte ouvre l'app |
+| Page d'une app | En-tête en panneau, puis trois colonnes : release en cours ; dépôt, activité et logs ; historique, variables, secrets et suppression |
+| Timeline de release | Verticale, un disque par étape, filet de 2 px (vert une fois l'étape passée), étape courante en `--info` |
+| Logs | Bloc `--background` en Geist Mono, qui suit le thème |
+| File de relecture | Une colonne centrée, un panneau par release, « Approuver » (primaire) et « Refuser… » qui ouvre le motif |
+| Zone de dépôt | Bordure pointillée de 2 px teintée de `--primary`, icône dans un disque, accessible au clavier (input caché, focus visible sur la zone) |
 | Toasts | Composant Sonner de shadcn, pour le résultat des actions asynchrones |
 
-Les composants shadcn/ui sont repris tels quels, en adaptant seulement leurs rayons et leurs couleurs à ces tokens.
+La palette de commandes `⌘K` et les raccourcis `a` / `r` de la relecture, prévus par la charte précédente, n'ont pas été réalisés.
 
 ## Mouvement
 
@@ -123,15 +114,17 @@ Les composants shadcn/ui sont repris tels quels, en adaptant seulement leurs ray
 
 ## Points de rupture
 
-Points de rupture Tailwind par défaut. En dessous de 880 px :
-- les liens de la nav et le libellé de la recherche sont masqués ;
-- le détail d'une app, le duo file d'approbation / dépôt et la charte passent sur une colonne.
+| Largeur | Effet |
+|---|---|
+| Moins de 1280 px (`xl`) | Accueil et page d'une app passent à deux colonnes, la troisième se place en dessous ou au-dessus |
+| Moins de 1024 px (`lg`) | Une colonne |
+| Moins de 900 px | Les liens de la barre passent sur une seconde ligne qui défile. Aucun lien n'est masqué |
 
 La consultation (statut, logs) doit être confortable sur mobile. L'admin est pensée d'abord pour desktop.
 
 ## Accessibilité
 
 - Contraste AA vérifié pour tous les couples texte/fond des deux thèmes.
-- Focus visible partout : contour de 3 px en `--ring`, décalé de 3 px.
-- Navigation complète au clavier, raccourcis `a` (approuver) et `r` (refuser) dans la file d'approbation.
+- Focus visible partout : contour de 3 px en `--ring`, décalé de 2 px.
+- Navigation complète au clavier.
 - Les icônes décoratives portent `aria-hidden`, les boutons qui n'ont qu'une icône ont un `aria-label`.
