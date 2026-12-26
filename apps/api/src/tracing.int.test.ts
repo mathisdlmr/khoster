@@ -9,8 +9,9 @@ import {
 import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
 import { Queue, Worker } from 'bullmq';
 import { BullMQOtel } from 'bullmq-otel';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { redisConnection } from './queue';
+import { RECONCILE_JOB } from './releases/releases.queue';
 import { ignoredPaths, routePattern } from './tracing';
 
 let redis: StartedRedisContainer;
@@ -56,6 +57,31 @@ it('continues the trace of the request that queued a job in the worker that runs
   expect(seenTraceId).toBe(request.spanContext().traceId);
   await worker.close();
   await queue.close();
+});
+
+it('starts a new trace on each run of a scheduled job, even one planned before the fix', async () => {
+  const options = {
+    connection: redisConnection(redis.getConnectionUrl()),
+    telemetry: new BullMQOtel({ tracerName: 'khoster' }),
+  };
+  const queue = new Queue('scheduled', options);
+  const before = { ...RECONCILE_JOB.opts, telemetry: undefined };
+  await queue.upsertJobScheduler('tick', { every: 200 }, { ...RECONCILE_JOB, opts: before });
+  await queue.upsertJobScheduler('tick', { every: 200 }, RECONCILE_JOB);
+
+  const traceIds: (string | undefined)[] = [];
+  const worker = new Worker(
+    'scheduled',
+    async () => {
+      traceIds.push(trace.getActiveSpan()?.spanContext().traceId);
+    },
+    options,
+  );
+  await vi.waitFor(() => expect(traceIds.length).toBeGreaterThanOrEqual(5), 10_000);
+  await worker.close();
+  await queue.close();
+  expect(traceIds).not.toContain(undefined);
+  expect(new Set(traceIds).size).toBe(traceIds.length);
 });
 
 it('leaves probes and scrapes out of the traces', () => {
