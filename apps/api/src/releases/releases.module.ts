@@ -7,7 +7,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { ReleasesController } from './releases.controller';
 import { RECONCILE_EVERY_MS, ReleaseReconciler } from './reconcile';
 import { ReleasesProcessor } from './releases.processor';
-import { RELEASES_QUEUE } from './releases.queue';
+import { RECONCILE_JOB, RELEASES_QUEUE } from './releases.queue';
 import { ReleasesService } from './releases.service';
 import { RateLimiter } from '../auth/rate-limiter';
 
@@ -29,7 +29,7 @@ class ReconcileScheduler implements OnApplicationBootstrap {
     await this.queue.upsertJobScheduler(
       'reconcile-releases',
       { every: RECONCILE_EVERY_MS },
-      { name: 'reconcile-releases', opts: { removeOnComplete: true, removeOnFail: 100 } },
+      RECONCILE_JOB,
     );
   }
 }
