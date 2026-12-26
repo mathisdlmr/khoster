@@ -119,6 +119,7 @@ Une image pour tout, seule la commande change : `node dist/main.js` (api), `node
 
 - Nest 12 et son Express sont des modules ES : les hooks `require` d'OpenTelemetry ne les voient pas, d'où l'absence des instrumentations Express et Nest (le span HTTP prend le motif de route dans `applyCustomAttributesOnSpan`). Une nouvelle instrumentation ne vaut que pour un paquet CommonJS (pg, ioredis, pino) ou un module de Node (http, fetch).
 - Les spans Redis n'enregistrent que la commande : les clés du rate limiting contiennent emails et IP.
+- Un job planifié (`upsertJobScheduler`) porte `telemetry: { omitContext: true }` : sinon BullMQ passe le contexte de trace d'une exécution à la suivante, et tout finit dans une seule trace sans fin que Tempo rejette.
 
 - Vitest passe par `unplugin-swc` (`vitest.config.ts`) : esbuild n'émet pas les métadonnées de décorateurs, sans quoi l'injection de dépendances Nest reçoit `undefined`.
 - `@khoster/contracts` est consommé compilé (`dist/`). Après un changement de schéma : `pnpm --filter @khoster/contracts build`, puis relancer `pnpm dev`.

@@ -19,3 +19,12 @@ export interface RecordBuildJob extends ReleaseJob {
   runId: number;
   runUrl: string;
 }
+
+/**
+ * Template of the reconcile-releases scheduler. BullMQ hands the trace context of a run to the
+ * next one: without omitContext, every run since the first joins a single endless trace.
+ */
+export const RECONCILE_JOB = {
+  name: 'reconcile-releases',
+  opts: { removeOnComplete: true, removeOnFail: 100, telemetry: { omitContext: true } },
+};
