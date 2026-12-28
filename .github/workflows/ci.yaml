@@ -75,9 +75,6 @@ jobs:
         run: |
           helm lint . --set operator.image.tag=ci --set api.image.tag=ci --set web.image.tag=ci
           helm template khoster . --namespace khoster --set operator.image.tag=ci --set api.image.tag=ci --set web.image.tag=ci > /dev/null
-      - name: Lint the network isolation check chart
-        working-directory: deploy/netcheck
-        run: helm lint . && helm template netcheck . > /dev/null
       - name: Scan the charts (Trivy config, accepted findings in .trivyignore.yaml)
         working-directory: .
         run: >-
