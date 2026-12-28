@@ -37,7 +37,7 @@
 | GitHub | Faux Octokit en mémoire | Les tests n'appellent jamais GitHub |
 | Front | Vitest + Testing Library pour les composants à logique, Playwright pour le parcours principal | |
 | Opérateur | Tests unitaires Go, envtest + Ginkgo | Voir [02-operator.md](02-operator.md) |
-| Bout en bout | k3d + script | CR appliquée → URL qui répond ; isolation réseau entre tenants |
+| Bout en bout | k3d + script | CR appliquée → URL qui répond |
 
 Règle : toute logique non triviale (transition, validation, autorisation) arrive avec son test dans la même PR. Pas d'objectif de couverture chiffré.
 
