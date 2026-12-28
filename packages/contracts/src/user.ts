@@ -2,18 +2,7 @@ import { z } from 'zod';
 
 // User-facing messages are in French: the web forms show them as is.
 // Names that would be confusing or collide with platform namespaces (tenant-<slug>) and paths.
-// netchecka and netcheckb are the tenants of the network isolation check (deploy/netcheck).
-export const RESERVED_SLUGS = [
-  'admin',
-  'api',
-  'khoster',
-  'root',
-  'system',
-  'www',
-  'mail',
-  'netchecka',
-  'netcheckb',
-];
+export const RESERVED_SLUGS = ['admin', 'api', 'khoster', 'root', 'system', 'www', 'mail'];
 
 /** Immutable: used in namespaces, URLs (`<app>-<slug>`), Git paths and image names. No dash. */
 export const slugSchema = z

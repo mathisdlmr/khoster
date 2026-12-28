@@ -88,6 +88,6 @@ Les utilisateurs sont de confiance et l'administrateur relit tout le code avant 
 | Rollback | < 2 min, sans rebuild |
 | Opérations manuelles | Aucun `kubectl` nécessaire pour créer, mettre à jour ou supprimer un site |
 | Reconstruction | La plateforme se redéploie depuis Git et les backups (Postgres sur Garage) sans étape non documentée |
-| Isolation | Un pod d'un tenant ne peut joindre ni un autre tenant, ni le namespace `khoster`, ni le LAN (test automatisé) |
+| Isolation | Un pod d'un tenant ne peut joindre ni un autre tenant, ni le namespace `khoster`, ni le LAN |
 | Observabilité | Chaque requête de déploiement se suit dans Tempo, de l'API jusqu'au commit GitOps |
 | Présentation | Un schéma d'architecture et une démo de 5 minutes du parcours principal |

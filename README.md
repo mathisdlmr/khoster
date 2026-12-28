@@ -135,8 +135,6 @@ Tous les commits dans `khoster-gitops` passent par la file `gitops` : un job rel
 | Tempo, Alloy | Traces OpenTelemetry, de la requête HTTP au job du worker (contexte propagé dans BullMQ) |
 | Grafana | Dashboards Plateforme, Postgres, Opérateur, Sites (générés par `deploy/chart/dashboards/generate.py`) |
 
-Chaque nuit, un CronJob vérifie l'isolation réseau entre deux tenants réservés : il tente de joindre l'autre tenant, la plateforme, le monitoring, l'API Kubernetes et le réseau du homelab ([`deploy/netcheck`](deploy/netcheck)).
-
 ## Développer
 
 ```sh
@@ -156,7 +154,6 @@ pnpm test:e2e            # Playwright, compose démarré
 | `packages/contracts` | Schémas Zod partagés web et API |
 | `packages/emails` | Templates React Email |
 | `deploy/chart` | Chart Helm de la plateforme, dashboards et règles d'alerte |
-| `deploy/netcheck` | Test d'isolation réseau des tenants |
 | `docs/` | Specs, ADR, design system |
 
 La CI lance lint, typecheck, tests unitaires et d'intégration (Testcontainers), Playwright, les tests de l'opérateur (envtest), les tests des alertes (promtool), Trivy sur les images et gitleaks.
