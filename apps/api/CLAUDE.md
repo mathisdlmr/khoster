@@ -39,7 +39,7 @@ src/
   argocd/            ArgoCdService : refresh d'une Application de tenant (worker), coupé si ARGOCD_URL est vide
   activity/          ActivityService : activité d'un site (CPU, mémoire, requêtes, 5xx) lue dans Prometheus, requêtes construites par l'API seule (`activityQueries`), coupé si PROMETHEUS_URL est vide
   logs/              LogsService : logs d'un site lus dans Loki, requête construite par l'API seule (`logQuery`), coupé si LOKI_URL est vide
-  infisical/         InfisicalService : secrets des apps dans le projet `khoster-tenants` (ADR 0016), api seulement, coupé si INFISICAL_URL est vide
+  infisical/         InfisicalService : secrets des apps dans le projet `khoster-tenants`, api seulement, coupé si INFISICAL_URL est vide
   cluster/           ClusterService : lecture seule de l'API Kubernetes (ServiceAccount du pod : Ingresses, CR `App`), coupée par CLUSTER_CHECKS=false
   queue.ts           connexion BullMQ (REDIS_URL), LoggedWorkerHost (logs et métriques de chaque job)
   metrics.ts         registre prom-client unique et toutes les métriques `khoster_*` (spec 06) ; metrics.collector.ts les remplit au scrape, worker seul
@@ -71,9 +71,9 @@ test/fixtures/sites/ un site d'exemple par type (static, react, nextjs), constru
 
 - Toute route exige un access token (`JwtAuthGuard` global). Une route publique porte `@Public()` et doit figurer dans `05-security.md` ; aujourd'hui : health et health/ready (probes), login, refresh, logout, forgot-password, reset-password, invitation (détails), register, webhooks/github (authentifié par sa signature).
 - `@Roles('ADMIN')` pour l'admin (`RolesGuard` global). La propriété d'une ressource (`ownerId === user.id`, sauf admin) se vérifie dans le service, avec `@CurrentUser()`. La ressource d'un autre utilisateur répond 404, pas 403 : son existence n'est pas révélée (`AppsService.findOwned`).
-- **Jamais de CORS sur l'API** : les sites des tenants sont same-site, l'absence d'en-têtes CORS est ce qui les empêche de lire une réponse d'auth (ADR 0014).
+- **Jamais de CORS sur l'API** : les sites des tenants sont same-site, l'absence d'en-têtes CORS est ce qui les empêche de lire une réponse d'auth.
 - Les contrôleurs `@Controller('auth')` portent `@UseGuards(SameOriginGuard)` : `Sec-Fetch-Site` doit valoir `same-origin` (ou être absent). Toute nouvelle route qui lit le cookie de refresh ou ouvre une session doit l'avoir.
-- Refresh token : `__Host-khoster_rt`, `Path=/` (ADR 0014). Rotation à chaque refresh ; un token déjà tourné révoque toute la famille (`auth.service.ts`).
+- Refresh token : `__Host-khoster_rt`, `Path=/`. Rotation à chaque refresh ; un token déjà tourné révoque toute la famille (`auth.service.ts`).
 - Rate limiting : `RateLimiter.consume(keys, limite, fenêtre)` lève un 429. Login : 5/min par IP et par email.
 - Journaliser chaque action sensible avec `AuditService.log()` (`<domaine>.<verbe>`, jamais de secret dans `metadata`).
 - Tests d'autorisation : `startTestApp({ controllers: [...] })` accepte des routes de test ; un utilisateur neuf par test (`newUser()` dans `auth.int.test.ts`) pour que la limite par email ne déborde pas d'un test à l'autre.

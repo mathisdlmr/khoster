@@ -233,7 +233,7 @@ const (
 	// SecretStoreName is the ClusterSecretStore of the tenants' Infisical project (homelab repo).
 	SecretStoreName = "infisical-tenants"
 	// SecretsRefreshInterval is how often ESO reads Infisical again: a changed secret reaches the
-	// pod at the next rollout after that (ADR 0016).
+	// pod at the next rollout after that.
 	SecretsRefreshInterval = "5m"
 )
 
@@ -251,7 +251,7 @@ func ExternalSecret(a *khosterv1alpha1.App) *unstructured.Unstructured {
 				fieldName: SecretsName(a),
 				// Owner: the Secret goes with the ExternalSecret (secretsRef off, App deleted).
 				// Retain: deleting the last secret in Infisical does not empty it under a running
-				// pod; the change applies at the next deployment, like any other (ADR 0016).
+				// pod; the change applies at the next deployment, like any other.
 				"creationPolicy": "Owner",
 				"deletionPolicy": "Retain",
 			},

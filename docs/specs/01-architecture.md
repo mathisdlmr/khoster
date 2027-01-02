@@ -46,7 +46,7 @@ L'API ne touche jamais directement aux ressources des tenants. Elle écrit l'ét
 | `operator` | Go, kubebuilder / controller-runtime | Réconcilie `Tenant` et `App` en ressources Kubernetes, met à jour leur `.status` | 1 (leader election activée) |
 | `khoster-db` | PostgreSQL via CloudNativePG | Données métier | 1 instance en v1, backups barman vers Garage |
 | `redis` | Redis officiel | Files BullMQ, rate limiting du login | 1, AOF sur PVC Longhorn 1 Gi, `maxmemory-policy noeviction` (exigé par BullMQ) |
-| `pgadmin`, `redisinsight` | pgAdmin, RedisInsight | Interfaces d'admin de Postgres et Redis, derrière Cloudflare Access ([ADR 0015](../adr/0015-interfaces-admin-pgadmin-redisinsight.md)), désactivées par défaut | 1 |
+| `pgadmin`, `redisinsight` | pgAdmin, RedisInsight | Interfaces d'admin de Postgres et Redis, derrière Cloudflare Access, désactivées par défaut | 1 |
 
 Le webhook GitHub est un module de l'API, pas un service séparé. Il n'y a pas de service de métriques dédié : l'API interroge Loki (logs) et Prometheus (activité : CPU, mémoire, trafic Traefik) en imposant le namespace du tenant et les pods de l'app.
 
@@ -56,7 +56,7 @@ Le webhook GitHub est un module de l'API, pas un service séparé. Il n'y a pas 
 |---|---|
 | ArgoCD | Synchronise `khoster-gitops` via un ApplicationSet |
 | Traefik + wildcard `*.mdlmr.fr` | Exposition de la plateforme et des sites, sans certificat supplémentaire |
-| External Secrets + Infisical | Secrets de la plateforme (`/khoster` du projet du homelab) et secrets runtime des apps (projet `khoster-tenants`, `/<user>/<app>/`, ADR 0016) |
+| External Secrets + Infisical | Secrets de la plateforme (`/khoster` du projet du homelab) et secrets runtime des apps (projet `khoster-tenants`, `/<user>/<app>/`) |
 | Garage S3 | Bucket `khoster-uploads` (zips temporaires), bucket `khoster-pg` (backups CNPG) |
 | Prometheus, Grafana, Loki, Tempo, Alloy | Métriques, logs et traces de la plateforme ; logs et activité des sites |
 | Longhorn | PVC de Postgres et Redis |
@@ -104,8 +104,7 @@ khoster/
 │   └── chart/               Chart Helm : web, api, worker, operator, redis, Cluster CNPG,
 │                            CRDs, RBAC, ServiceMonitors, CiliumNetworkPolicies, ExternalSecrets
 ├── docs/
-│   ├── specs/
-│   └── adr/
+│   └── specs/
 ├── docker-compose.yaml      Dev local : Postgres, Redis, Mailpit, Garage
 ├── pnpm-workspace.yaml
 └── .github/workflows/       Lint, tests, build et push des images sur GHCR
@@ -133,7 +132,7 @@ Seule la GitHub App y écrit. Un humain n'y touche qu'en cas d'incident.
 
 ### `k3s-project` (repo homelab existant)
 
-Il reçoit un nouveau groupe `kubernetes/khoster/` : l'Application de la plateforme, l'ApplicationSet des tenants et les AppProjects. Voir [ADR 0012](../adr/0012-deploiement-de-la-plateforme.md).
+Il reçoit un nouveau groupe `kubernetes/khoster/` : l'Application de la plateforme, l'ApplicationSet des tenants et les AppProjects.
 
 ## Flux de bout en bout
 
@@ -172,7 +171,7 @@ L'API marque la ligne supprimée (soft delete) et annule une release en attente 
 | GitHub → api | Webhooks signés (`X-Hub-Signature-256`) |
 | worker → ArgoCD | API ArgoCD interne (`http://argocd-server.argocd.svc`, le serveur tourne en `server.insecure`), token du rôle `khoster-worker` du projet `khoster-tenants`, limité à `get` : un refresh est un `GET ?refresh=normal` |
 | api, worker → Kubernetes | Lecture seule (ServiceAccount `khoster-api`) : `list` des `ingresses` (vérification des hostnames), `get` des `apps.khoster.mdlmr.fr` (`reconcile-releases`) |
-| api → Infisical | API REST (`eu.infisical.com`, timeout 10 s), identité de l'API sur le projet `khoster-tenants` : écriture des secrets des apps pendant la requête (ADR 0016) |
+| api → Infisical | API REST (`eu.infisical.com`, timeout 10 s), identité de l'API sur le projet `khoster-tenants` : écriture des secrets des apps pendant la requête |
 | ESO → Infisical | `ClusterSecretStore` `infisical-tenants`, limité aux namespaces des tenants ; `ExternalSecret` créé par l'opérateur |
 | api → Loki | LogQL HTTP (`http://loki.monitoring.svc:3100`, timeout 10 s) avec le namespace et les pods de l'app imposés côté serveur ; règle `khoster-api-to-loki` du namespace `monitoring` côté homelab |
 | api → Prometheus | PromQL HTTP (`http://kube-prometheus-stack-prometheus.monitoring.svc:9090`, timeout 10 s), requêtes construites par l'API seule (`activityQueries`) : cAdvisor pour les pods de l'app, Traefik pour son Service. Agrégats seulement, ni IP ni visiteurs uniques (v2) ; règle `khoster-api-to-prometheus` |

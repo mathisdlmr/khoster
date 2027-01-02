@@ -53,7 +53,7 @@ const envSchema = z.object({
   LOKI_URL: z.preprocess((v) => (v === '' ? undefined : v), z.url().optional()),
   /** Prometheus of the homelab (activity of the sites). Empty: activity is unavailable. */
   PROMETHEUS_URL: z.preprocess((v) => (v === '' ? undefined : v), z.url().optional()),
-  /** Secret variables of the apps (ADR 0016). Empty: secrets are unavailable (dev, tests). */
+  /** Secret variables of the apps. Empty: secrets are unavailable (dev, tests). */
   INFISICAL_URL: z.preprocess((v) => (v === '' ? undefined : v), z.url().optional()),
   /** Identity of the API on the khoster-tenants project (write). */
   INFISICAL_CLIENT_ID: z.string().optional(),

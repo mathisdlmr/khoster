@@ -13,7 +13,7 @@ metadata:
   name: alice
 spec:
   displayName: Alice
-  quota:                  # écrit par l'API depuis le quota de l'utilisateur (ADR 0018) ; défauts : 4 apps + 1 pod de marge
+  quota:                  # écrit par l'API depuis le quota de l'utilisateur ; défauts : 4 apps + 1 pod de marge
     requestsCpu: 250m
     requestsMemory: 640Mi
     limitsMemory: 1280Mi
@@ -66,7 +66,7 @@ spec:
   env:                    # variables runtime non secrètes (nextjs)
     - name: NEXT_PUBLIC_SITE_NAME
       value: Portfolio
-  secretsRef: true        # ExternalSecret sur le projet Infisical khoster-tenants, dossier /alice/portfolio (ADR 0016)
+  secretsRef: true        # ExternalSecret sur le projet Infisical khoster-tenants, dossier /alice/portfolio
 status:
   observedGeneration: 4
   observedImage: ghcr.io/...@sha256:...

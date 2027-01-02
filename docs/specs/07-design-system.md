@@ -1,6 +1,6 @@
 # Design system : Fil
 
-Direction retenue le 2026-12-23 (ADR 0019), en remplacement de « Kiosque Quotidien ». La maquette de référence est la proposition 6 de `docs/design/propositions/index.html` (`?s=6`), sauf pour la barre haute. Les tokens de `apps/web/app/globals.css` font foi pour les valeurs.
+Direction retenue le 2026-12-23, en remplacement de « Kiosque Quotidien ». Les tokens de `apps/web/app/globals.css` font foi pour les valeurs.
 
 ## Identité
 

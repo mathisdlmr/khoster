@@ -18,14 +18,14 @@
 | Code non relu dans la CI | Runner GitHub | Vol de secrets | Workflow sans secret, `GITHUB_TOKEN` limité à `packages: write`, Dockerfiles lus depuis `main` |
 | Fuite de la clé de la GitHub App | Écriture dans `khoster-builds` et `khoster-gitops` | Déployer une image arbitraire | Clé dans Infisical ; l'AppProject `khoster-tenants` limite ce qu'ArgoCD accepte depuis ce repo (CRs Khoster dans `tenant-*`) ; protection de branche sur `khoster-gitops` |
 
-Accepté explicitement : les sites des tenants partagent le domaine `mdlmr.fr` avec les UIs d'admin du homelab et peuvent poser des cookies sur `.mdlmr.fr` (ADR 0002). Le risque est faible parce que tout le code est relu, et les cookies de Khoster sont en `__Host-`, ce qui empêche un sous-domaine de les écraser.
+Accepté explicitement : les sites des tenants partagent le domaine `mdlmr.fr` avec les UIs d'admin du homelab et peuvent poser des cookies sur `.mdlmr.fr`. Le risque est faible parce que tout le code est relu, et les cookies de Khoster sont en `__Host-`, ce qui empêche un sous-domaine de les écraser.
 
 ## Authentification
 
 - Mot de passe : 12 caractères minimum, haché en argon2id.
 - Access token : JWT signé (HS256, secret dans Infisical), durée de vie 15 min, contient `sub`, `role` et `slug`. Le front le garde en mémoire et l'envoie en `Authorization: Bearer`.
-- Les routes `/api/auth/*` exigent `Sec-Fetch-Site: same-origin` quand l'en-tête est présent : les sites des tenants sont same-site avec la plateforme ([ADR 0014](../adr/0014-cookie-refresh-path.md)).
-- Refresh token : 32 octets aléatoires, haché en base, cookie `__Host-khoster_rt` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/` : voir [ADR 0014](../adr/0014-cookie-refresh-path.md)), durée de vie 7 jours. Une rotation a lieu à chaque refresh ; si un token déjà tourné est présenté, toute la famille est révoquée.
+- Les routes `/api/auth/*` exigent `Sec-Fetch-Site: same-origin` quand l'en-tête est présent : les sites des tenants sont same-site avec la plateforme.
+- Refresh token : 32 octets aléatoires, haché en base, cookie `__Host-khoster_rt` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`), durée de vie 7 jours. Une rotation a lieu à chaque refresh ; si un token déjà tourné est présenté, toute la famille est révoquée.
 - Logout : révocation de la famille courante. « Déconnecter toutes les sessions » révoque toutes les familles de l'utilisateur.
 - Désactiver un compte révoque ses refresh tokens ; l'access token expire dans les 15 min.
 - Rate limiting (Redis) : 5 tentatives de login par minute par IP et par email, 3 demandes de reset par heure par email. La réponse est identique, que l'email existe ou non.
@@ -60,7 +60,7 @@ Interfaces d'admin de la plateforme : pgAdmin (`pgadmin-khoster.mdlmr.fr`, rôle
 | Identifiants SMTP Resend | `/khoster/smtp/*` | worker |
 | Clés Garage | `/khoster/garage/*` | api, worker, CNPG |
 | Token du rôle `khoster-worker` du projet ArgoCD `khoster-tenants` (`get` seul) | `/khoster/argocd/TOKEN` | worker |
-| Identité machine de l'API sur le projet `khoster-tenants` (écriture, ADR 0016) et id du projet | `/khoster/infisical/*` | api |
+| Identité machine de l'API sur le projet `khoster-tenants` (écriture) et id du projet | `/khoster/infisical/*` | api |
 | Identité machine d'ESO sur le projet `khoster-tenants` (lecture) | `/khoster/infisical-eso/*` | `ClusterSecretStore` `infisical-tenants` |
 | Login de pgAdmin (`PGADMIN_DEFAULT_EMAIL`, `PGADMIN_DEFAULT_PASSWORD`) | `/khoster/pgadmin/*` | pgAdmin |
 | PAT de pull GHCR | `/khoster/ghcr/PULL_TOKEN` | ClusterExternalSecret vers les namespaces tenants |

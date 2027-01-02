@@ -1,6 +1,6 @@
 # apps/web : dashboard (Next.js)
 
-Next.js App Router, TypeScript. Dashboard utilisateur et admin. Specs : `docs/specs/00-prd.md` (parcours), `07-design-system.md` (charte « Fil »), maquette de référence `docs/design/propositions/index.html?s=6` (elle fait foi en cas de doute sur un rendu).
+Next.js App Router, TypeScript. Dashboard utilisateur et admin. Specs : `docs/specs/00-prd.md` (parcours), `07-design-system.md` (charte « Fil »).
 
 ## Commandes
 
@@ -30,7 +30,7 @@ Stack : Tailwind CSS v4 (loader `@tailwindcss/turbopack`, pas de PostCSS), shadc
 
 - Next.js récent : lire le guide de `node_modules/next/dist/docs/` avant d'utiliser une API Next (voir `AGENTS.md`, régénéré par `next dev`, à commiter tel quel).
 - Appeler l'API avec `apiFetch()` de `lib/api.ts` (token ajouté, refresh puis rejeu sur 401), jamais `fetch` directement. Après login ou inscription : `startSession(réponse)` puis `setSessionUser()`. Les pages sous `app/(app)/` sont protégées par leur layout (`useSession()` de `lib/session.ts`, qui restaure la session par le cookie).
-- Ne jamais déplacer l'état de session (token, promesse de refresh) dans un composant, un `useRef` ou un state : le double effet de React StrictMode lancerait deux refresh et le serveur révoquerait la session. Entre onglets, `navigator.locks` sérialise les refresh (ADR 0014).
+- Ne jamais déplacer l'état de session (token, promesse de refresh) dans un composant, un `useRef` ou un state : le double effet de React StrictMode lancerait deux refresh et le serveur révoquerait la session. Entre onglets, `navigator.locks` sérialise les refresh.
 - Toujours appeler l'API en chemin relatif (`/api/...`) : même origine qu'en prod, où l'Ingress route `/api`. Pas de CORS, pas d'URL d'API côté client.
 - Le rewrite de `next.config.ts` n'existe qu'en dev, ou quand `API_URL` est défini au build (e2e). L'image de prod se build sans `API_URL` : c'est l'Ingress qui route `/api`.
 - `output: 'standalone'` : l'image et le test e2e lancent `node .next/standalone/apps/web/server.js` (après copie de `.next/static`), pas `next start`. Ce serveur écoute sur `HOSTNAME` : sous un shell, la variable vaut le nom de la machine, la fixer.
