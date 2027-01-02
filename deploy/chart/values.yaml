@@ -103,7 +103,7 @@ prometheus:
 tracing:
   otlpEndpoint: http://alloy.monitoring.svc:4318
 
-# Secret variables of the apps, in the khoster-tenants project (ADR 0016).
+# Secret variables of the apps, in the khoster-tenants project.
 infisical:
   url: https://eu.infisical.com
   environment: prod

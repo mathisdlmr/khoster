@@ -3,7 +3,7 @@ import { type AuthResponse, authResponseSchema, errorResponseSchema } from '@kho
 // The access token lives in memory only (never localStorage); the refresh token is an HttpOnly
 // cookie this code never sees. Module-level state on purpose: React StrictMode runs effects twice,
 // and a refresh promise kept in a component would fire two refreshes. The second one would present
-// a token the first just rotated, and the server would revoke the whole session (ADR 0014).
+// a token the first just rotated, and the server would revoke the whole session.
 let accessToken: string | null = null;
 let refreshing: Promise<AuthResponse | null> | null = null;
 

@@ -49,7 +49,7 @@ Règle : toute logique non triviale (transition, validation, autorisation) arriv
 
 ## Dev local
 
-- `docker-compose.yaml` : Postgres, Redis, Mailpit (UI sur `:8025`), Garage (voir [ADR 0013](../adr/0013-garage-en-dev-local.md)), initialisé une fois par `dev/garage-init.sh`.
+- `docker-compose.yaml` : Postgres, Redis, Mailpit (UI sur `:8025`), Garage, initialisé une fois par `dev/garage-init.sh`.
 - `pnpm dev` lance web, api et worker en mode watch.
 - GitHub : une GitHub App de dev séparée, installée sur des repos `khoster-builds-dev` et `khoster-gitops-dev`. Les webhooks arrivent via smee.io ou `gh webhook forward`.
 - Opérateur : `make test` (envtest) au quotidien, et un cluster k3d jetable (`make k3d-up`) avec ArgoCD et Traefik pour les tests de bout en bout.
@@ -88,4 +88,4 @@ Dashboards Grafana (dossier « Khoster ») : Plateforme, Postgres, Opérateur, S
 - Le `CLAUDE.md` racine reste court : vision en 5 lignes, carte de `docs/`, règles transverses (langues, commits, sous-agents pour les tâches unitaires, ne jamais pousser sans accord).
 - Chaque app (`apps/web`, `apps/api`, `apps/operator`, `deploy/chart`) a son `CLAUDE.md` : commandes, structure, pièges.
 - Règles ciblées dans `.claude/rules/` avec un filtre de chemins (`api-conventions.md` sur `apps/api/**`, etc.).
-- Une décision d'architecture nouvelle ou modifiée donne un nouvel ADR dans `docs/adr/`.
+- Une décision d'architecture nouvelle ou modifiée met à jour la spec concernée, avec sa raison.

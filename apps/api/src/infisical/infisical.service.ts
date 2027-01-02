@@ -13,7 +13,7 @@ export class InfisicalError extends Error {
 }
 
 /**
- * Secret variables of the apps, in the khoster-tenants project (ADR 0016): `/<user>/<app>/<KEY>`.
+ * Secret variables of the apps, in the khoster-tenants project: `/<user>/<app>/<KEY>`.
  * Values pass through here during the request and nowhere else: never in a job, a log or an error.
  */
 @Injectable()

@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { apiJson } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 
-/** Secret variables of a Next.js app: names are shown, values are only ever sent (ADR 0016). */
+/** Secret variables of a Next.js app: names are shown, values are only ever sent. */
 export function AppSecrets({ app }: { app: App }) {
   const queryClient = useQueryClient();
   const [key, setKey] = useState('');

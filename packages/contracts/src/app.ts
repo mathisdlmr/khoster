@@ -47,7 +47,7 @@ export type BuildEnv = z.infer<typeof buildEnvSchema>;
 /** Set by the Next.js image: replacing them breaks the container (HOME is its only writable dir). */
 export const RESERVED_RUNTIME_KEYS = ['HOME', 'NODE_ENV', 'PATH'];
 
-/** Runtime variables, Next.js only: plain text in the App CR (secrets come in M6, ADR 0009). */
+/** Runtime variables, Next.js only: plain text in the App CR (secrets come in M6). */
 export const runtimeEnvSchema = z
   .record(envKeySchema, z.string().max(4096))
   .refine((env) => Object.keys(env).length <= 50, '50 variables au plus')

@@ -1,4 +1,4 @@
-# Same origin for the dashboard and the API: no CORS (ADR 0014). /metrics ports are never routed.
+# Same origin for the dashboard and the API: no CORS. /metrics ports are never routed.
 # No tls block: Traefik serves the homelab wildcard certificate. No explicit priority (catch-all is 1).
 apiVersion: networking.k8s.io/v1
 kind: Ingress

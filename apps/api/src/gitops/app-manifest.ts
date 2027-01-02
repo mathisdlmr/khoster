@@ -11,7 +11,7 @@ export interface AppManifest {
   hostname: string;
   /** RUNTIME variables (Next.js). BUILD variables never come here: they are in the image. */
   env?: Record<string, string>;
-  /** The app has secrets: the operator mounts its Infisical folder (ADR 0016). */
+  /** The app has secrets: the operator mounts its Infisical folder. */
   secretsRef?: boolean;
 }
 
