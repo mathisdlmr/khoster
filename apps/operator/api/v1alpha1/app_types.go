@@ -62,7 +62,7 @@ type AppSpec struct {
 	Env []EnvVar `json:"env,omitempty"`
 
 	// SecretsRef mounts the secrets of the app, kept by Khoster in the Infisical project of the
-	// tenants under /<tenant>/<app> (ADR 0016), through an ExternalSecret. The path is derived from
+	// tenants under /<tenant>/<app>, through an ExternalSecret. The path is derived from
 	// the namespace and the name: never from a field a commit could point elsewhere.
 	// +optional
 	SecretsRef bool `json:"secretsRef,omitempty"`

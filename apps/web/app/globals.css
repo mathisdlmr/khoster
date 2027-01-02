@@ -2,7 +2,7 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 
-/* Design system "Fil": docs/specs/07-design-system.md, mockup docs/design/propositions/index.html?s=6. */
+/* Design system "Fil": docs/specs/07-design-system.md. */
 
 @custom-variant dark (&:is(.dark *));
 

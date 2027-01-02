@@ -1,7 +1,7 @@
 import type { CookieOptions, Request, Response } from 'express';
 
 // __Host- binds the cookie to khoster.mdlmr.fr: tenant sites on *.mdlmr.fr cannot overwrite it.
-// The prefix requires Path=/ (ADR 0014).
+// The prefix requires Path=/.
 export const REFRESH_COOKIE = '__Host-khoster_rt';
 export const REFRESH_TTL_MS = 7 * 24 * 3600 * 1000;
 
